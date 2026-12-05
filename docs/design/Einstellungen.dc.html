@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Einstellungen: Hauptordner und Gruppen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161A21}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #2A303B;background:#1D222B;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#262C37}
+.lbl{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#C5CBD6}
+.hint{margin:0;font-size:13px;line-height:1.5;color:#9AA3B2}
+.card{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #2A303B;border-radius:10px;background:#1D222B;text-align:left}
+.rd{flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid #9AA3B2}
+.tree{margin:0;padding:10px 12px;background:#0F1115;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.7;color:#C5CBD6;white-space:pre}
+.g{color:#7DB3FF}
+.d{color:#9AA3B2}
+.row{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-bottom:1px solid #2A303B;font-size:13px}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:1px solid #2A303B;border-radius:8px;background:#1D222B;text-align:left;font-size:13px;color:#E6E8EC}
+.tr{flex:none;margin-left:auto;width:36px;height:20px;border-radius:10px;box-sizing:border-box;padding:2px;display:flex}
+.kn{width:16px;height:16px;border-radius:50%}
+</style>
+</helmet>
+<div style="width: 960px; height: 1570px; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 22px; background: #161A21; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<div>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Einstellungen · Ordner und Gruppen</h1>
+<p class="hint" style="margin-top: 4px">Gilt für alle neuen Sessions. Bestehende Sessions und Gruppen bleiben unverändert.</p>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="lbl">Hauptordner · optional</h2>
+<div style="display: flex; gap: 8px">
+<div class="mono" style="flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; padding: 0 12px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px; font-size: 13px">~/code</div>
+<button class="btn">Ändern …</button>
+<button class="btn" style="color: #9AA3B2">Entfernen</button>
+</div>
+<p class="hint">Die Ordnerauswahl beim Öffnen einer neuen Session startet hier. Ohne Hauptordner startet sie im zuletzt benutzten Ordner.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="lbl">Ordner für unabhängige Sessions</h2>
+<div style="display: flex; gap: 8px">
+<div class="mono" style="flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; padding: 0 12px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px; font-size: 13px">~/claude-sessions</div>
+<button class="btn">Ändern …</button>
+</div>
+<p class="hint">Jede unabhängige Session bekommt hier einen eigenen Unterordner aus Datum und Name, z. B. <span class="mono" style="color: #C5CBD6">2026-12-05-mac-probleme</span>. Eine CLAUDE.md in diesem Ordner gilt für alle unabhängigen Sessions.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="lbl">Gruppen aus der Ordnerstruktur</h2>
+<div style="display: flex; gap: 16px">
+<button class="card">
+<span style="display: flex; align-items: center; gap: 10px"><span class="rd"></span><span style="font-size: 14px; font-weight: 600">Gruppen selbst anlegen</span></span>
+<span class="hint">Alle Git-Repos liegen direkt im Hauptordner. Du ordnest Sessions von Hand einer Gruppe zu.</span>
+<span class="tree">~/code
+├─ webshop-api       <span class="d">git</span>
+├─ webshop-frontend  <span class="d">git</span>
+├─ payment-service   <span class="d">git</span>
+├─ portal-web        <span class="d">git</span>
+├─ devtools          <span class="d">git</span>
+└─ build-scripts     <span class="d">git</span></span>
+</button>
+<button class="card" aria-pressed="true" style="border-color: #7DB3FF; background: #232A36">
+<span style="display: flex; align-items: center; gap: 10px"><span class="rd" style="border: 5px solid #7DB3FF"></span><span style="font-size: 14px; font-weight: 600">Ordner als Gruppen erkennen</span></span>
+<span class="hint">Unterordner, die selbst kein Git-Repo sind, werden automatisch zu Gruppen.</span>
+<span class="tree">~/code
+├─ arbeit
+│  ├─ shop-relaunch  <span class="g">→ Gruppe</span>
+│  │  ├─ webshop-api <span class="d">git</span>
+│  │  └─ …
+│  └─ kundenportal   <span class="g">→ Gruppe</span>
+└─ private
+   └─ games
+      └─ gruppeXYZ   <span class="g">→ Gruppe</span></span>
+</button>
+</div>
+<p class="hint">Eigene Gruppen kannst du in beiden Fällen zusätzlich anlegen, und jede Session lässt sich von Hand umsortieren.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<h2 class="lbl" style="flex: 1">Erkannte Gruppen · 4</h2>
+<span style="font-size: 12px; color: #9AA3B2">Gruppenname</span>
+<div role="group" aria-label="Gruppenname" style="display: flex; gap: 2px; padding: 3px; background: #0F1115; border-radius: 8px">
+<button aria-pressed="true" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 6px; background: #2A303B; font-size: 13px; font-weight: 600; color: #E6E8EC">Ordnername</button>
+<button style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: #9AA3B2">Ganzer Pfad</button>
+</div>
+<button class="btn">Neu einlesen</button>
+</div>
+<div style="background: #0F1115; border: 1px solid #2A303B; border-radius: 8px">
+<div class="row"><span style="flex: 1; font-weight: 500">shop-relaunch</span><span class="mono d" style="font-size: 12px">arbeit/shop-relaunch</span><span class="mono" style="width: 70px; text-align: right; font-size: 12px">4 Repos</span></div>
+<div class="row"><span style="flex: 1; font-weight: 500">kundenportal</span><span class="mono d" style="font-size: 12px">arbeit/kundenportal</span><span class="mono" style="width: 70px; text-align: right; font-size: 12px">2 Repos</span></div>
+<div class="row"><span style="flex: 1; font-weight: 500">tooling</span><span class="mono d" style="font-size: 12px">arbeit/tooling</span><span class="mono" style="width: 70px; text-align: right; font-size: 12px">2 Repos</span></div>
+<div class="row" style="border-bottom: 0"><span style="flex: 1; font-weight: 500">gruppeXYZ</span><span class="mono d" style="font-size: 12px">private/games/gruppeXYZ</span><span class="mono" style="width: 70px; text-align: right; font-size: 12px">3 Repos</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="lbl">Benachrichtigungen</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button class="sw" role="switch" aria-checked="true">Session wartet auf dich<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+<button class="sw" role="switch" aria-checked="true">Session ist fertig<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+<button class="sw" role="switch" aria-checked="true">Fehler<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+<button class="sw" role="switch" aria-checked="true">Limit erreicht<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+<button class="sw" role="switch" aria-checked="false">Ton abspielen<span class="tr" style="background: #3A4250"><span class="kn" style="background: #C5CBD6"></span></span></button>
+<button class="sw" role="switch" aria-checked="true">Nach Limit automatisch fortsetzen<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+</div>
+<p class="hint">Hinweise erscheinen nur, wenn die App im Hintergrund ist. Der Zähler am Dock-Symbol ist immer an.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="lbl">Verbrauch pro Session</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button class="sw" role="switch" aria-checked="true">Tokenverbrauch anzeigen<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+<button class="sw" role="switch" aria-checked="true">Zusätzlich in Dollar umrechnen<span class="tr" style="background: #7DB3FF; justify-content: flex-end"><span class="kn" style="background: #0F1115"></span></span></button>
+</div>
+<p class="hint">Der Dollarwert ist eine Schätzung zum API-Listenpreis. Im Abo zahlst du diesen Betrag nicht.</p>
+</section>
+
+<div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid #2A303B">
+<button class="btn">Abbrechen</button>
+<button class="btn" style="background: #7DB3FF; border-color: #7DB3FF; color: #0F1115; font-weight: 600">Speichern</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1570}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

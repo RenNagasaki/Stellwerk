@@ -1,0 +1,50 @@
+# Roadmap - Stellwerk
+
+## M0: Foundation and feasibility spike
+- [x] Repo basics: license, verify, roadmap, project profile, CLAUDE.md, design reference in `docs/design/`
+- [x] SwiftPM package `StellwerkCore` with test target
+- [x] Spike: `--settings` hooks merge with user hooks, `PermissionRequest` timing, status line payload, `--resume` across directories, `claude agents --json` (`docs/m0-spike.md`)
+- [x] Parsers for hook payloads and status line JSON with tests
+
+## M1: One session
+- [ ] App target (SwiftUI) and `.app` bundle script
+- [ ] Embedded terminal (SwiftTerm) running `claude` in a PTY
+- [ ] Hook bridge helper and local socket, generated `--settings` per session
+- [ ] Status line wrapper that chains the user's own status line
+- [ ] Status model (running, waiting, done, paused, error, limit) from hook events and process exit
+- [ ] Header with tokens, cost and 5-hour/weekly limits
+
+## M2: Many sessions
+- [ ] Left sidebar sorted by group, project or status; search
+- [ ] Tabs and side-by-side columns (8 and more), saved layouts
+- [ ] Both sidebars collapsible
+- [ ] Overview of all sessions
+- [ ] Context menus for session and group, drag between groups
+
+## M3: Projects and settings
+- [ ] Plus menu: new project, independent session, known projects
+- [ ] New project dialog (folder and group)
+- [ ] Independent sessions in their own folder under `~/claude-sessions`
+- [ ] Settings: main folder, groups manual or from non-repo folders, notifications, token and dollar display
+- [ ] First start (empty state)
+
+## M4: Attention
+- [ ] "Waiting for you" column
+- [ ] Notifications and Dock badge
+- [ ] Limit display and resume after the limit window resets
+- [ ] Pause (stop after the current turn) and resume via `--resume`
+
+## M5: History and changes
+- [ ] History of ended sessions with resume
+- [ ] Restore open sessions after an app restart
+- [ ] Changes view (diff since session start and since last commit)
+- [ ] Warning when two sessions write in the same working directory, create own worktree
+
+## M6: Release readiness
+- [ ] German and English localization
+- [ ] Accessibility pass
+- [ ] README with "not affiliated with Anthropic" notice, privacy statement (no telemetry, no tokens)
+- [ ] Signed and notarized build
+- [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit
+
+## Backlog

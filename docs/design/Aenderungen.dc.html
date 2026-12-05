@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Änderungen einer Session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161A21}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #2A303B;background:#1D222B;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#262C37}
+.f{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:left;font-family:'JetBrains Mono',monospace;font-size:12px;color:#E6E8EC}
+.f:hover{background:#1D222B}
+.p{color:#6FCF97}.m{color:#FF8A80}
+.dl{padding:0 12px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+</style>
+</helmet>
+<div style="width: 640px; height: 760px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 14px; background: #161A21; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; min-width: 0">
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Änderungen</h1>
+<div class="mono" style="margin-top: 2px; font-size: 12px; color: #9AA3B2">Checkout auf Payment-API umstellen · webshop-api</div>
+</div>
+<div class="mono" style="font-size: 12px"><span style="color: #C5CBD6">3 Dateien</span> <span class="p">+41</span> <span class="m">−17</span></div>
+<a href="Main.dc.html" aria-label="Schließen" style="min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: #9AA3B2"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+</div>
+
+<div role="group" aria-label="Vergleichen mit" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 3px; background: #0F1115; border-radius: 8px">
+<button aria-pressed="true" style="min-height: 38px; border: 0; border-radius: 6px; background: #2A303B; font-size: 13px; font-weight: 600; color: #E6E8EC">Seit Session-Start</button>
+<button style="min-height: 38px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: #9AA3B2">Seit letztem Commit</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<button class="f" aria-pressed="true" style="background: #232A36; box-shadow: inset 0 0 0 1px #7DB3FF"><span style="flex: 1; min-width: 0">src/Checkout/CheckoutService.cs</span><span class="p">+12</span><span class="m">−9</span></button>
+<button class="f"><span style="flex: 1; min-width: 0">src/Checkout/PaymentRequestMapper.cs</span><span style="color: #7DB3FF">neu</span><span class="p">+23</span></button>
+<button class="f"><span style="flex: 1; min-width: 0">tests/Checkout.Tests/CheckoutServiceTests.cs</span><span class="p">+6</span><span class="m">−8</span></button>
+</div>
+
+<div class="mono" style="flex: 1; padding: 10px 0; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px; font-size: 12px; line-height: 1.75; color: #C5CBD6; overflow: hidden">
+<div class="dl" style="color: #7DB3FF">@@ -41,9 +41,12 @@ public async Task&lt;OrderResult&gt; PlaceOrderAsync(</div>
+<div class="dl">     var order = await _orders.CreateAsync(cart, ct);</div>
+<div class="dl"> </div>
+<div class="dl m" style="background: #2A1615">-    var result = await _legacyGateway.Charge(order);</div>
+<div class="dl m" style="background: #2A1615">-    if (!result.Ok)</div>
+<div class="dl m" style="background: #2A1615">-        return OrderResult.Failed(result.Error);</div>
+<div class="dl p" style="background: #132019">+    var request = order.ToPaymentRequest();</div>
+<div class="dl p" style="background: #132019">+    var result = await _payments.CreatePaymentAsync(request, ct);</div>
+<div class="dl p" style="background: #132019">+    if (result.Status is PaymentStatus.Declined)</div>
+<div class="dl p" style="background: #132019">+        return OrderResult.Failed(result.DeclineReason);</div>
+<div class="dl"> </div>
+<div class="dl">     await _orders.MarkPaidAsync(order.Id, result.PaymentId, ct);</div>
+<div class="dl">     return OrderResult.Success(order.Id);</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="btn">Im Editor öffnen</button>
+<button class="btn">Claude committen lassen</button>
+<button class="btn" style="margin-left: auto; color: #FF8A80; border-color: #5A3431">Datei zurücksetzen</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

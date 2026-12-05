@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sessions nebeneinander, Ultrawide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1115}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #2A303B;background:#1D222B;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#262C37}
+.ic{flex:none;min-width:44px;min-height:44px;border:0;border-radius:8px;background:none;color:#9AA3B2;display:inline-flex;align-items:center;justify-content:center}
+.ic:hover{background:#1D222B;color:#E6E8EC}
+.seg{min-height:38px;padding:0 12px;border-radius:6px;font-size:13px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;border:0}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;box-sizing:border-box}
+.rail{flex:none;width:56px;box-sizing:border-box;background:#161A21;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0}
+.sep{width:24px;height:1px;margin:6px 0;background:#2A303B}
+.pane{flex:1 0 380px;min-width:0;display:flex;flex-direction:column;border-right:1px solid #2A303B}
+.ph{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 14px;background:#161A21;border-bottom:1px solid #2A303B}
+.pn{display:block;font-size:13px;font-weight:600;color:#E6E8EC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps{display:block;font-size:11px;font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term{flex:1;padding:14px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.65;color:#C5CBD6}
+.tl{white-space:pre-wrap;word-break:break-word}
+.dim{color:#9AA3B2}
+.ask{margin-top:12px;padding:10px 12px;border:1px solid #F5A623;border-radius:8px;background:#1B1810}
+.pf{display:flex;align-items:center;gap:8px;margin:0 10px 10px;padding:0 4px 0 12px;background:#161A21;border:1px solid #2A303B;border-radius:8px}
+.pf input{flex:1;min-width:0;min-height:44px;background:none;border:0;outline:0;color:#E6E8EC;font-family:'JetBrains Mono',monospace;font-size:12px}
+</style>
+</helmet>
+<div style="display: flex; min-height: 100vh; background: #0F1115; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<nav class="rail" aria-label="Sessions, eingeklappt" style="border-right: 1px solid #2A303B">
+<a class="ic" href="Main.dc.html" aria-label="Session-Leiste ausklappen" title="Ausklappen  ⌘B"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16M13 9l3 3-3 3"></path></svg></a>
+<button class="ic" aria-label="Neue Session" style="background: #7DB3FF; color: #0F1115"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"></path></svg></button>
+<div class="sep"></div>
+<button class="ic" aria-label="Mac-Probleme beheben, unabhängig, läuft"><span class="dot" style="background: #7DB3FF"></span></button>
+<div class="sep"></div>
+<button class="ic" aria-label="Checkout auf Payment-API umstellen, wartet" style="background: #232A36; box-shadow: inset 0 0 0 1px #7DB3FF"><span class="dot" style="background: #F5A623"></span></button>
+<button class="ic" aria-label="Warenkorb-Komponenten migrieren, läuft" style="background: #1D222B"><span class="dot" style="background: #7DB3FF"></span></button>
+<button class="ic" aria-label="Webhook-Handler schreiben, läuft" style="background: #1D222B"><span class="dot" style="background: #7DB3FF"></span></button>
+<button class="ic" aria-label="Integrationstests reparieren, wartet" style="background: #1D222B"><span class="dot" style="background: #F5A623"></span></button>
+<button class="ic" aria-label="API-Client generieren, fertig"><span class="dot" style="border: 2px solid #6FCF97"></span></button>
+<div class="sep"></div>
+<button class="ic" aria-label="Build-Pipeline beschleunigen, läuft" style="background: #1D222B"><span class="dot" style="background: #7DB3FF"></span></button>
+<button class="ic" aria-label="Log-Analyzer CLI, Fehler" style="background: #1D222B"><span class="dot" style="background: #FF8A80; border-radius: 2px"></span></button>
+<button class="ic" aria-label="README überarbeiten, pausiert"><span class="dot" style="border: 2px solid #9AA3B2"></span></button>
+<div class="sep"></div>
+<button class="ic" aria-label="Login mit Entra ID, wartet" style="background: #1D222B"><span class="dot" style="background: #F5A623"></span></button>
+<button class="ic" aria-label="Rechnungs-PDF Export, läuft" style="background: #1D222B"><span class="dot" style="background: #7DB3FF"></span></button>
+<div class="sep"></div>
+<button class="ic" aria-label="Spike: gRPC statt REST, pausiert"><span class="dot" style="border: 2px solid #9AA3B2"></span></button>
+<button class="ic" aria-label="Abhängigkeiten aktualisieren, fertig"><span class="dot" style="border: 2px solid #6FCF97"></span></button>
+<a class="ic" href="Einstellungen.dc.html" aria-label="Einstellungen" title="Einstellungen  ⌘," style="margin-top: auto"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg></a>
+</nav>
+
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 10px 20px; border-bottom: 1px solid #2A303B">
+<div style="flex: 1 1 280px; min-width: 0">
+<h1 style="margin: 0 0 2px; font-size: 17px; font-weight: 600">8 Sessions nebeneinander</h1>
+<div class="mono" style="font-size: 12px; color: #9AA3B2">Shop-Relaunch · Internes Tooling · Kundenportal — Sessions aus der Leiste hierher ziehen</div>
+</div>
+<div role="group" aria-label="Anordnung" style="display: flex; gap: 2px; padding: 3px; background: #161A21; border: 1px solid #2A303B; border-radius: 9px">
+<a class="seg" href="Main.dc.html" style="color: #9AA3B2">Tabs</a>
+<button class="seg" aria-pressed="true" style="background: #2A303B; color: #E6E8EC; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16M15 4v16"></path></svg>Nebeneinander</button>
+</div>
+<div role="group" aria-label="Spalten" style="display: flex; align-items: center; gap: 4px; padding: 0 4px; background: #161A21; border: 1px solid #2A303B; border-radius: 9px">
+<span style="padding: 0 6px 0 10px; font-size: 13px; color: #9AA3B2">Spalten</span>
+<button class="ic" aria-label="Eine Spalte weniger"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"></path></svg></button>
+<span class="mono" style="min-width: 20px; text-align: center; font-size: 14px; font-weight: 500">8</span>
+<button class="ic" aria-label="Eine Spalte mehr"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<div role="group" aria-label="Reihen" style="display: flex; align-items: center; gap: 4px; padding: 0 4px; background: #161A21; border: 1px solid #2A303B; border-radius: 9px">
+<span style="padding: 0 6px 0 10px; font-size: 13px; color: #9AA3B2">Reihen</span>
+<button class="ic" aria-label="Eine Reihe weniger"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"></path></svg></button>
+<span class="mono" style="min-width: 20px; text-align: center; font-size: 14px; font-weight: 500">1</span>
+<button class="ic" aria-label="Eine Reihe mehr"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+<button class="btn"><span style="color: #9AA3B2; font-weight: 400">Layout</span>Alles Aktive · 8 Spalten<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button class="btn">Layout speichern …</button>
+<button class="btn">Gleiche Breite</button>
+</header>
+
+<div style="flex: 1; display: flex; overflow-x: auto; min-height: 720px">
+
+<section class="pane" aria-label="Checkout auf Payment-API umstellen" style="box-shadow: inset 0 0 0 2px #7DB3FF">
+<div class="ph"><span class="dot" style="background: #F5A623"></span><div style="flex: 1; min-width: 0"><span class="pn">Checkout auf Payment-API umstellen</span><span class="ps" style="color: #F5A623">wartet · webshop-api<span style="color: #9AA3B2"> · 184k · ≈ $2.41</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Stelle den CheckoutService auf die neue Payment-API um.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Update(src/Checkout/CheckoutService.cs)</div>
+<div class="tl dim">  ⎿ 12 Zeilen geändert</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Bash(dotnet test tests/Checkout.Tests)</div>
+<div class="tl dim">  ⎿ Bestanden: 37, Fehlgeschlagen: 0</div>
+<div class="ask"><div style="color: #F5A623">Bash-Befehl ausführen?</div><div class="tl" style="margin: 4px 0 10px; color: #E6E8EC">dotnet ef database update --project src/Data</div><div style="display: flex; gap: 8px"><button class="btn" style="background: #F5A623; border-color: #F5A623; color: #0F1115; font-weight: 600">Ja</button><button class="btn">Immer</button><button class="btn">Nein</button></div></div>
+</div>
+<label class="pf" style="border-color: #7DB3FF"><span class="mono" aria-hidden="true" style="color: #7DB3FF">&gt;</span><input type="text" aria-label="Eingabe an Checkout" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Warenkorb-Komponenten migrieren">
+<div class="ph"><span class="dot" style="background: #7DB3FF"></span><div style="flex: 1; min-width: 0"><span class="pn">Warenkorb-Komponenten migrieren</span><span class="ps" style="color: #7DB3FF">läuft · webshop-frontend<span style="color: #9AA3B2"> · 96k · ≈ $1.26</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Migriere die Warenkorb-Komponenten auf das neue Design-System.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Read(src/cart/CartList.tsx)</div>
+<div class="tl dim">  ⎿ 148 Zeilen gelesen</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Update(src/cart/CartList.tsx)</div>
+<div class="tl dim">  ⎿ 31 Zeilen geändert</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Update(src/cart/CartSummary.tsx) …</div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Warenkorb" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Webhook-Handler schreiben">
+<div class="ph"><span class="dot" style="background: #7DB3FF"></span><div style="flex: 1; min-width: 0"><span class="pn">Webhook-Handler schreiben</span><span class="ps" style="color: #7DB3FF">läuft · payment-service<span style="color: #9AA3B2"> · 61k · ≈ $0.80</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Schreibe einen Handler für payment.succeeded und payment.failed.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Write(src/Webhooks/PaymentWebhookHandler.cs)</div>
+<div class="tl dim">  ⎿ 86 Zeilen geschrieben</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Write(tests/Webhooks/PaymentWebhookHandlerTests.cs)</div>
+<div class="tl dim">  ⎿ 112 Zeilen geschrieben</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Bash(dotnet build) …</div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Webhook-Handler" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Integrationstests reparieren">
+<div class="ph"><span class="dot" style="background: #F5A623"></span><div style="flex: 1; min-width: 0"><span class="pn">Integrationstests reparieren</span><span class="ps" style="color: #F5A623">wartet · webshop-api<span style="color: #9AA3B2"> · 142k · ≈ $1.86</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Die Integrationstests schlagen in der Pipeline fehl, bitte reparieren.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Bash(dotnet test tests/Integration)</div>
+<div class="tl dim">  ⎿ Bestanden: 52, Fehlgeschlagen: 6</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Alle sechs Fehler hängen an der gemeinsam genutzten Testdatenbank.</div>
+<div class="ask"><div style="color: #F5A623">Wie soll ich die Tests isolieren?</div><div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px"><button class="btn">Testcontainers</button><button class="btn">InMemory-DB</button></div></div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Integrationstests" placeholder="Eigene Antwort …"></label>
+</section>
+
+<section class="pane" aria-label="Build-Pipeline beschleunigen">
+<div class="ph"><span class="dot" style="background: #7DB3FF"></span><div style="flex: 1; min-width: 0"><span class="pn">Build-Pipeline beschleunigen</span><span class="ps" style="color: #7DB3FF">läuft · build-scripts<span style="color: #9AA3B2"> · 118k · ≈ $1.55</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Finde heraus, warum der Build 14 Minuten dauert, und mach ihn schneller.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Read(azure-pipelines.yml)</div>
+<div class="tl dim">  ⎿ 96 Zeilen gelesen</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Der NuGet-Restore läuft ohne Cache. Ich ergänze einen Cache-Schritt.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Update(azure-pipelines.yml) …</div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Build-Pipeline" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Log-Analyzer CLI">
+<div class="ph"><span class="dot" style="background: #FF8A80; border-radius: 2px"></span><div style="flex: 1; min-width: 0"><span class="pn">Log-Analyzer CLI</span><span class="ps" style="color: #FF8A80">Fehler · devtools<span style="color: #9AA3B2"> · 29k · ≈ $0.38</span></span></div><button class="ic" aria-label="Neu starten"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Ergänze einen Filter nach Log-Level und Zeitraum.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Update(src/Cli/FilterOptions.cs)</div>
+<div class="tl dim">  ⎿ 24 Zeilen geändert</div>
+<div class="tl" style="margin-top: 8px; color: #FF8A80">● API-Fehler: Verbindung abgebrochen</div>
+<div class="tl dim">  ⎿ Session angehalten vor 4 min</div>
+<div style="margin-top: 12px"><button class="btn">Neu starten und fortsetzen</button></div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Log-Analyzer" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Login mit Entra ID">
+<div class="ph"><span class="dot" style="background: #F5A623"></span><div style="flex: 1; min-width: 0"><span class="pn">Login mit Entra ID</span><span class="ps" style="color: #F5A623">wartet · portal-web<span style="color: #9AA3B2"> · 54k · ≈ $0.71</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Stelle den Login auf Entra ID um.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Update(Program.cs)</div>
+<div class="tl dim">  ⎿ 9 Zeilen geändert</div>
+<div class="ask"><div style="color: #F5A623">Datei bearbeiten?</div><div class="tl" style="margin: 4px 0 10px; color: #E6E8EC">appsettings.json · Abschnitt „AzureAd“ ergänzen</div><div style="display: flex; gap: 8px"><button class="btn" style="background: #F5A623; border-color: #F5A623; color: #0F1115; font-weight: 600">Ja</button><button class="btn">Immer</button><button class="btn">Nein</button></div></div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Login" placeholder="Nachricht an Claude …"></label>
+</section>
+
+<section class="pane" aria-label="Rechnungs-PDF Export" style="border-right: 0">
+<div class="ph"><span class="dot" style="background: #7DB3FF"></span><div style="flex: 1; min-width: 0"><span class="pn">Rechnungs-PDF Export</span><span class="ps" style="color: #7DB3FF">läuft · portal-api<span style="color: #9AA3B2"> · 83k · ≈ $1.09</span></span></div><button class="ic" aria-label="Pausieren"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button><button class="ic" aria-label="Stoppen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button><button class="ic" aria-label="Spalte schließen"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="term">
+<div class="tl" style="color: #E6E8EC">&gt; Rechnungen sollen als PDF exportierbar sein.</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Read(Invoices/InvoiceService.cs)</div>
+<div class="tl dim">  ⎿ 173 Zeilen gelesen</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #6FCF97">●</span> Write(Invoices/PdfRenderer.cs)</div>
+<div class="tl dim">  ⎿ 94 Zeilen geschrieben</div>
+<div class="tl" style="margin-top: 8px"><span style="color: #7DB3FF">●</span> Update(Invoices/InvoiceController.cs) …</div>
+</div>
+<label class="pf"><span class="mono" aria-hidden="true" style="color: #9AA3B2">&gt;</span><input type="text" aria-label="Eingabe an Rechnungs-PDF" placeholder="Nachricht an Claude …"></label>
+</section>
+
+</div>
+</main>
+
+<aside class="rail" aria-label="Wartet auf dich, eingeklappt" style="border-left: 1px solid #2A303B">
+<a class="ic" href="Main.dc.html" aria-label="Seitenleiste rechts ausklappen" title="Ausklappen  ⌥⌘B"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M11 9l-3 3 3 3"></path></svg></a>
+<div class="sep"></div>
+<button class="ic" aria-label="3 Sessions warten auf dich" style="background: #F5A623; color: #0F1115; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600">3</button>
+<button class="ic" aria-label="1 Session mit Fehler" style="background: #1D222B; color: #FF8A80; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600">1</button>
+<div class="sep"></div>
+<button class="ic" aria-label="Alle sichtbaren pausieren"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 5v14M16 5v14"></path></svg></button>
+<button class="ic" aria-label="Alle sichtbaren stoppen" style="color: #FF8A80"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"></rect></svg></button>
+</aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
