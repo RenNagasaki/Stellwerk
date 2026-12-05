@@ -17,6 +17,19 @@ Only documented mechanisms are used: hooks, the status line command, CLI flags.
 | Does `--resume <id>` work after the process ended, also from another directory? | **Yes**, both. Moving a session into a worktree = end it, `--resume` from the worktree directory. | runs D/E |
 | Usage limit arrives as `StopFailure` `error=rate_limit`? | **Not checkable** without hitting the limit. Fallback: status line `used_percentage >= 100`. Re-check when a limit is hit. | - |
 | `claude agents --json` | Lists all running sessions (also ones not started by Stellwerk) with `pid`, `cwd`, `kind`, `sessionId`, `name`, `status` (`idle`, `busy`, ...). Useful as a cross-check and to discover foreign sessions; not a replacement for hooks (no waiting reason, no limits). | CLI run |
+| Any hook before the trust dialog is answered? (M1 T0) | **No.** No hook and no status line run until the folder is trusted. Answering "No" (or Esc) exits with code 0. | event log, run a |
+| Events after a permission dialog answered "No"/Esc (M1 T0) | **None.** No `Stop`, no `PostToolUse*`; only a status line refresh. Hooks alone leave the session looking "waiting". | event log, run c (`--permission-mode default`) |
+| Events after Esc during a running tool (M1 T0) | **None.** No `Stop`, no `PostToolUseFailure`, no status line refresh. Hooks alone leave it "running". | event log, run d |
+| `claude agents --json` status after those interrupts (M1 T0) | Correct within 3 s: `busy` during the tool, `waiting` while a permission dialog is open, `idle` after Esc in both cases. A call takes ~0.13 s. Entry fields: `pid`, `cwd`, `kind`, `startedAt`, `sessionId`, `name`, `status`. | CLI runs during run e |
+| `permission_prompt` notification after a quick "Yes" (M1 T0) | Does not fire when the dialog is answered within ~1 s. | event log, run k |
+| `PostToolUseFailure` (M1 T0) | Exists: `tool_name`, `tool_input`, `tool_use_id`, `error`, `is_interrupt`, `duration_ms`. Fired for a Read of a missing file. | recorded payload |
+| `tool_use_id` (M1 T0) | On `PreToolUse`, `PostToolUse`, `PostToolUseFailure`; **not** on `PermissionRequest` (also stated by the hooks docs). | recorded payloads |
+| `/clear` (M1 T0) | `SessionEnd` `reason=clear`, then `SessionStart` `source=clear` with a **new** `session_id`, same process. | event log, run e |
+| `/compact` (M1 T0) | No `UserPromptSubmit`. `PreCompact` (`trigger=manual`), `SessionStart` `source=compact` (same id), `PostCompact` (`trigger=manual`). | event log, run f |
+| Process exit (M1 T0) | `/exit` and Ctrl+C twice: code 0 (`SessionEnd` `prompt_input_exit`). SIGTERM: code 143, SIGHUP: code 129 (both with `SessionEnd` `other`). SIGKILL: signal 9, no `SessionEnd`. Ctrl+D on an empty prompt does not exit. | runs h |
+| Hook command forms (M1 T0) | Exec form `{"command": "<exe>", "args": [...]}` works (no shell, no quoting). The docs also offer `async: true`. Unknown event names are skipped with a warning. | run h, hooks docs |
+| Settings precedence (M1 T0, docs) | managed > command line (`--settings`) > local > project > user. `settings.local.json` is read at the **git root** (since v2.1.211; in a worktree at the main checkout's root; outside git, or with the repo root at `$HOME`, in the start folder). Managed sources: server-managed, MDM domain `com.anthropic.claudecode`, then `/Library/Application Support/ClaudeCode/managed-settings.json` (+ `managed-settings.d/`); first source wins. File policy: "Claude Code merges `managed-settings.json` first, then every `*.json` file in the directory in alphabetical order"; a later file's single value replaces the earlier one; hidden and non-`.json` files are ignored. `disableAllHooks` also turns off a custom status line; `allowManagedHooksOnly` blocks non-managed hooks and narrows `statusLine` to managed settings. | settings, hooks, managed-settings docs |
+| Status line cancellation (M1 T0, docs) | "If a new update triggers while your script is still running, Claude Code cancels the in-flight script." Debounced 300 ms. | statusline docs |
 
 ## Pitfalls seen
 
@@ -30,11 +43,97 @@ Only documented mechanisms are used: hooks, the status line command, CLI flags.
 ## Resulting design
 
 - Launch: `claude --session-id <uuid> --settings <generated json>` in the session's cwd, inside an embedded
-  terminal view (SwiftTerm). The generated settings add report-only hooks and the status line wrapper.
-- Hook bridge: a small helper in the app bundle forwards each hook's stdin JSON to the app over a local Unix socket.
-  It never returns a decision.
-- Status mapping: running = `UserPromptSubmit`/`PreToolUse`/`PostToolUse`; waiting = `PermissionRequest`,
-  `Elicitation`, `PreToolUse` with `AskUserQuestion`; done = `Stop`; error = `StopFailure` (not rate limit) or
-  unexpected process exit; limit = `StopFailure` `rate_limit` or a window at 100 %; paused = ended by Stellwerk's
-  pause, resumable with `--resume`.
+  terminal view (SwiftTerm), with the user's login environment. The generated settings add report-only hooks (exec
+  form) and the status line wrapper. Without a working bridge (no helper or socket) `claude` starts without
+  `--settings` and the header says that no signals arrive.
+- Hook bridge: a small helper in the app bundle forwards a reduced hook payload with the launch token and a
+  monotonic stamp to the app over a local Unix socket. It never returns a decision.
+- Status mapping (M1, `SessionStatusTracker`): running = `UserPromptSubmit`/`PreToolUse`/`PostToolUse`/`PreCompact`;
+  waiting = `PermissionRequest`, `PreToolUse` with `AskUserQuestion`, `elicitation_dialog`; done = `Stop`, manual
+  `PostCompact`, normal exit; error = `StopFailure` (not rate limit) or an exit with a nonzero code or a signal;
+  limit = `StopFailure` `rate_limit` or a window at 100 %; paused = ended by Stellwerk's pause (M4). States hooks
+  never report (Esc, a rejected permission) come from polling `claude agents --json`.
 - Parsers for both payloads live in `StellwerkCore` (`HookEvent`, `StatusLineSnapshot`).
+
+## M1 smoke run (2026-12-06)
+
+Bundled release app (`tools/make-app.sh`) against Claude Code 2.1.337, driven by the developer.
+
+| Check | Result |
+|---|---|
+| Open panel at launch, new folder | ok |
+| Claude Code TUI usable in the embedded terminal (typing, dialogs, colours) | ok |
+| Trust dialog answered by the user in the embedded terminal | ok |
+| Status done -> running -> waiting (permission) -> running -> done | ok |
+| Header: tokens, cost, session and week limit with reset time | ok |
+| User's own status line still renders in the TUI | ok |
+| Esc on a permission dialog: waiting -> done via `claude agents --json` | ok |
+| `/clear`, then a prompt: running -> done | ok |
+| `/exit`: done and "New Session" button | ok |
+| `kill -KILL` of `claude`: header shows error, settings file removed | ok |
+| New Session after an ended session starts a new terminal | ok after a fix (view identity per session) |
+
+## Recorded payloads (M1)
+
+Recorded 2026-12-05 with Claude Code 2.1.337, paths and ids anonymized, `tool_response` shortened.
+
+**UserPromptSubmit**
+
+```json
+{"session_id":"00000005-0000-4000-8000-000000000005","cwd":"/Users/example/demo","permission_mode":"default","hook_event_name":"UserPromptSubmit","prompt":"Run exactly this bash command and nothing else: mkdir -p out && touch out/marker.txt"}
+```
+
+**StopFailure** (provoked with a model id that does not exist)
+
+```json
+{"session_id":"00000006-0000-4000-8000-000000000006","cwd":"/Users/example/demo","effort":{"level":"high"},"hook_event_name":"StopFailure","error":"model_not_found","last_assistant_message":"There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."}
+```
+
+**PreToolUse Bash**
+
+```json
+{"session_id":"00000001-0000-4000-8000-000000000001","cwd":"/Users/example/demo","permission_mode":"auto","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"mkdir -p out && touch out/marker.txt","description":"Create out directory and marker.txt file"},"tool_use_id":"toolu_00000002"}
+```
+
+**PostToolUse Bash**
+
+```json
+{"session_id":"00000001-0000-4000-8000-000000000001","cwd":"/Users/example/demo","permission_mode":"auto","effort":{"level":"medium"},"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"mkdir -p out && touch out/marker.txt","description":"Create out directory and marker.txt file"},"tool_response":{"stdout":"","stderr":"","interrupted":false},"tool_use_id":"toolu_00000002","duration_ms":180}
+```
+
+**PostToolUseFailure**
+
+```json
+{"session_id":"00000001-0000-4000-8000-000000000001","cwd":"/Users/example/demo","permission_mode":"auto","effort":{"level":"medium"},"hook_event_name":"PostToolUseFailure","tool_name":"Read","tool_input":{"file_path":"/Users/example/demo/does-not-exist.txt"},"tool_use_id":"toolu_00000003","error":"File does not exist. Note: your current working directory is /Users/example/demo.","is_interrupt":false,"duration_ms":6}
+```
+
+**SessionEnd clear**
+
+```json
+{"session_id":"00000001-0000-4000-8000-000000000001","cwd":"/Users/example/demo","hook_event_name":"SessionEnd","reason":"clear"}
+```
+
+**SessionStart clear**
+
+```json
+{"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"SessionStart","source":"clear"}
+```
+
+**PreCompact**
+
+```json
+{"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"PreCompact","trigger":"manual","custom_instructions":null}
+```
+
+**SessionStart compact**
+
+```json
+{"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"SessionStart","source":"compact","model":"claude-haiku-5-5"}
+```
+
+**PostCompact**
+
+```json
+{"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"<analysis>\nThe conversation is short. The user cleared the s..."}
+```
+

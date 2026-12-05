@@ -1,0 +1,485 @@
+import Foundation
+import Testing
+@testable import StellwerkCore
+
+private let token = "00000000-0000-4000-8000-0000000000aa"
+private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+private struct Session {
+    var tracker = SessionStatusTracker(launchToken: token)
+    var now = start
+    var nextStamp: UInt64 = 1_000
+
+    var status: SessionStatus { tracker.status }
+
+    mutating func hook(_ kind: HookEvent.Kind, id: String? = nil, session: String = token) {
+        hook(HookEvent(sessionID: session, cwd: "/Users/example/demo", permissionMode: "default", kind: kind,
+                       toolUseID: id))
+    }
+
+    mutating func hook(_ event: HookEvent) {
+        nextStamp += 1
+        tracker.apply(.hook(event, Stamp(nanoseconds: nextStamp)), now: now)
+    }
+
+    mutating func hook(_ kind: HookEvent.Kind, stamp: UInt64) {
+        tracker.apply(.hook(HookEvent(sessionID: token, cwd: nil, permissionMode: nil, kind: kind),
+                            Stamp(nanoseconds: stamp)), now: now)
+    }
+
+    mutating func activity(_ status: AgentStatus, secondsLater: TimeInterval) {
+        now = now.addingTimeInterval(secondsLater)
+        tracker.apply(.activity(status), now: now)
+    }
+
+    mutating func snapshot(_ snapshot: StatusLineSnapshot, stamp: UInt64? = nil) {
+        nextStamp += 1
+        tracker.apply(.statusLine(snapshot, Stamp(nanoseconds: stamp ?? nextStamp)), now: now)
+    }
+}
+
+private func snapshot(fiveHour: RateLimitWindow? = nil, sevenDay: RateLimitWindow? = nil,
+                      cost: Double? = nil) -> StatusLineSnapshot {
+    StatusLineSnapshot(sessionID: token, modelID: nil, modelDisplayName: nil, totalCostUSD: cost,
+                       totalInputTokens: nil, totalOutputTokens: nil, contextUsedPercentage: nil,
+                       fiveHour: fiveHour, sevenDay: sevenDay)
+}
+
+private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimitWindow {
+    RateLimitWindow(usedPercentage: used, resetsAt: start.addingTimeInterval(seconds))
+}
+
+@Suite struct SessionStatusTrackerTests {
+    @Test func initialStateIsReadyWithLaunchToken() {
+        let tracker = SessionStatusTracker(launchToken: token)
+        #expect(tracker.status == .done)
+        #expect(tracker.processRunning)
+        #expect(tracker.currentSessionID == token)
+        #expect(tracker.lastHookAt == nil)
+        #expect(tracker.endReason == nil)
+    }
+
+    @Test func promptStartsRunning() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        #expect(s.status == .running)
+        #expect(s.tracker.lastHookAt == start)
+    }
+
+    @Test func permissionFlowForOneBashCall() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.status == .running)
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.status == .running)
+    }
+
+    @Test func parallelCallsKeepWaitingUntilTheirOwnPostToolUse() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_2")
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_2")
+        #expect(s.status == .running)
+    }
+
+    @Test func permissionRequestBindsToTheMostRecentOpenCallOfItsTool() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read"), id: "toolu_r")
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_b")
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.hook(.postToolUse(tool: "Read"), id: "toolu_r")
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_b")
+        #expect(s.status == .running)
+    }
+
+    @Test func permissionRequestWithoutOpenCallIsClearedByThatToolsEnd() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Write"))
+        #expect(s.status == .waiting(.permission(tool: "Write")))
+        s.hook(.postToolUse(tool: "Write"), id: "toolu_w")
+        #expect(s.status == .running)
+    }
+
+    @Test func postToolUseFailureClearsLikePostToolUse() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read"), id: "toolu_3")
+        s.hook(.permissionRequest(tool: "Read"))
+        #expect(s.status == .waiting(.permission(tool: "Read")))
+        s.hook(.postToolUseFailure(tool: "Read", error: "File does not exist.", isInterrupt: false), id: "toolu_3")
+        #expect(s.status == .running)
+    }
+
+    @Test func askUserQuestionWaitsUntilItsPostToolUse() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        #expect(s.status == .waiting(.question))
+        s.hook(.postToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        #expect(s.status == .running)
+    }
+
+    @Test func oldestPendingReasonWins() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_b")
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.status == .waiting(.question))
+        s.hook(.postToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+    }
+
+    @Test func elicitationDialogWhileRunningWaits() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.notification(.elicitationDialog, message: "MCP server needs input"))
+        #expect(s.status == .waiting(.elicitation))
+    }
+
+    @Test func elicitationDialogWhileDoneChangesNothing() {
+        var s = Session()
+        s.hook(.notification(.elicitationDialog, message: "m"))
+        #expect(s.status == .done)
+    }
+
+    @Test func latePermissionPromptAfterStopDoesNotReopen() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.hook(.stop(lastAssistantMessage: nil))
+        s.hook(.notification(.permissionPrompt, message: "Claude needs your permission"))
+        #expect(s.status == .done)
+    }
+
+    @Test func permissionPromptRestoresWaitingWhilePending() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.hook(.preCompact(trigger: "auto"))
+        #expect(s.status == .running)
+        s.hook(.notification(.permissionPrompt, message: "Claude needs your permission"))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+    }
+
+    @Test func idlePromptChangesNothing() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.notification(.idlePrompt, message: "Claude is waiting for your input"))
+        #expect(s.status == .running)
+        s.hook(.stop(lastAssistantMessage: nil))
+        s.hook(.notification(.idlePrompt, message: "Claude is waiting for your input"))
+        #expect(s.status == .done)
+    }
+
+    @Test func manualCompactRunsThenFinishes() {
+        var s = Session()
+        s.hook(.preCompact(trigger: "manual"))
+        #expect(s.status == .running)
+        s.hook(.sessionStart(source: "compact"))
+        #expect(s.status == .running)
+        s.hook(.postCompact(trigger: "manual"))
+        #expect(s.status == .done)
+    }
+
+    @Test func autoCompactDuringATurnKeepsRunning() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preCompact(trigger: "auto"))
+        s.hook(.postCompact(trigger: "auto"))
+        #expect(s.status == .running)
+    }
+
+    @Test func activityIdleAfterQuietPeriodEndsRunningAndWaiting() {
+        var running = Session()
+        running.hook(.userPromptSubmit)
+        running.activity(.idle, secondsLater: 4)
+        #expect(running.status == .done)
+
+        var waiting = Session()
+        waiting.hook(.userPromptSubmit)
+        waiting.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        waiting.hook(.permissionRequest(tool: "Bash"))
+        waiting.activity(.idle, secondsLater: 4)
+        #expect(waiting.status == .done)
+        waiting.activity(.busy, secondsLater: 0)
+        waiting.hook(.postToolUse(tool: "Write"), id: "toolu_2")
+        #expect(waiting.status == .running)
+    }
+
+    @Test func activityAtExactlyTheQuietPeriodApplies() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.activity(.idle, secondsLater: 3)
+        #expect(s.status == .done)
+    }
+
+    @Test func activityShortlyAfterAHookIsIgnored() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.activity(.idle, secondsLater: 1)
+        #expect(s.status == .running)
+    }
+
+    @Test func activityWithoutAnyHookApplies() {
+        var s = Session()
+        s.activity(.busy, secondsLater: 0)
+        #expect(s.status == .running)
+    }
+
+    @Test func activityBusyFromDoneRuns() {
+        var s = Session()
+        s.hook(.stop(lastAssistantMessage: nil))
+        s.activity(.busy, secondsLater: 5)
+        #expect(s.status == .running)
+    }
+
+    @Test func activityWaitingFromRunningOrDoneWaitsForUnknownPermission() {
+        var running = Session()
+        running.hook(.userPromptSubmit)
+        running.activity(.waiting, secondsLater: 4)
+        #expect(running.status == .waiting(.permission(tool: nil)))
+
+        var done = Session()
+        done.activity(.waiting, secondsLater: 0)
+        #expect(done.status == .waiting(.permission(tool: nil)))
+    }
+
+    @Test func activityBusyDoesNotOverrideWaiting() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        s.activity(.busy, secondsLater: 4)
+        #expect(s.status == .waiting(.question))
+    }
+
+    @Test(arguments: [AgentStatus.idle, .busy, .waiting])
+    func activityNeverChangesLimitErrorOrPaused(activity: AgentStatus) {
+        var limited = Session()
+        limited.hook(.stopFailure(.rateLimit, details: nil))
+        limited.activity(activity, secondsLater: 10)
+        #expect(limited.status == .limit(resetsAt: nil))
+
+        var failed = Session()
+        failed.hook(.stopFailure(.serverError, details: "500"))
+        failed.activity(activity, secondsLater: 10)
+        #expect(failed.status == .error(.stopFailure(.serverError, details: "500")))
+
+        var paused = Session()
+        paused.tracker.requestPause()
+        paused.tracker.processExited(.exited(0))
+        paused.activity(activity, secondsLater: 10)
+        #expect(paused.status == .paused)
+    }
+
+    @Test func stopFinishesAndClearsWaits() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.hook(.stop(lastAssistantMessage: "done"))
+        #expect(s.status == .done)
+        s.hook(.preToolUse(tool: "Read"), id: "toolu_2")
+        #expect(s.status == .running)
+    }
+
+    @Test func rateLimitStopFailureIsALimitWithoutReset() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stopFailure(.rateLimit, details: "429 Too Many Requests"))
+        #expect(s.status == .limit(resetsAt: nil))
+    }
+
+    @Test func otherStopFailureIsAnError() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stopFailure(.serverError, details: "overloaded"))
+        #expect(s.status == .error(.stopFailure(.serverError, details: "overloaded")))
+    }
+
+    @Test func olderStampIsIgnored() {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 10)
+        s.hook(.stop(lastAssistantMessage: nil), stamp: 30)
+        s.hook(.postToolUse(tool: "Bash"), stamp: 20)
+        #expect(s.status == .done)
+        #expect(s.tracker.lastStamp == Stamp(nanoseconds: 30))
+    }
+
+    @Test func equalStampIsApplied() {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 10)
+        s.hook(.stop(lastAssistantMessage: nil), stamp: 10)
+        #expect(s.status == .done)
+    }
+
+    @Test func olderSessionEndStillRecordsTheReason() {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 10)
+        s.hook(.sessionEnd(reason: "other"), stamp: 5)
+        #expect(s.tracker.endReason == "other")
+        #expect(s.status == .running)
+    }
+
+    @Test func clearSequenceAdoptsTheNewSessionID() throws {
+        var s = Session()
+        s.hook(try HookEvent.decode(Data(recordedSessionEndClear.utf8)))
+        #expect(s.tracker.endReason == "clear")
+        #expect(s.status == .done)
+        s.hook(try HookEvent.decode(Data(recordedSessionStartClear.utf8)))
+        #expect(s.tracker.currentSessionID == "00000004-0000-4000-8000-000000000004")
+        #expect(s.status == .done)
+        s.hook(.userPromptSubmit, session: "00000004-0000-4000-8000-000000000004")
+        #expect(s.status == .running)
+        #expect(s.tracker.currentSessionID == "00000004-0000-4000-8000-000000000004")
+    }
+
+    @Test func compactSessionStartKeepsStatusAndAdoptsID() throws {
+        var s = Session()
+        s.hook(try HookEvent.decode(Data(recordedPreCompact.utf8)))
+        s.hook(try HookEvent.decode(Data(recordedSessionStartCompact.utf8)))
+        #expect(s.status == .running)
+        #expect(s.tracker.currentSessionID == "00000004-0000-4000-8000-000000000004")
+        s.hook(try HookEvent.decode(Data(recordedPostCompact.utf8)))
+        #expect(s.status == .done)
+    }
+
+    @Test func exhaustedWindowWhileDoneIsALimitWithTheLaterReset() {
+        var s = Session()
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600), sevenDay: window(100, resetsIn: 86_400)))
+        #expect(s.status == .limit(resetsAt: start.addingTimeInterval(86_400)))
+    }
+
+    @Test func exhaustedWindowFillsInTheResetOfARateLimitStopFailure() {
+        var s = Session()
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600), sevenDay: window(40, resetsIn: 86_400)))
+        #expect(s.status == .limit(resetsAt: start.addingTimeInterval(3_600)))
+    }
+
+    @Test func exhaustedWindowTurnsAnErrorIntoALimit() {
+        var s = Session()
+        s.hook(.stopFailure(.serverError, details: nil))
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 60)))
+        #expect(s.status == .limit(resetsAt: start.addingTimeInterval(60)))
+    }
+
+    @Test func exhaustedWindowWhileRunningKeepsRunning() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
+        #expect(s.status == .running)
+    }
+
+    @Test func exhaustedWindowWithPastResetIsIgnored() {
+        var s = Session()
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 0), sevenDay: window(100, resetsIn: -60)))
+        #expect(s.status == .done)
+    }
+
+    @Test func almostExhaustedWindowChangesNothing() {
+        var s = Session()
+        s.snapshot(snapshot(fiveHour: window(99.9, resetsIn: 3_600)))
+        #expect(s.status == .done)
+    }
+
+    @Test func promptLeavesTheLimit() {
+        var s = Session()
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
+        s.hook(.userPromptSubmit)
+        #expect(s.status == .running)
+    }
+
+    @Test func newestSnapshotIsKeptAndAnOlderOneDropped() {
+        var s = Session()
+        s.snapshot(snapshot(cost: 1.5), stamp: 50)
+        s.snapshot(snapshot(cost: 0.5), stamp: 40)
+        #expect(s.tracker.latestSnapshot?.totalCostUSD == 1.5)
+        s.snapshot(snapshot(cost: 2.0), stamp: 60)
+        #expect(s.tracker.latestSnapshot?.totalCostUSD == 2.0)
+    }
+
+    @Test func snapshotsDoNotTakePartInHookOrdering() {
+        var s = Session()
+        s.snapshot(snapshot(cost: 1), stamp: 100)
+        s.hook(.userPromptSubmit, stamp: 50)
+        #expect(s.status == .running)
+    }
+
+    @Test func eventsAfterExitAreIgnored() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.processExited(.exited(0))
+        s.hook(.userPromptSubmit)
+        s.hook(.sessionStart(source: "startup"), session: "00000009-0000-4000-8000-000000000009")
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
+        s.activity(.busy, secondsLater: 10)
+        #expect(s.status == .done)
+        #expect(!s.tracker.processRunning)
+        #expect(s.tracker.currentSessionID == token)
+        #expect(s.tracker.latestSnapshot == nil)
+    }
+
+    @Test func sessionEndAfterExitSetsEndReason() {
+        var s = Session()
+        s.tracker.processExited(.exited(143))
+        s.hook(.sessionEnd(reason: "other"))
+        #expect(s.tracker.endReason == "other")
+        #expect(s.status == .error(.exited(143)))
+    }
+
+    @Test func cleanExitIsDone() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.processExited(.exited(0))
+        #expect(s.status == .done)
+        #expect(!s.tracker.processRunning)
+    }
+
+    @Test func nonZeroExitIsAnError() {
+        var s = Session()
+        s.tracker.processExited(.exited(1))
+        #expect(s.status == .error(.exited(1)))
+    }
+
+    @Test func signalIsAnError() {
+        var s = Session()
+        s.tracker.processExited(.signaled(9))
+        #expect(s.status == .error(.signaled(9)))
+    }
+
+    @Test func swiftTermSignalIsAnErrorWithoutNumber() {
+        var s = Session()
+        s.tracker.processExited(ProcessExit(swiftTermExitCode: nil))
+        #expect(s.status == .error(.signaled(nil)))
+    }
+
+    @Test func pauseRequestedThenExitIsPaused() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        #expect(s.status == .running)
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .paused)
+    }
+
+    @Test func secondExitReportIsIgnored() {
+        var s = Session()
+        s.tracker.processExited(.exited(0))
+        s.tracker.processExited(.exited(1))
+        #expect(s.status == .done)
+    }
+}

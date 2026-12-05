@@ -1,6 +1,6 @@
 ---
 title: "M1: one session (app, terminal, hook bridge, status line wrapper, status model, header)"
-status: active
+status: done
 roadmap: App target (SwiftUI) and `.app` bundle script
 roadmap_reason: 
 claims: [Package.swift, Package.resolved, Sources/**, Tests/**, Support/**, tools/**, .claude/verify.js, .gitignore, docs/README.md, docs/m0-spike.md]

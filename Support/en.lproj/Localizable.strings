@@ -1,0 +1,47 @@
+/* Window and menu */
+"app.window.title" = "Stellwerk";
+"menu.newSession" = "New Session…";
+
+/* Quit confirmation */
+"quit.title" = "A session is still running";
+"quit.message" = "Quitting ends the Claude Code process in “%@”.";
+"quit.confirm" = "Quit";
+"quit.cancel" = "Cancel";
+
+/* Folder panel */
+"panel.prompt" = "Start Session";
+"panel.message" = "Choose the project folder for the new session.";
+
+/* Start and empty state */
+"loading.environment" = "Reading the login environment…";
+"empty.title" = "No session open";
+"empty.message" = "Choose a project folder. Stellwerk starts Claude Code in it.";
+"empty.chooseFolder" = "Choose Folder…";
+
+/* Header */
+"header.tokens" = "%@ Tokens";
+"header.limit.session" = "Session";
+"header.limit.week" = "Week";
+"header.limit.accessibility" = "%1$@: %2$@ used, resets %3$@";
+"header.noSignals" = "No signals: managed settings or disableAllHooks keep Stellwerk's hooks or status line from running. The status shown may be wrong.";
+"header.bridgeUnavailable" = "No signals: the status bridge is not available (%@). The status shown may be wrong.";
+"header.claudeNotFound" = "claude was not found on the login shell's PATH. Install Claude Code, then start a new session.";
+"header.settingsFailed" = "The session settings file could not be written: %@";
+
+/* Session status */
+"status.running" = "Running";
+"status.waiting.permission" = "Waiting for permission";
+"status.waiting.permissionTool" = "Waiting for permission: %@";
+"status.waiting.question" = "Waiting for your answer";
+"status.waiting.elicitation" = "Waiting for input";
+"status.done" = "Done";
+"status.paused" = "Paused";
+"status.limit" = "Limit";
+"status.limit.until" = "Limit until %@";
+"status.error.authentication" = "Error: authentication failed";
+"status.error.billing" = "Error: billing";
+"status.error.server" = "Error: server";
+"status.error.other" = "Error: %@";
+"status.error.exited" = "Ended with code %ld";
+"status.error.signal" = "Ended by signal %ld";
+"status.error.signaled" = "Ended by a signal";

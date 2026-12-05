@@ -7,12 +7,12 @@
 - [x] Parsers for hook payloads and status line JSON with tests
 
 ## M1: One session
-- [ ] App target (SwiftUI) and `.app` bundle script
-- [ ] Embedded terminal (SwiftTerm) running `claude` in a PTY
-- [ ] Hook bridge helper and local socket, generated `--settings` per session
-- [ ] Status line wrapper that chains the user's own status line
-- [ ] Status model (running, waiting, done, paused, error, limit) from hook events and process exit
-- [ ] Header with tokens, cost and 5-hour/weekly limits
+- [x] App target (SwiftUI) and `.app` bundle script
+- [x] Embedded terminal (SwiftTerm) running `claude` in a PTY
+- [x] Hook bridge helper and local socket, generated `--settings` per session
+- [x] Status line wrapper that chains the user's own status line
+- [x] Status model (running, waiting, done, paused, error, limit) from hook events and process exit
+- [x] Header with tokens, cost and 5-hour/weekly limits
 
 ## M2: Many sessions
 - [ ] Left sidebar sorted by group, project or status; search

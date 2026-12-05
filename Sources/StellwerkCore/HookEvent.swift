@@ -53,6 +53,9 @@ public struct HookEvent: Equatable, Sendable {
         case permissionRequest(tool: String)
         case permissionDenied(tool: String)
         case postToolUse(tool: String)
+        case postToolUseFailure(tool: String, error: String, isInterrupt: Bool)
+        case preCompact(trigger: String)
+        case postCompact(trigger: String)
         case elicitation
         case notification(NotificationType, message: String)
         case stop(lastAssistantMessage: String?)
@@ -65,12 +68,15 @@ public struct HookEvent: Equatable, Sendable {
     public let cwd: String?
     public let permissionMode: String?
     public let kind: Kind
+    /// Present on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`; not on `PermissionRequest`.
+    public let toolUseID: String?
 
-    public init(sessionID: String, cwd: String?, permissionMode: String?, kind: Kind) {
+    public init(sessionID: String, cwd: String?, permissionMode: String?, kind: Kind, toolUseID: String? = nil) {
         self.sessionID = sessionID
         self.cwd = cwd
         self.permissionMode = permissionMode
         self.kind = kind
+        self.toolUseID = toolUseID
     }
 
     public static func decode(_ data: Data) throws -> HookEvent {
@@ -90,7 +96,8 @@ public struct HookEvent: Equatable, Sendable {
             sessionID: sessionID,
             cwd: raw.cwd,
             permissionMode: raw.permission_mode,
-            kind: try kind(named: name, from: raw)
+            kind: try kind(named: name, from: raw),
+            toolUseID: raw.tool_use_id
         )
     }
 
@@ -106,6 +113,14 @@ public struct HookEvent: Equatable, Sendable {
         case "PermissionRequest": return .permissionRequest(tool: try required(raw.tool_name, "tool_name"))
         case "PermissionDenied": return .permissionDenied(tool: try required(raw.tool_name, "tool_name"))
         case "PostToolUse": return .postToolUse(tool: try required(raw.tool_name, "tool_name"))
+        case "PostToolUseFailure":
+            return .postToolUseFailure(
+                tool: try required(raw.tool_name, "tool_name"),
+                error: raw.error ?? "",
+                isInterrupt: raw.is_interrupt ?? false
+            )
+        case "PreCompact": return .preCompact(trigger: try required(raw.trigger, "trigger"))
+        case "PostCompact": return .postCompact(trigger: try required(raw.trigger, "trigger"))
         case "Elicitation": return .elicitation
         case "Notification":
             let type = try required(raw.notification_type, "notification_type")
@@ -128,6 +143,9 @@ private struct RawHookPayload: Decodable {
     let permission_mode: String?
     let source: String?
     let tool_name: String?
+    let tool_use_id: String?
+    let is_interrupt: Bool?
+    let trigger: String?
     let notification_type: String?
     let message: String?
     let last_assistant_message: String?

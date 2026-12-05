@@ -1,0 +1,47 @@
+/* Window and menu */
+"app.window.title" = "Stellwerk";
+"menu.newSession" = "Neue Session …";
+
+/* Quit confirmation */
+"quit.title" = "Eine Session läuft noch";
+"quit.message" = "Beim Beenden wird der Claude-Code-Prozess in „%@“ beendet.";
+"quit.confirm" = "Beenden";
+"quit.cancel" = "Abbrechen";
+
+/* Folder panel */
+"panel.prompt" = "Session starten";
+"panel.message" = "Wähle den Projektordner für die neue Session.";
+
+/* Start and empty state */
+"loading.environment" = "Login-Umgebung wird gelesen …";
+"empty.title" = "Keine Session offen";
+"empty.message" = "Wähle einen Projektordner. Stellwerk startet Claude Code darin.";
+"empty.chooseFolder" = "Ordner wählen …";
+
+/* Header */
+"header.tokens" = "%@ Tokens";
+"header.limit.session" = "Sitzung";
+"header.limit.week" = "Woche";
+"header.limit.accessibility" = "%1$@: %2$@ verwendet, Reset %3$@";
+"header.noSignals" = "Keine Signale: Verwaltete Einstellungen oder disableAllHooks verhindern Stellwerks Hooks oder Statuszeile. Der angezeigte Status kann falsch sein.";
+"header.bridgeUnavailable" = "Keine Signale: Die Status-Verbindung ist nicht verfügbar (%@). Der angezeigte Status kann falsch sein.";
+"header.claudeNotFound" = "claude wurde im PATH der Login-Shell nicht gefunden. Installiere Claude Code und starte dann eine neue Session.";
+"header.settingsFailed" = "Die Einstellungsdatei der Session konnte nicht geschrieben werden: %@";
+
+/* Session status */
+"status.running" = "läuft";
+"status.waiting.permission" = "wartet auf Freigabe";
+"status.waiting.permissionTool" = "wartet auf Freigabe: %@";
+"status.waiting.question" = "wartet auf deine Antwort";
+"status.waiting.elicitation" = "wartet auf Eingabe";
+"status.done" = "fertig";
+"status.paused" = "pausiert";
+"status.limit" = "Limit";
+"status.limit.until" = "Limit bis %@";
+"status.error.authentication" = "Fehler: Anmeldung fehlgeschlagen";
+"status.error.billing" = "Fehler: Abrechnung";
+"status.error.server" = "Fehler: Server";
+"status.error.other" = "Fehler: %@";
+"status.error.exited" = "Beendet mit Code %ld";
+"status.error.signal" = "Beendet durch Signal %ld";
+"status.error.signaled" = "Durch ein Signal beendet";
