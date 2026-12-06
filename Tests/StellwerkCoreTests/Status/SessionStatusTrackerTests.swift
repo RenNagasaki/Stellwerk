@@ -483,3 +483,232 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         #expect(s.status == .done)
     }
 }
+
+private func forwarded(_ payload: String) throws -> HookEvent {
+    try HookEvent.decode(#require(HookEnvelope.make(from: Data(payload.utf8))))
+}
+
+@Suite struct SessionActivityTrackingTests {
+    @Test func preToolUseShowsTheToolWithItsSummary() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(try forwarded(recordedM2PreToolUseBash))
+        #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "touch marker.txt"))
+    }
+
+    @Test func recordedPermissionRequestWaitsWithItsSummary() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(try forwarded(recordedM2PreToolUseBash))
+        s.hook(try forwarded(recordedM2PermissionRequestBash))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        #expect(s.tracker.lastActivity == .waiting(.permission(tool: "Bash"), summary: "touch marker.txt"))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_00000004")
+        #expect(s.status == .running)
+        #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "touch marker.txt"))
+    }
+
+    @Test func recordedAskUserQuestionPairStaysAQuestion() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(try forwarded(recordedM2PreToolUseAskUserQuestion))
+        let question = SessionActivity.waiting(.question, summary: "Möchtest du lieber Tee oder Kaffee?")
+        #expect(s.status == .waiting(.question))
+        #expect(s.tracker.lastActivity == question)
+        s.hook(try forwarded(recordedM2PermissionRequestAskUserQuestion))
+        #expect(s.status == .waiting(.question))
+        #expect(s.tracker.lastActivity == question)
+        s.hook(.notification(.permissionPrompt, message: "Claude needs your permission"))
+        #expect(s.status == .waiting(.question))
+        #expect(s.tracker.lastActivity == question)
+    }
+
+    @Test func askUserQuestionPermissionWithoutPreToolUseIsStillAQuestion() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "AskUserQuestion", summary: "Tea?"))
+        #expect(s.status == .waiting(.question))
+        #expect(s.tracker.lastActivity == .waiting(.question, summary: "Tea?"))
+    }
+
+    @Test func waitOfAnEarlierCallStaysShownWhileALaterToolStarts() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash", summary: "make"))
+        s.hook(.preToolUse(tool: "Read", summary: "/Users/example/a"), id: "toolu_2")
+        #expect(s.tracker.lastActivity == .waiting(.permission(tool: "Bash"), summary: "make"))
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.tracker.lastActivity == .tool(name: "Read", summary: "/Users/example/a"))
+    }
+
+    @Test func elicitationDialogWaitsWithoutSummary() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.notification(.elicitationDialog, message: "Server asks"))
+        #expect(s.tracker.lastActivity == .waiting(.elicitation, summary: nil))
+    }
+
+    @Test func stopShowsTheFirstNonEmptyLineOfTheAnswer() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.stop(lastAssistantMessage: "\n  \n  Build is green.  \nDetails follow."))
+        #expect(s.tracker.lastActivity == .answer("Build is green."))
+    }
+
+    @Test func stopAnswerIsCutAt200Characters() {
+        var s = Session()
+        let long = String(repeating: "ü", count: 199) + "xyz"
+        s.hook(.stop(lastAssistantMessage: long))
+        #expect(s.tracker.lastActivity == .answer(String(repeating: "ü", count: 199) + "x"))
+    }
+
+    @Test func stopWithoutOrWithBlankMessageHasNoActivity() {
+        var s = Session()
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.stop(lastAssistantMessage: nil))
+        #expect(s.tracker.lastActivity == nil)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_2")
+        s.hook(.stop(lastAssistantMessage: " \n "))
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func recordedStopFailureFallsBackToTheLastMessage() throws {
+        let payload = """
+        {"session_id":"00000006-0000-4000-8000-000000000006","cwd":"/Users/example/demo","effort":{"level":"high"},"hook_event_name":"StopFailure","error":"model_not_found","last_assistant_message":"There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."}
+        """
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(try forwarded(payload))
+        let failure = SessionFailure.stopFailure(.other("model_not_found"), details: nil)
+        #expect(s.status == .error(failure))
+        #expect(s.tracker.lastActivity == .failure(failure, text: "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."))
+    }
+
+    @Test func stopFailureDetailsWinOverTheLastMessage() {
+        var s = Session()
+        s.hook(.stopFailure(.serverError, details: "500 Internal", lastAssistantMessage: "API Error"))
+        #expect(s.tracker.lastActivity == .failure(.stopFailure(.serverError, details: "500 Internal"), text: "500 Internal"))
+    }
+
+    @Test func rateLimitStopFailureHasNoActivity() {
+        var s = Session()
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.stopFailure(.rateLimit, details: "429", lastAssistantMessage: "Limit reached"))
+        #expect(s.status == .limit(resetsAt: nil))
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func exitErrorAndSignalAreFailuresWithoutText() {
+        var exited = Session()
+        exited.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        exited.tracker.processExited(.exited(2))
+        #expect(exited.tracker.lastActivity == .failure(.exited(2), text: nil))
+        var signaled = Session()
+        signaled.tracker.processExited(.signaled(9))
+        #expect(signaled.tracker.lastActivity == .failure(.signaled(9), text: nil))
+    }
+
+    @Test func cleanExitKeepsTheLastAnswer() {
+        var s = Session()
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.processExited(.exited(0))
+        #expect(s.tracker.lastActivity == .answer("Done."))
+    }
+
+    @Test func promptClearsTheActivityOfThePreviousTurn() {
+        var s = Session()
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func probeIdleAfterADeniedPermissionShowsTheLastToolNotTheWait() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read", summary: "/Users/example/a"), id: "toolu_1")
+        s.hook(.postToolUse(tool: "Read"), id: "toolu_1")
+        s.hook(.preToolUse(tool: "Bash", summary: "rm out"), id: "toolu_2")
+        s.hook(.permissionRequest(tool: "Bash", summary: "rm out"))
+        s.activity(.idle, secondsLater: SessionStatusTracker.activityQuietPeriod)
+        #expect(s.status == .done)
+        #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "rm out"))
+    }
+
+    @Test func probeIdleWithoutAToolInTheTurnClearsTheWait() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Bash", summary: "rm out"))
+        s.activity(.idle, secondsLater: SessionStatusTracker.activityQuietPeriod)
+        #expect(s.status == .done)
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func probeIdleWithinTheQuietPeriodKeepsTheWait() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Bash", summary: "rm out"))
+        s.activity(.idle, secondsLater: 1)
+        #expect(s.tracker.lastActivity == .waiting(.permission(tool: "Bash"), summary: "rm out"))
+    }
+
+    @Test func probeWaitingShowsAnUnknownPermission() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.activity(.waiting, secondsLater: SessionStatusTracker.activityQuietPeriod)
+        #expect(s.tracker.lastActivity == .waiting(.permission(tool: nil), summary: nil))
+    }
+
+    @Test func statusSinceStartsAtLaunchAndMovesOnlyWithTheStatus() {
+        var tracker = SessionStatusTracker(launchToken: token, now: start)
+        #expect(tracker.statusSince == start)
+        let first = start.addingTimeInterval(10)
+        tracker.apply(.hook(HookEvent(sessionID: token, cwd: nil, permissionMode: nil, kind: .userPromptSubmit),
+                            Stamp(nanoseconds: 1)), now: first)
+        #expect(tracker.statusSince == first)
+        tracker.apply(.hook(HookEvent(sessionID: token, cwd: nil, permissionMode: nil,
+                                      kind: .preToolUse(tool: "Bash", summary: "make"), toolUseID: "toolu_1"),
+                            Stamp(nanoseconds: 2)), now: start.addingTimeInterval(20))
+        #expect(tracker.status == .running)
+        #expect(tracker.statusSince == first)
+        let exit = start.addingTimeInterval(30)
+        tracker.processExited(.exited(1), now: exit)
+        #expect(tracker.statusSince == exit)
+        tracker.processExited(.exited(0), now: start.addingTimeInterval(40))
+        #expect(tracker.statusSince == exit)
+    }
+
+    @Test func statusSinceStaysOnACleanExitFromDone() {
+        var tracker = SessionStatusTracker(launchToken: token, now: start)
+        tracker.processExited(.exited(0), now: start.addingTimeInterval(5))
+        #expect(tracker.status == .done)
+        #expect(tracker.statusSince == start)
+    }
+
+    @Test func stopRequestThenSigtermIsDoneWithoutActivity() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.tracker.requestStop()
+        #expect(s.status == .running)
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .done)
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func stopRequestThenSignalIsDone() {
+        var s = Session()
+        s.tracker.requestStop()
+        s.tracker.processExited(.signaled(nil))
+        #expect(s.status == .done)
+    }
+
+    @Test func sigtermWithoutStopRequestIsAnError() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .error(.exited(143)))
+        #expect(s.tracker.lastActivity == .failure(.exited(143), text: nil))
+    }
+}

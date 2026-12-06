@@ -43,6 +43,8 @@ function checkBundleFiles() {
     "Contents/Helpers/stellwerk-bridge",
     "Contents/Resources/en.lproj/Localizable.strings",
     "Contents/Resources/de.lproj/Localizable.strings",
+    "Contents/Resources/en.lproj/Localizable.stringsdict",
+    "Contents/Resources/de.lproj/Localizable.stringsdict",
   ];
   for (const rel of required) {
     if (!fs.existsSync(path.join(app, rel))) fail(label, `missing ${rel}`);

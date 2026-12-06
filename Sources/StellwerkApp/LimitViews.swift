@@ -1,0 +1,136 @@
+import StellwerkCore
+import SwiftUI
+
+/// The account-wide 5-hour and weekly windows of one status line snapshot, formatted for display.
+struct LimitWindows {
+    struct Window: Identifiable {
+        let id: String
+        let label: String
+        let usedPercentage: Double
+        let percentText: String
+        let resetText: String
+
+        var description: String {
+            L10n.format("limits.accessibility", label, percentText, resetText)
+        }
+    }
+
+    let windows: [Window]
+
+    init(snapshot: StatusLineSnapshot, now: Date) {
+        let metrics = HeaderMetrics(snapshot: snapshot, locale: .current, timeZone: .current, now: now)
+        var windows: [Window] = []
+        if let window = snapshot.fiveHour, let percent = metrics.fiveHourPercent {
+            windows.append(Window(
+                id: "fiveHour",
+                label: L10n.string("limits.session"),
+                usedPercentage: window.usedPercentage,
+                percentText: percent,
+                resetText: metrics.fiveHourReset ?? ""
+            ))
+        }
+        if let window = snapshot.sevenDay, let percent = metrics.sevenDayPercent {
+            windows.append(Window(
+                id: "sevenDay",
+                label: L10n.string("limits.week"),
+                usedPercentage: window.usedPercentage,
+                percentText: percent,
+                resetText: metrics.sevenDayReset ?? ""
+            ))
+        }
+        self.windows = windows
+    }
+
+    static func fillColor(_ usedPercentage: Double) -> Color {
+        usedPercentage >= 100 ? Theme.waiting : Theme.accent
+    }
+
+    static func fraction(_ usedPercentage: Double) -> Double {
+        min(max(usedPercentage, 0), 100) / 100
+    }
+}
+
+/// Limit card at the top of the sidebar.
+struct LimitsCard: View {
+    let snapshot: StatusLineSnapshot
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let limits = LimitWindows(snapshot: snapshot, now: context.date)
+            VStack(spacing: 2) {
+                ForEach(limits.windows) { window in
+                    LimitRow(window: window)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border, lineWidth: 1))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.string("limits.title"))
+        }
+    }
+}
+
+private struct LimitRow: View {
+    let window: LimitWindows.Window
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(window.label)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.labelText)
+                .frame(width: 56, alignment: .leading)
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(Theme.background)
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(LimitWindows.fillColor(window.usedPercentage))
+                            .frame(width: proxy.size.width * LimitWindows.fraction(window.usedPercentage))
+                    }
+            }
+            .frame(height: 6)
+            Text(window.percentText)
+                .font(.system(size: 11, design: .monospaced))
+                .frame(width: 40, alignment: .trailing)
+            Text(window.resetText)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Theme.secondaryText)
+                .frame(width: 64, alignment: .trailing)
+        }
+        .frame(minHeight: 22)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(window.description)
+    }
+}
+
+/// Two small bars for the collapsed sidebar; the tooltip carries percent and reset.
+struct CompactLimitIndicator: View {
+    let snapshot: StatusLineSnapshot
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let limits = LimitWindows(snapshot: snapshot, now: context.date)
+            let description = limits.windows.map(\.description).joined(separator: "\n")
+            VStack(spacing: 4) {
+                ForEach(limits.windows) { window in
+                    Capsule()
+                        .fill(Theme.background)
+                        .frame(width: 28, height: 5)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(LimitWindows.fillColor(window.usedPercentage))
+                                .frame(width: 28 * LimitWindows.fraction(window.usedPercentage), height: 5)
+                        }
+                        .overlay(Capsule().stroke(Theme.border, lineWidth: 1))
+                }
+            }
+            .frame(width: 40, height: 28)
+            .contentShape(Rectangle())
+            .help(description)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(description)
+        }
+    }
+}

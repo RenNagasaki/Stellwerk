@@ -4,7 +4,8 @@ import Observation
 import StellwerkCore
 import SwiftTerm
 
-/// One launched `claude` process: its settings file, terminal, status tracker and activity probe.
+/// One launched `claude` process: its settings file, terminal, Claude Code's title and its own status tracker.
+/// The one-token router per session keeps a hook of one session from invalidating views of another.
 @MainActor
 @Observable
 final class SessionController {
@@ -26,14 +27,19 @@ final class SessionController {
 
     let token: String
     let folder: URL
+    let startedAt: Date
     let signalsHint: SignalsHint?
     let launchProblem: LaunchProblem?
     private(set) var router: SessionRouter
+    /// Claude Code's task title from the terminal title, kept across generic titles such as after `/clear`.
+    private(set) var claudeTitle: String?
+    /// When the shown status line snapshot arrived; the account limits come from the newest one of any session.
+    private(set) var snapshotReceivedAt: Date?
 
     @ObservationIgnored private(set) var terminalView: SessionTerminalView?
     @ObservationIgnored private let launch: LaunchCommand?
     @ObservationIgnored private let files: SessionFiles
-    @ObservationIgnored private var probeTask: Task<Void, Never>?
+    @ObservationIgnored private let clock: @MainActor () -> Date
     @ObservationIgnored private var processStarted = false
 
     init(
@@ -42,13 +48,17 @@ final class SessionController {
         environment: [String: String],
         files: SessionFiles,
         helperPath: String,
-        bridge: Bridge
+        bridge: Bridge,
+        clock: @escaping @MainActor () -> Date
     ) {
         self.token = token
         self.folder = folder
         self.files = files
+        self.clock = clock
+        let now = clock()
+        startedAt = now
         var router = SessionRouter()
-        router.register(token: token)
+        router.register(token: token, now: now)
         self.router = router
 
         let effective = EffectiveSettings.resolve(projectDir: folder.path, environment: environment)
@@ -89,22 +99,45 @@ final class SessionController {
 
     var folderName: String { folder.lastPathComponent }
 
+    var status: SessionStatus { tracker?.status ?? .done }
+
     /// True from launch until SwiftTerm reports the exit; false when the launch failed.
     var processRunning: Bool {
         launch != nil && (tracker?.processRunning ?? false)
     }
 
-    func receive(_ message: RoutedMessage) {
-        router.route(message, now: Date())
+    /// What the shared activity probe needs; nil once the process has ended.
+    var probeTarget: ActivityProbeService.Target? {
+        guard let launch, processRunning else { return nil }
+        let pid = processStarted ? terminalView?.process?.shellPid : nil
+        return ActivityProbeService.Target(
+            token: token,
+            pid: pid.flatMap { $0 > 0 ? $0 : nil },
+            status: status,
+            executable: launch.executable,
+            environment: launch.environment
+        )
     }
 
-    /// Ends the process (app quit) or releases a finished session.
-    func shutdown() {
-        probeTask?.cancel()
-        probeTask = nil
-        if processRunning {
-            terminalView?.terminate()
+    func receive(_ message: RoutedMessage) {
+        let now = clock()
+        let previous = tracker?.latestSnapshot
+        router.route(message, now: now)
+        if case .statusLine = message.input, tracker?.latestSnapshot != previous {
+            snapshotReceivedAt = now
         }
+    }
+
+    /// SIGTERM after marking the stop as requested, so the exit shows as done, not as an error.
+    func stop() {
+        guard processRunning else { return }
+        router.requestStop(token: token)
+        terminalView?.terminate()
+    }
+
+    /// Ends the process (app quit or close) and removes the settings file.
+    func shutdown() {
+        stop()
         files.removeSettings(token: token)
     }
 
@@ -119,49 +152,25 @@ final class SessionController {
             currentDirectory: folder.path
         )
         terminalView.window?.makeFirstResponder(terminalView)
-        startActivityProbe(launch: launch)
     }
 
     private func processEnded(_ exit: ProcessExit) {
-        probeTask?.cancel()
-        probeTask = nil
-        router.processExited(token: token, exit)
+        router.processExited(token: token, exit, now: clock())
         files.removeSettings(token: token)
     }
 
-    /// Probes run one at a time; the interval follows the status the probe could still change.
-    private func startActivityProbe(launch: LaunchCommand) {
-        probeTask = Task { [weak self, token] in
-            while !Task.isCancelled {
-                let interval = self?.probeInterval ?? .seconds(5)
-                try? await Task.sleep(for: interval)
-                guard !Task.isCancelled, let self, self.processRunning else { return }
-                guard self.probeInterval != nil, let pid = self.terminalView?.process?.shellPid, pid > 0 else {
-                    continue
-                }
-                let activity = await AgentActivity.probeAsync(
-                    pid: pid, claudePath: launch.executable, environment: launch.environment
-                )
-                guard !Task.isCancelled, let activity, self.processRunning else { continue }
-                self.receive(RoutedMessage(token: token, input: .activity(activity)))
-            }
-        }
-    }
-
-    private var probeInterval: Duration? {
-        guard processRunning, let status = tracker?.status else { return nil }
-        switch status {
-        case .running, .waiting: return .seconds(2)
-        case .done: return .seconds(5)
-        case .paused, .error, .limit: return nil
-        }
+    private func titleChanged(_ raw: String) {
+        guard let title = TerminalTitle.parse(raw), title != claudeTitle else { return }
+        claudeTitle = title
     }
 }
 
 extension SessionController: LocalProcessTerminalViewDelegate {
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
 
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
+        titleChanged(title)
+    }
 
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
 

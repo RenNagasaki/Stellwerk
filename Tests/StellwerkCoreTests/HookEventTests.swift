@@ -35,6 +35,20 @@ let recordedPostCompact = """
 {"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"<analysis>\\nThe conversation is short. The user cleared the s..."}
 """
 
+// Recorded with Claude Code 2.1.337 for M2 (docs/m0-spike.md, "Recorded payloads (M2)").
+let recordedM2PreToolUseBash = """
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"tool_use_id":"toolu_00000004"}
+"""
+let recordedM2PermissionRequestBash = """
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"permission_suggestions":[{"type":"addDirectories","directories":["/Users/example/demo"],"destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}
+"""
+let recordedM2PreToolUseAskUserQuestion = """
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Möchtest du lieber Tee oder Kaffee?","header":"Getränk","options":[{"label":"Tee","description":"Du bevorzugst Tee."},{"label":"Kaffee","description":"Du bevorzugst Kaffee."}],"multiSelect":false}]},"tool_use_id":"toolu_00000006"}
+"""
+let recordedM2PermissionRequestAskUserQuestion = """
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Möchtest du lieber Tee oder Kaffee?","header":"Getränk","options":[{"label":"Tee","description":"Du bevorzugst Tee."},{"label":"Kaffee","description":"Du bevorzugst Kaffee."}],"multiSelect":false}]}}
+"""
+
 private let recordedPermissionRequest = """
 {"session_id":"\(sid)","cwd":"/tmp/x","permission_mode":"default","effort":{"level":"medium"},
  "hook_event_name":"PermissionRequest","tool_name":"Bash",
@@ -102,6 +116,41 @@ private let recordedPayloadPerEvent: [String: String] = [
         #expect(event == HookEvent(sessionID: "00000001-0000-4000-8000-000000000001", cwd: "/Users/example/demo",
                                    permissionMode: "auto", kind: .preToolUse(tool: "Bash"),
                                    toolUseID: "toolu_00000002"))
+    }
+
+    @Test func envelopeOfPreToolUseCarriesTheSummary() throws {
+        let envelope = try #require(HookEnvelope.make(from: Data(recordedM2PreToolUseBash.utf8)))
+        let event = try HookEvent.decode(envelope)
+        #expect(event.kind == .preToolUse(tool: "Bash", summary: "touch marker.txt"))
+        #expect(event.toolUseID == "toolu_00000004")
+    }
+
+    @Test func envelopeOfPermissionRequestCarriesTheSummary() throws {
+        let bash = try HookEvent.decode(#require(HookEnvelope.make(from: Data(recordedM2PermissionRequestBash.utf8))))
+        #expect(bash.kind == .permissionRequest(tool: "Bash", summary: "touch marker.txt"))
+        let question = try HookEvent.decode(
+            #require(HookEnvelope.make(from: Data(recordedM2PermissionRequestAskUserQuestion.utf8)))
+        )
+        #expect(question.kind == .permissionRequest(tool: "AskUserQuestion", summary: "Möchtest du lieber Tee oder Kaffee?"))
+    }
+
+    @Test func payloadWithoutToolSummaryHasNoSummary() throws {
+        #expect(try decode(recordedM2PreToolUseBash).kind == .preToolUse(tool: "Bash", summary: nil))
+        #expect(try decode(recordedM2PermissionRequestBash).kind == .permissionRequest(tool: "Bash", summary: nil))
+    }
+
+    @Test func toolSummaryFieldIsReadOnlyForPreToolUseAndPermissionRequest() throws {
+        let pre = try decode(#"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Grep","tool_summary":"TODO"}"#)
+        #expect(pre.kind == .preToolUse(tool: "Grep", summary: "TODO"))
+        let post = try decode(#"{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"Grep","tool_summary":"TODO"}"#)
+        #expect(post.kind == .postToolUse(tool: "Grep"))
+    }
+
+    @Test func stopFailureCarriesDetailsAndLastMessage() throws {
+        let event = try decode("""
+        {"session_id":"\(sid)","hook_event_name":"StopFailure","error":"server_error","error_details":"500 Internal","last_assistant_message":"API Error"}
+        """)
+        #expect(event.kind == .stopFailure(.serverError, details: "500 Internal", lastAssistantMessage: "API Error"))
     }
 
     @Test func postToolUseCarriesToolUseID() throws {
@@ -200,7 +249,10 @@ private let recordedPayloadPerEvent: [String: String] = [
 
     @Test func recordedModelNotFoundStopFailure() throws {
         let event = try decode(recordedStopFailureModelNotFound)
-        #expect(event.kind == .stopFailure(.other("model_not_found"), details: nil))
+        #expect(event.kind == .stopFailure(
+            .other("model_not_found"), details: nil,
+            lastAssistantMessage: "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model."
+        ))
     }
 
     @Test func stopFailureUnknownErrorIsKeptVerbatim() throws {

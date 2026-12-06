@@ -1,7 +1,7 @@
 import Foundation
 
-/// The reduced hook payload the helper forwards: the scalar fields of the subscribed events (tool input and
-/// tool response are dropped), long strings truncated.
+/// The reduced hook payload the helper forwards: the scalar fields of the subscribed events plus `tool_summary`
+/// (tool input and tool response are dropped), long strings truncated.
 /// `HookEvent.decode` reads it like a raw payload.
 public enum HookEnvelope {
     public static let maxStringBytes = 4096
@@ -25,16 +25,21 @@ public enum HookEnvelope {
                 envelope[key] = number
             }
         }
+        if let tool = object["tool_name"] as? String,
+           let summary = ToolSummary.make(toolName: tool, toolInput: object["tool_input"] as? [String: Any]) {
+            envelope["tool_summary"] = summary
+        }
         return try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys])
     }
 
-    static func truncate(_ string: String) -> String {
-        guard string.utf8.count > maxStringBytes else { return string }
+    /// Cuts on a character boundary so no multi-byte character is split.
+    static func truncate(_ string: String, maxBytes: Int = maxStringBytes) -> String {
+        guard string.utf8.count > maxBytes else { return string }
         var result = ""
         var used = 0
         for character in string {
             let size = character.utf8.count
-            if used + size > maxStringBytes { break }
+            if used + size > maxBytes { break }
             result.append(character)
             used += size
         }

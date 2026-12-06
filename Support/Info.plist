@@ -23,5 +23,18 @@
 	<string>0.1.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>stellwerk.session-reference</string>
+			<key>UTTypeDescription</key>
+			<string>Stellwerk session</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

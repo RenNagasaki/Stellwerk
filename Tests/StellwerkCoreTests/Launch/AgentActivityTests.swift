@@ -57,28 +57,50 @@ private struct RecordingRunner: CommandRunning, @unchecked Sendable {
         #expect(AgentActivity.parse(Data(#"{"pid":1}"#.utf8)) == nil)
         #expect(AgentActivity.status(forPID: 41001, in: Data("{not json".utf8)) == nil)
     }
+}
 
-    @Test func probeRunsAgentsJsonWithTheLaunchEnvironment() {
+@Suite struct AgentActivityMapTests {
+    private let data = Data(agents.utf8)
+
+    @Test func mapHoldsEveryPidWithAKnownStatus() {
+        #expect(AgentActivity.statuses(in: data) == [41001: .busy, 41002: .waiting, 41003: .idle])
+    }
+
+    @Test func firstEntryOfADuplicatePidWins() {
+        let duplicate = #"[{"pid":7,"status":"busy"},{"pid":7,"status":"idle"},{"pid":8,"status":"sleeping"},{"pid":8,"status":"idle"}]"#
+        #expect(AgentActivity.statuses(in: Data(duplicate.utf8)) == [7: .busy, 8: .idle])
+    }
+
+    @Test func emptyArrayGivesAnEmptyMap() {
+        #expect(AgentActivity.statuses(in: Data("[]".utf8)) == [:])
+    }
+
+    @Test func nonArrayGivesNil() {
+        #expect(AgentActivity.statuses(in: Data(#"{"pid":41001,"status":"busy"}"#.utf8)) == nil)
+        #expect(AgentActivity.statuses(in: Data("{not json".utf8)) == nil)
+    }
+
+    @Test func probeAllRunsOneCallWithTheLaunchEnvironment() {
         let runner = RecordingRunner(result: CommandResult(exitStatus: 0, stdout: data))
-        let environment = ["PATH": "/opt/bin", "HOME": "/Users/example"]
-        let status = AgentActivity.probe(pid: 41002, claudePath: "/opt/bin/claude", environment: environment, runner: runner)
-        #expect(status == .waiting)
-        #expect(runner.calls.value.map { $0.0 } == ["/opt/bin/claude"])
+        let environment = ["PATH": "/opt/bin"]
+        let statuses = AgentActivity.probeAll(claudePath: "/opt/bin/claude", environment: environment, runner: runner)
+        #expect(statuses == [41001: .busy, 41002: .waiting, 41003: .idle])
+        #expect(runner.calls.value.count == 1)
         #expect(runner.calls.value.map { $0.1 } == [["agents", "--json"]])
         #expect(runner.calls.value.map { $0.2 } == [environment])
     }
 
-    @Test func probeFailureGivesNil() {
-        #expect(AgentActivity.probe(pid: 41001, claudePath: "/c", environment: [:], runner: RecordingRunner(result: nil)) == nil)
+    @Test func probeAllFailureGivesNil() {
+        #expect(AgentActivity.probeAll(claudePath: "/c", environment: [:], runner: RecordingRunner(result: nil)) == nil)
         let failed = RecordingRunner(result: CommandResult(exitStatus: 1, stdout: data))
-        #expect(AgentActivity.probe(pid: 41001, claudePath: "/c", environment: [:], runner: failed) == nil)
+        #expect(AgentActivity.probeAll(claudePath: "/c", environment: [:], runner: failed) == nil)
     }
 
-    @Test func probeAgainstARealExecutable() async throws {
+    @Test func probeAllAsyncAgainstARealExecutable() async {
         let folder = TempFolder()
         let script = "#!/bin/sh\n[ \"$1 $2\" = \"agents --json\" ] || exit 9\ncat <<'EOF'\n\(agents)\nEOF\n"
         let claude = folder.write("claude", script, mode: 0o755)
-        let status = await AgentActivity.probeAsync(pid: 41003, claudePath: claude, environment: [:])
-        #expect(status == .idle)
+        let statuses = await AgentActivity.probeAllAsync(claudePath: claude, environment: [:])
+        #expect(statuses == [41001: .busy, 41002: .waiting, 41003: .idle])
     }
 }

@@ -1,12 +1,22 @@
 /* Window and menu */
 "app.window.title" = "Stellwerk";
 "menu.newSession" = "Neue Session …";
+"menu.sessions" = "Sessions";
+"menu.search" = "Sessions durchsuchen";
+"menu.nextSession" = "Nächste Session";
+"menu.previousSession" = "Vorherige Session";
+"menu.showSessionSidebar" = "Session-Leiste einblenden";
+"menu.hideSessionSidebar" = "Session-Leiste ausblenden";
+"menu.showGroupPanel" = "Gruppenleiste einblenden";
+"menu.hideGroupPanel" = "Gruppenleiste ausblenden";
 
-/* Quit confirmation */
-"quit.title" = "Eine Session läuft noch";
-"quit.message" = "Beim Beenden wird der Claude-Code-Prozess in „%@“ beendet.";
+/* Confirmations */
 "quit.confirm" = "Beenden";
-"quit.cancel" = "Abbrechen";
+"common.cancel" = "Abbrechen";
+"stop.title" = "Diese Session stoppen?";
+"stop.message" = "Beim Stoppen wird der Claude-Code-Prozess von „%@“ beendet.";
+"stop.confirm" = "Stoppen";
+"stopGroup.message" = "Beim Stoppen werden ihre Claude-Code-Prozesse beendet.";
 
 /* Folder panel */
 "panel.prompt" = "Session starten";
@@ -18,11 +28,50 @@
 "empty.message" = "Wähle einen Projektordner. Stellwerk startet Claude Code darin.";
 "empty.chooseFolder" = "Ordner wählen …";
 
-/* Header */
+/* Left sidebar */
+"sidebar.title" = "Sessions";
+"sidebar.collapse" = "Session-Leiste einklappen (⌘B)";
+"sidebar.expand" = "Session-Leiste ausklappen (⌘B)";
+"sidebar.searchLabel" = "Sessions durchsuchen";
+"sidebar.searchPrompt" = "Suchen  ⌘K";
+"sidebar.newGroup" = "Neue Gruppe";
+"sidebar.noMatch" = "Keine Session passt";
+"sidebar.empty" = "Hier erscheinen deine Sessions, sortiert nach Gruppen.";
+"sort.label" = "Sortierung";
+"sort.groups" = "Gruppen";
+"sort.projects" = "Projekte";
+"sort.status" = "Status";
+"section.ungrouped" = "Ohne Gruppe";
+"group.defaultName" = "Neue Gruppe";
+"group.defaultNameNumbered" = "Neue Gruppe %ld";
+"rail.session" = "%1$@, %2$@";
+
+/* Account limits */
+"limits.title" = "Nutzungslimits";
+"limits.session" = "Sitzung";
+"limits.week" = "Woche";
+"limits.accessibility" = "%1$@: %2$@ verwendet, Reset %3$@";
+
+/* Arrangements */
+"arrangement.label" = "Anordnung";
+"arrangement.tabs" = "Tabs";
+"arrangement.sideBySide" = "Nebeneinander";
+"arrangement.overview" = "Übersicht";
+"overview.empty" = "Noch keine Sessions. Starte eine mit „Neue Session“ (⌘N).";
+"tabs.label" = "Sessions dieser Gruppe";
+
+/* Right group panel */
+"groupPanel.group" = "Gruppe %@";
+"groupPanel.allSideBySide" = "Alle nebeneinander";
+"groupPanel.stopGroup" = "Gruppe stoppen";
+"groupPanel.stopAll" = "Alle stoppen";
+"groupPanel.collapse" = "Gruppenleiste einklappen (⌥⌘B)";
+"groupPanel.expand" = "Gruppenleiste ausklappen (⌥⌘B)";
+
+/* Session header */
+"header.since" = "seit %@";
 "header.tokens" = "%@ Tokens";
-"header.limit.session" = "Sitzung";
-"header.limit.week" = "Woche";
-"header.limit.accessibility" = "%1$@: %2$@ verwendet, Reset %3$@";
+"header.stop" = "Stoppen";
 "header.noSignals" = "Keine Signale: Verwaltete Einstellungen oder disableAllHooks verhindern Stellwerks Hooks oder Statuszeile. Der angezeigte Status kann falsch sein.";
 "header.bridgeUnavailable" = "Keine Signale: Die Status-Verbindung ist nicht verfügbar (%@). Der angezeigte Status kann falsch sein.";
 "header.claudeNotFound" = "claude wurde im PATH der Login-Shell nicht gefunden. Installiere Claude Code und starte dann eine neue Session.";
@@ -30,6 +79,8 @@
 
 /* Session status */
 "status.running" = "läuft";
+"status.short.waiting" = "wartet";
+"status.short.error" = "Fehler";
 "status.waiting.permission" = "wartet auf Freigabe";
 "status.waiting.permissionTool" = "wartet auf Freigabe: %@";
 "status.waiting.question" = "wartet auf deine Antwort";
@@ -45,3 +96,74 @@
 "status.error.exited" = "Beendet mit Code %ld";
 "status.error.signal" = "Beendet durch Signal %ld";
 "status.error.signaled" = "Durch ein Signal beendet";
+"activity.withDetail" = "%1$@: %2$@";
+
+/* Session and group menus */
+"menu.rename" = "Umbenennen …";
+"menu.moveToGroup" = "In Gruppe verschieben";
+"menu.openBeside" = "Als Spalte daneben öffnen";
+"menu.stop" = "Stoppen";
+"menu.close" = "Schließen";
+"menu.colour" = "Farbe";
+"menu.moveUp" = "Nach oben";
+"menu.moveDown" = "Nach unten";
+"menu.allSideBySide" = "Alle nebeneinander öffnen";
+"menu.stopAll" = "Alle stoppen";
+"menu.dissolve" = "Gruppe auflösen";
+"colour.blue" = "Blau";
+"colour.amber" = "Bernstein";
+"colour.green" = "Grün";
+"colour.red" = "Rot";
+"colour.violet" = "Violett";
+"colour.grey" = "Grau";
+"rename.sessionTitle" = "Session umbenennen";
+"rename.groupTitle" = "Gruppe umbenennen";
+"rename.confirm" = "Umbenennen";
+"rename.field" = "Name";
+"rename.sessionHint" = "Leer lassen, um wieder Claudes Titel oder den Ordnernamen zu zeigen.";
+"close.title" = "Diese Session schließen?";
+"close.message" = "„%@“ läuft noch. Schließen beendet ihren Claude-Code-Prozess und entfernt die Session.";
+"close.confirm" = "Stoppen und schließen";
+
+/* Side by side */
+"split.empty" = "Keine Session in diesem Layout. Ziehe Sessions aus der Leiste hierher.";
+"split.dragHint" = "Sessions aus der Leiste hierher ziehen";
+"split.columns" = "Spalten";
+"split.rows" = "Reihen";
+"split.fewerColumns" = "Eine Spalte weniger";
+"split.moreColumns" = "Eine Spalte mehr";
+"split.fewerRows" = "Eine Reihe weniger";
+"split.moreRows" = "Eine Reihe mehr";
+"split.equalWidths" = "Gleiche Breite";
+"split.previousPage" = "Vorherige Seite";
+"split.nextPage" = "Nächste Seite";
+"split.page" = "%1$ld / %2$ld";
+"split.layout" = "Layout";
+"split.layoutLabel" = "Layout: %@";
+"split.closeColumn" = "Spalte schließen";
+"layout.saveTitle" = "Layout speichern";
+"layout.renameTitle" = "Layout umbenennen";
+"layout.saveConfirm" = "Speichern";
+"layout.nameField" = "Name";
+"layout.source" = "Zeigt";
+"layout.allOpen" = "Alle offenen";
+"layout.groupSource" = "Gruppe %@";
+"layout.waitingOnly" = "Nur wartende";
+"layout.temporary" = "Alle nebeneinander (nicht gespeichert)";
+"layout.save" = "Layout speichern …";
+"layout.rename" = "Layout umbenennen …";
+"layout.delete" = "Layout löschen …";
+"layout.deleteTitle" = "Layout „%@“ löschen?";
+"layout.deleteConfirm" = "Löschen";
+"layout.deleteMessage" = "Die Sessions bleiben offen.";
+
+/* Overview */
+"overview.title" = "Alle Sessions";
+"overview.noneWaiting" = "Keine Session wartet.";
+"overview.groupBy" = "Gruppieren nach";
+"overview.byGroup" = "Gruppe";
+"overview.byProject" = "Projekt";
+"overview.byStatus" = "Status";
+"overview.onlyWaiting" = "Nur wartende zeigen";
+"overview.newSession" = "Neue Session";
+"overview.statusFor" = "%1$@ · %2$@";

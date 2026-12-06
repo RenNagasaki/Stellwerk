@@ -15,11 +15,11 @@
 - [x] Header with tokens, cost and 5-hour/weekly limits
 
 ## M2: Many sessions
-- [ ] Left sidebar sorted by group, project or status; search
-- [ ] Tabs and side-by-side columns (8 and more), saved layouts
-- [ ] Both sidebars collapsible
-- [ ] Overview of all sessions
-- [ ] Context menus for session and group, drag between groups
+- [x] Left sidebar sorted by group, project or status; search
+- [x] Tabs and side-by-side columns (8 and more), saved layouts
+- [x] Both sidebars collapsible
+- [x] Overview of all sessions
+- [x] Context menus for session and group, drag between groups
 
 ## M3: Projects and settings
 - [ ] Plus menu: new project, independent session, known projects
@@ -48,3 +48,4 @@
 - [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit
 
 ## Backlog
+- [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest

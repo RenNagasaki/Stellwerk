@@ -8,18 +8,40 @@ struct LocalizationTests {
         .deletingLastPathComponent()
         .deletingLastPathComponent()
 
-    private static func strings(_ language: String) throws -> [String: String] {
-        let url = root.appendingPathComponent("Support/\(language).lproj/Localizable.strings")
+    private static let languages = ["en", "de"]
+
+    private static func plist(_ language: String, _ file: String) throws -> Any {
+        let url = root.appendingPathComponent("Support/\(language).lproj/\(file)")
         let data = try Data(contentsOf: url)
-        let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
-        return try #require(plist as? [String: String])
+        return try PropertyListSerialization.propertyList(from: data, format: nil)
     }
 
-    /// Keys passed to `L10n.string("...")` and `L10n.format("...")` in the app sources.
-    private static func usedKeys() throws -> Set<String> {
+    private static func strings(_ language: String) throws -> [String: String] {
+        try #require(try plist(language, "Localizable.strings") as? [String: String])
+    }
+
+    /// The `one` and `other` forms of each counted string.
+    private static func plurals(_ language: String) throws -> [String: [String: String]] {
+        let entries = try #require(try plist(language, "Localizable.stringsdict") as? [String: [String: Any]])
+        var result: [String: [String: String]] = [:]
+        for (key, entry) in entries {
+            let format = try #require(entry["NSStringLocalizedFormatKey"] as? String, "\(language) \(key)")
+            let variable = try #require(
+                format.firstMatch(of: /%#@([A-Za-z]+)@/).map { String($0.1) }, "\(language) \(key)"
+            )
+            let rule = try #require(entry[variable] as? [String: String], "\(language) \(key)")
+            #expect(rule["NSStringFormatSpecTypeKey"] == "NSStringPluralRuleType", "\(language) \(key)")
+            #expect(rule["NSStringFormatValueTypeKey"] == "ld", "\(language) \(key)")
+            result[key] = rule.filter { $0.key == "one" || $0.key == "other" }
+        }
+        return result
+    }
+
+    /// Literal keys passed to the given `L10n` functions in the app sources.
+    private static func usedKeys(_ functions: String) throws -> Set<String> {
         let sources = root.appendingPathComponent("Sources/StellwerkApp")
         let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
-        let pattern = try NSRegularExpression(pattern: #"L10n\.(?:string|format)\(\s*"([^"]+)""#)
+        let pattern = try NSRegularExpression(pattern: #"L10n\.(?:\#(functions))\(\s*"([^"]+)""#)
         var keys = Set<String>()
         for case let url as URL in files where url.pathExtension == "swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
@@ -50,7 +72,7 @@ struct LocalizationTests {
     }
 
     @Test func noValueIsEmpty() throws {
-        for language in ["en", "de"] {
+        for language in Self.languages {
             let empty = try Self.strings(language)
                 .filter { $0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 .keys.sorted()
@@ -65,14 +87,49 @@ struct LocalizationTests {
             Self.specifiers(english[key] ?? "") != Self.specifiers(german[key] ?? "")
         }
         #expect(mismatched == [])
-        #expect(Self.specifiers(english["header.limit.accessibility"] ?? "") == ["@", "@", "@"])
+        #expect(Self.specifiers(english["limits.accessibility"] ?? "") == ["@", "@", "@"])
     }
 
     @Test func everyKeyUsedInTheAppExistsAndNoneIsUnused() throws {
-        let used = try Self.usedKeys()
+        let used = try Self.usedKeys("string|format")
         let defined = Set(try Self.strings("en").keys)
         #expect(used.contains("menu.newSession"))
         #expect(used.subtracting(defined).sorted() == [])
         #expect(defined.subtracting(used).sorted() == [])
+    }
+
+    @Test func englishAndGermanPluralsHaveTheSameKeys() throws {
+        let english = try Self.plurals("en")
+        let german = try Self.plurals("de")
+        #expect(!english.isEmpty)
+        #expect(Set(english.keys).subtracting(german.keys).sorted() == [])
+        #expect(Set(german.keys).subtracting(english.keys).sorted() == [])
+    }
+
+    @Test func everyPluralHasBothFormsWithOneCountSpecifier() throws {
+        for language in Self.languages {
+            for (key, forms) in try Self.plurals(language) {
+                for form in ["one", "other"] {
+                    let value = forms[form] ?? ""
+                    #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(language) \(key) \(form)")
+                    #expect(Self.specifiers(value) == ["ld"], "\(language) \(key) \(form)")
+                }
+            }
+        }
+    }
+
+    @Test func everyPluralKeyUsedInTheAppExistsAndNoneIsUnused() throws {
+        let used = try Self.usedKeys("plural")
+        let defined = Set(try Self.plurals("en").keys)
+        #expect(used.contains("quit.title"))
+        #expect(used.subtracting(defined).sorted() == [])
+        #expect(defined.subtracting(used).sorted() == [])
+    }
+
+    @Test func noKeyIsBothAStringAndAPlural() throws {
+        for language in Self.languages {
+            let overlap = Set(try Self.strings(language).keys).intersection(try Self.plurals(language).keys)
+            #expect(overlap.sorted() == [], "\(language)")
+        }
     }
 }

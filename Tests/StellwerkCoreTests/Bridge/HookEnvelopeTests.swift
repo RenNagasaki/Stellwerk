@@ -38,8 +38,9 @@ private func envelopeObject(_ payload: String) throws -> [String: Any] {
         let object = try envelopeObject(postToolUseFailure)
         #expect(Set(object.keys) == [
             "session_id", "cwd", "permission_mode", "hook_event_name", "tool_name", "tool_use_id", "error",
-            "is_interrupt", "duration_ms",
+            "is_interrupt", "duration_ms", "tool_summary",
         ])
+        #expect(object["tool_summary"] as? String == "/Users/example/demo/does-not-exist.txt")
         #expect(object["tool_use_id"] as? String == "toolu_00000003")
         #expect(object["is_interrupt"] as? Bool == false)
         #expect(object["duration_ms"] as? Int == 6)
@@ -68,12 +69,44 @@ private func envelopeObject(_ payload: String) throws -> [String: Any] {
     }
 
     @Test(arguments: [
-        postToolUse, postToolUseFailure, preCompact, postCompact, sessionStartCompact, permissionRequest,
-        stopFailure, notification,
+        postToolUse, postToolUseFailure, preCompact, postCompact, sessionStartCompact, stopFailure, notification,
     ])
     func decodesToTheSameEventAsTheRawPayload(payload: String) throws {
         let envelope = try #require(HookEnvelope.make(from: Data(payload.utf8)))
         #expect(try HookEvent.decode(envelope) == HookEvent.decode(Data(payload.utf8)))
+    }
+
+    @Test(arguments: [
+        (recordedM2PreToolUseBash, "touch marker.txt"),
+        (recordedM2PermissionRequestBash, "touch marker.txt"),
+        (recordedM2PreToolUseAskUserQuestion, "Möchtest du lieber Tee oder Kaffee?"),
+    ])
+    func addsToolSummaryAndDropsToolInput(payload: String, summary: String) throws {
+        let object = try envelopeObject(payload)
+        #expect(object["tool_summary"] as? String == summary)
+        #expect(object["tool_input"] == nil)
+        #expect(object["permission_suggestions"] == nil)
+    }
+
+    @Test func permissionRequestDecodesLikeTheRawPayloadPlusSummary() throws {
+        let envelope = try #require(HookEnvelope.make(from: Data(permissionRequest.utf8)))
+        let raw = try HookEvent.decode(Data(permissionRequest.utf8))
+        #expect(try HookEvent.decode(envelope) == HookEvent(
+            sessionID: raw.sessionID, cwd: raw.cwd, permissionMode: raw.permissionMode,
+            kind: .permissionRequest(tool: "Bash", summary: "mkdir -p out && touch out/marker.txt")
+        ))
+    }
+
+    @Test func toolWithoutSummaryFieldGetsNoSummary() throws {
+        let payload = #"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"TodoWrite","tool_input":{"todos":[]}}"#
+        #expect(try envelopeObject(payload)["tool_summary"] == nil)
+        let noInput = #"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash"}"#
+        #expect(try envelopeObject(noInput)["tool_summary"] == nil)
+    }
+
+    @Test func payloadToolSummaryFieldIsNotForwarded() throws {
+        let payload = #"{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"TodoWrite","tool_summary":"forged"}"#
+        #expect(try envelopeObject(payload)["tool_summary"] == nil)
     }
 
     @Test func nonObjectPayloadGivesNoEnvelope() {

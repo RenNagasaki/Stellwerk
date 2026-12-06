@@ -16,33 +16,108 @@ struct StatusPresentation {
     let dot: DotStyle
 
     init(status: SessionStatus, now: Date) {
+        let category = StatusCategory(status)
+        color = Self.color(category)
+        dot = Self.dot(category)
         switch status {
         case .running:
-            self.init(L10n.string("status.running"), color: Theme.accent, dot: .filled)
+            label = L10n.string("status.running")
+            detail = nil
         case let .waiting(reason):
-            self.init(Self.waitingLabel(reason), color: Theme.waiting, dot: .halo)
+            label = Self.waitingLabel(reason)
+            detail = nil
         case .done:
-            self.init(L10n.string("status.done"), color: Theme.done, dot: .ring)
+            label = L10n.string("status.done")
+            detail = nil
         case .paused:
-            self.init(L10n.string("status.paused"), color: Theme.secondaryText, dot: .ring)
+            label = L10n.string("status.paused")
+            detail = nil
         case let .error(failure):
-            self.init(Self.errorLabel(failure), detail: Self.errorDetail(failure), color: Theme.error, dot: .square)
+            label = Self.failureLabel(failure)
+            detail = Self.failureDetail(failure)
         case let .limit(resetsAt):
-            let label = resetsAt.map {
+            label = resetsAt.map {
                 L10n.format(
                     "status.limit.until",
                     HeaderMetrics.resetTime($0, now: now, locale: .current, timeZone: .current)
                 )
-            }
-            self.init(label ?? L10n.string("status.limit"), color: Theme.waiting, dot: .filled)
+            } ?? L10n.string("status.limit")
+            detail = nil
         }
     }
 
-    private init(_ label: String, detail: String? = nil, color: Color, dot: DotStyle) {
-        self.label = label
-        self.detail = detail
-        self.color = color
-        self.dot = dot
+    static func color(_ category: StatusCategory) -> Color {
+        switch category {
+        case .waiting, .limit: Theme.waiting
+        case .error: Theme.error
+        case .running: Theme.accent
+        case .done: Theme.done
+        case .paused: Theme.secondaryText
+        }
+    }
+
+    static func dot(_ category: StatusCategory) -> DotStyle {
+        switch category {
+        case .waiting: .halo
+        case .error: .square
+        case .limit, .running: .filled
+        case .done, .paused: .ring
+        }
+    }
+
+    /// One word for rows, tabs and section titles.
+    static func shortLabel(_ category: StatusCategory) -> String {
+        switch category {
+        case .waiting: L10n.string("status.short.waiting")
+        case .error: L10n.string("status.short.error")
+        case .limit: L10n.string("status.limit")
+        case .running: L10n.string("status.running")
+        case .done: L10n.string("status.done")
+        case .paused: L10n.string("status.paused")
+        }
+    }
+
+    /// "42 min", "1 h 5 min", "2 d 3 h": for "since" and the time in a status.
+    static func duration(from start: Date, to end: Date) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.maximumUnitCount = 2
+        formatter.zeroFormattingBehavior = .dropLeading
+        return formatter.string(from: max(end.timeIntervalSince(start), 0)) ?? ""
+    }
+
+    /// "3 waiting", "1 error", ...
+    static func count(_ count: Int, of category: StatusCategory) -> String {
+        switch category {
+        case .waiting: L10n.plural("count.waiting", count)
+        case .error: L10n.plural("count.error", count)
+        case .limit: L10n.plural("count.limit", count)
+        case .running: L10n.plural("count.running", count)
+        case .done: L10n.plural("count.done", count)
+        case .paused: L10n.plural("count.paused", count)
+        }
+    }
+
+    /// The last thing a session did: `Tool(summary)`, the wait with its command or question, the error with its
+    /// text, or the first line of Claude's last answer.
+    static func activityText(_ activity: SessionActivity) -> String {
+        switch activity {
+        case let .tool(name, summary?):
+            "\(name)(\(summary))"
+        case let .tool(name, nil):
+            name
+        case let .waiting(reason, summary?):
+            L10n.format("activity.withDetail", waitingLabel(reason), summary)
+        case let .waiting(reason, nil):
+            waitingLabel(reason)
+        case let .failure(failure, text?):
+            L10n.format("activity.withDetail", failureLabel(failure), text)
+        case let .failure(failure, nil):
+            failureLabel(failure)
+        case let .answer(text):
+            text
+        }
     }
 
     private static func waitingLabel(_ reason: WaitReason) -> String {
@@ -54,7 +129,7 @@ struct StatusPresentation {
         }
     }
 
-    private static func errorLabel(_ failure: SessionFailure) -> String {
+    private static func failureLabel(_ failure: SessionFailure) -> String {
         switch failure {
         case let .stopFailure(reason, _):
             switch reason {
@@ -70,7 +145,7 @@ struct StatusPresentation {
         }
     }
 
-    private static func errorDetail(_ failure: SessionFailure) -> String? {
+    private static func failureDetail(_ failure: SessionFailure) -> String? {
         if case let .stopFailure(_, details) = failure {
             return details
         }

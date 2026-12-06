@@ -50,10 +50,14 @@ flowchart LR
 
 **StellwerkCore** (`Sources/StellwerkCore/`): all logic without UI, tested in `Tests/StellwerkCoreTests/`.
 Parsers (`HookEvent`, `StatusLineSnapshot`), the shared input types (`Inputs.swift`), the subscribed hook events,
-the status model (`Status/`), the bridge between helper and app (`Bridge/`) and launching `claude` (`Launch/`).
+the status model (`Status/`), the bridge between helper and app (`Bridge/`), launching and probing `claude`
+(`Launch/`) and the workspace: groups, sidebar sections, layouts, selection rules and the store (`Workspace/`).
 
-**Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One window with a header and a SwiftTerm terminal;
-`AppModel` owns the socket server and the login environment, `SessionController` one launched session.
+**Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One window with a left sidebar (or rail), a main
+area in three arrangements (Tabs, Side by side, Overview) and a right group panel (or rail). `AppModel` owns the
+socket server, the login environment, the sessions in start order, selection, group membership and user names
+(in memory); `WorkspaceModel` persists groups, layouts and UI state; `ActivityProbeService` runs the one shared
+activity probe; `SessionController` owns one launched session with its terminal and tracker.
 
 **stellwerk-bridge** (`Sources/StellwerkBridge/`): the helper in `Contents/Helpers/`. `hook` forwards a reduced hook
 payload to the app and always exits 0 silently; `statusline` forwards the status line JSON, then execs the user's own
@@ -64,16 +68,24 @@ binary) and the `en`/`de` string files.
 
 ## Data flows
 
-1. At start the app reads the user's login environment once, starts the socket server and asks for a folder.
+1. At start the app reads the user's login environment once, starts the socket server and loads
+   `~/Library/Application Support/Stellwerk/workspace.json` (groups, layouts, UI state). Changes are saved 0.5 s
+   after the last one and on quit; an unreadable file is renamed to `workspace.json.broken-<time>`, and a file
+   from a newer version or one that cannot be read or moved aside is left untouched. Each "New session" asks
+   for a folder.
 2. It writes a per-session settings file (hooks in exec form, wrapped status line) to its temp folder and starts
    `claude --session-id <token> --settings <file>` in the terminal. The user's own configuration is only read.
    Without a working bridge it starts `claude` without `--settings` and shows "no signals".
-3. Each hook call sends an envelope with the launch token and a monotonic stamp; `SessionRouter` routes it to the
-   session's `SessionStatusTracker`, which drops stale messages and derives the status.
+3. Each hook call sends an envelope with the launch token, a monotonic stamp and a short `tool_summary` (the
+   tool input itself is dropped); `AppModel` routes it by token to the session, whose `SessionRouter` feeds the
+   `SessionStatusTracker`. It drops stale messages and derives the status, the last activity and `statusSince`.
 4. Each status line refresh sends its JSON; `StatusLineSnapshot` yields tokens, cost and limits, shown through
    `HeaderMetrics`. The wrapper then runs the user's effective status line.
-5. Every 2-5 s the app asks `claude agents --json` for the session's activity (catches Esc and rejected permissions,
-   which fire no hook). The PTY exit ends the session.
+5. One shared `claude agents --json` call per tick serves all sessions (catches Esc and rejected permissions,
+   which fire no hook): interval 2 s / 5 s / none by `ActivitySchedule`, results matched by pid through
+   `ActivityDispatch`. The PTY exit ends the session; Stop requests the stop first, so it ends as done.
+6. Claude Code's terminal title (`✳`/`◐` glyph + task title) reaches `setTerminalTitle`; `TerminalTitle.parse` turns it
+   into the session name unless the user renamed the session.
 
 ## Where is what in the code
 
@@ -86,10 +98,19 @@ binary) and the `en`/`de` string files.
 | Header formatting | `Sources/StellwerkCore/Status/HeaderMetrics.swift` |
 | Wire format, socket server and client, envelope | `Sources/StellwerkCore/Bridge/` |
 | Settings file and effective user settings | `Sources/StellwerkCore/Bridge/SessionSettings.swift`, `Sources/StellwerkCore/Bridge/EffectiveSettings.swift` |
-| Login environment, launch command, activity probe | `Sources/StellwerkCore/Launch/` |
+| Login environment, launch command, activity probe, schedule and dispatch, terminal title | `Sources/StellwerkCore/Launch/` |
+| Tool summary in the hook envelope | `Sources/StellwerkCore/Bridge/ToolSummary.swift` |
+| Last activity of a session | `Sources/StellwerkCore/Status/SessionActivity.swift` |
+| Groups, sidebar sections, layouts, selection, workspace store, account limits | `Sources/StellwerkCore/Workspace/` |
 | Helper CLI | `Sources/StellwerkBridge/main.swift` |
-| App, window, session, terminal, header | `Sources/StellwerkApp/` |
-| UI strings | `Support/en.lproj/`, `Support/de.lproj/` |
+| App entry, window, menu commands, quit confirmation | `Sources/StellwerkApp/StellwerkApp.swift`, `Sources/StellwerkApp/AppDelegate.swift`, `Sources/StellwerkApp/RootView.swift` |
+| Status labels, colours, shared components, string lookup | `Sources/StellwerkApp/StatusPresentation.swift`, `Sources/StellwerkApp/Components.swift`, `Sources/StellwerkApp/Theme.swift`, `Sources/StellwerkApp/L10n.swift` |
+| App model, workspace model, shared probe | `Sources/StellwerkApp/AppModel.swift`, `Sources/StellwerkApp/WorkspaceModel.swift`, `Sources/StellwerkApp/ActivityProbeService.swift` |
+| Sidebar and rails | `Sources/StellwerkApp/Sidebar.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/Rails.swift`, `Sources/StellwerkApp/LimitViews.swift` |
+| Tabs, side by side, overview, group panel | `Sources/StellwerkApp/TabsView.swift`, `Sources/StellwerkApp/SideBySideView.swift`, `Sources/StellwerkApp/SplitPanes.swift`, `Sources/StellwerkApp/SplitModel.swift`, `Sources/StellwerkApp/OverviewView.swift`, `Sources/StellwerkApp/GroupPanel.swift`, `Sources/StellwerkApp/MainArea.swift` |
+| Context menus, dialogs, drag | `Sources/StellwerkApp/ContextMenus.swift`, `Sources/StellwerkApp/Dialogs.swift`, `Sources/StellwerkApp/SessionDrag.swift` |
+| Session, terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
+| UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script and Info.plist | `tools/make-app.sh`, `Support/Info.plist` |
-| Tests | `Tests/StellwerkCoreTests/` |
+| Tests | `Tests/StellwerkCoreTests/` (core), `Tests/StellwerkAppTests/` (app model and end to end with a stub `claude`) |
 | Check command | `.claude/verify.js` |

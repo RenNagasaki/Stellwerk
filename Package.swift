@@ -42,5 +42,6 @@ let package = Package(
             path: "Sources/StellwerkBridge"
         ),
         .testTarget(name: "StellwerkCoreTests", dependencies: ["StellwerkCore"]),
+        .testTarget(name: "StellwerkAppTests", dependencies: ["Stellwerk", "StellwerkCore", "stellwerk-bridge"]),
     ]
 )

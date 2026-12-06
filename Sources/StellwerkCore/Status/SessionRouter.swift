@@ -10,9 +10,9 @@ public struct SessionRouter: Equatable, Sendable {
         trackers[token]
     }
 
-    public mutating func register(token: String) {
+    public mutating func register(token: String, now: Date = Date()) {
         guard trackers[token] == nil else { return }
-        trackers[token] = SessionStatusTracker(launchToken: token)
+        trackers[token] = SessionStatusTracker(launchToken: token, now: now)
     }
 
     public mutating func remove(token: String) {
@@ -31,7 +31,11 @@ public struct SessionRouter: Equatable, Sendable {
         trackers[token]?.requestPause()
     }
 
-    public mutating func processExited(token: String, _ exit: ProcessExit) {
-        trackers[token]?.processExited(exit)
+    public mutating func requestStop(token: String) {
+        trackers[token]?.requestStop()
+    }
+
+    public mutating func processExited(token: String, _ exit: ProcessExit, now: Date = Date()) {
+        trackers[token]?.processExited(exit, now: now)
     }
 }

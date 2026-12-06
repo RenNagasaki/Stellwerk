@@ -10,16 +10,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = AppModel(
         files: SessionFiles(),
         helperPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/stellwerk-bridge").path,
-        folderPicker: FolderPanel(windowIdentifier: AppDelegate.mainWindowIdentifier)
+        folderPicker: FolderPanel(windowIdentifier: AppDelegate.mainWindowIdentifier),
+        workspaceStore: AppDelegate.makeWorkspaceStore(),
+        probeRunner: SpawnCommandRunner(),
+        clock: { Date() }
     )
     private var window: NSWindow?
     private var quitConfirmed = false
+    private var keyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hosting = NSHostingController(rootView: RootView(model: model))
         hosting.sizingOptions = []
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+            contentRect: NSRect(x: 0, y: 0, width: 1280, height: 780),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
@@ -28,15 +32,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.title = L10n.string("app.window.title")
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = Theme.backgroundNS
+        window.tabbingMode = .disallowed
         window.contentViewController = hosting
-        window.contentMinSize = NSSize(width: 720, height: 460)
+        window.contentMinSize = NSSize(width: RootView.minimumWidth, height: 520)
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.setContentSize(NSSize(width: 1100, height: 720))
+        window.setContentSize(NSSize(width: 1280, height: 780))
         window.center()
         window.setFrameAutosaveName("StellwerkMainWindow")
         window.makeKeyAndOrderFront(nil)
         self.window = window
+        installSessionSwitchKeys()
         NSApp.activate()
         model.start()
     }
@@ -46,31 +52,87 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if quitConfirmed || confirmEndingSession() {
+        if quitConfirmed || confirmEndingSessions() {
             return .terminateNow
         }
         return .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+        }
         model.shutdown()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        confirmEndingSession()
+        confirmEndingSessions()
     }
 
-    /// True when no session runs or the user agreed to end it.
-    private func confirmEndingSession() -> Bool {
-        guard let session = model.session, session.processRunning else { return true }
+    /// True when no session is live or the user agreed to end them all. Asked once for quit and window close.
+    private func confirmEndingSessions() -> Bool {
+        let live = model.liveCount
+        guard live > 0 else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L10n.string("quit.title")
-        alert.informativeText = L10n.format("quit.message", session.folderName)
+        alert.messageText = L10n.plural("quit.title", live)
+        alert.informativeText = L10n.plural("quit.message", live)
         alert.addButton(withTitle: L10n.string("quit.confirm"))
-        alert.addButton(withTitle: L10n.string("quit.cancel"))
+        alert.addButton(withTitle: L10n.string("common.cancel"))
         let confirmed = alert.runModal() == .alertFirstButtonReturn
         quitConfirmed = confirmed
         return confirmed
     }
+
+    /// A focused terminal would encode Ctrl+Tab for the PTY, so the switch keys are taken before it sees them.
+    private func installSessionSwitchKeys() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let step = SessionSwitchKey.step(for: event) else { return event }
+            MainActor.assumeIsolated {
+                switch step {
+                case .next: self?.model.selectNext()
+                case .previous: self?.model.selectPrevious()
+                }
+            }
+            return nil
+        }
+    }
+
+    /// Workspace file under Application Support; without that folder the app runs on defaults it never saves.
+    private static func makeWorkspaceStore() -> WorkspaceStore {
+        guard let directory = try? FileWorkspaceStore.defaultDirectory() else {
+            return TransientWorkspaceStore()
+        }
+        return FileWorkspaceStore(directory: directory)
+    }
+}
+
+enum SessionSwitchKey {
+    enum Step {
+        case next
+        case previous
+    }
+
+    private static let tabKeyCode: UInt16 = 48
+
+    /// Ctrl+Tab and Ctrl+Shift+Tab, with no other modifier.
+    static func step(for event: NSEvent) -> Step? {
+        guard event.keyCode == tabKeyCode else { return nil }
+        let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
+        switch flags {
+        case [.control]: return .next
+        case [.control, .shift]: return .previous
+        default: return nil
+        }
+    }
+}
+
+private struct TransientWorkspaceStore: WorkspaceStore {
+    var isReadOnly: Bool { true }
+
+    func load() -> WorkspaceState {
+        WorkspaceState()
+    }
+
+    func save(_ state: WorkspaceState) throws {}
 }

@@ -1,10 +1,10 @@
 ---
 title: "M2: many sessions (sidebar, tabs, side by side, overview, groups)"
-status: active
+status: done
 roadmap: Left sidebar sorted by group, project or status; search
 roadmap_reason: 
 claims: [Package.swift, Package.resolved, Sources/**, Tests/**, Support/**, tools/**, .claude/verify.js, docs/README.md, docs/m0-spike.md]
-shared: [CLAUDE.md, docs/ROADMAP.md]
+shared: [CLAUDE.md, docs/ROADMAP.md, docs/plans/2026-12-06-m2-many-sessions.md, docs/workpackages/2026-12-06-m2-many-sessions.md]
 depends_on: []
 migrations: false
 ---
@@ -34,6 +34,8 @@ Work package: [2026-12-06-m2-many-sessions](../workpackages/2026-12-06-m2-many-s
 Shared (bottleneck) files, change sparingly:
 - `CLAUDE.md`
 - `docs/ROADMAP.md`
+- `docs/plans/2026-12-06-m2-many-sessions.md`
+- `docs/workpackages/2026-12-06-m2-many-sessions.md`
 
 ## Shared design
 
@@ -107,7 +109,8 @@ Shared (bottleneck) files, change sparingly:
   from the raw payload) and still drops `tool_input`. (2) `HookEvent.Kind.preToolUse(tool:summary:)` and
   `permissionRequest(tool:summary:)` read `tool_summary`. (3) Tracker: `lastActivity: SessionActivity?`
   (PreToolUse -> tool, AskUserQuestion -> waiting(question, summary); PermissionRequest -> waiting(permission,
-  summary); elicitation -> waiting(elicitation, nil); Stop -> answer = first non-empty line of
+  summary); a PermissionRequest for `AskUserQuestion` (T0: it follows the PreToolUse) keeps the wait a
+  question, never permission (test with the recorded pair); elicitation -> waiting(elicitation, nil); Stop -> answer = first non-empty line of
   `last_assistant_message`, max 200 characters; StopFailure other than `rate_limit` -> `failure(.stopFailure(reason, details), text:
   error_details ?? last_assistant_message)`; `rate_limit` -> nil (the limit status says it); exit error ->
   `failure(.exited(code) or .signaled(signal), text: nil)`); a probe that turns the status to done sets `lastActivity` to the turn's last `.tool` activity or nil.
@@ -199,13 +202,31 @@ Shared (bottleneck) files, change sparingly:
   group headers, the Ungrouped header, overview columns (grouping Group) and the side-by-side area.
   `tools/make-app.sh` already relinks when Info.plist changes.
 
+### T5: App-level and end-to-end tests
+- Goal: replace the manual smoke checklist by automated tests wherever no real window, mouse or Claude Code is
+  needed (developer decision after T4).
+- Owns: `Package.swift` (new test target), new `Tests/StellwerkAppTests/**`, `Sources/StellwerkApp/**` (only
+  seams for injection: login environment loader, probe sleeper; no behaviour change)
+- Depends on: T4
+- Verify: `VERIFY_LEVEL=quick node .claude/verify.js` green, new tests included in its `swift test` run.
+- Brief: test target `StellwerkAppTests` with `@testable import Stellwerk` (executable target). `AppModel` gets
+  its login environment through an injected async loader (default `LoginEnvironment.load`), the probe service
+  its sleep through an injected function, so tests run without a login shell and without fixed sleeps.
+  App-level tests with an in-memory `WorkspaceStore`, a fake `FolderPicking`, a recording `CommandRunning` and a
+  controllable clock cover the work package's app-level criterion. End-to-end: a stub `claude` shell script in a
+  temp folder (first on the injected `PATH`) prints OSC titles from T0 (`Claude Code`, `◐ <title>`, `✳ <title>`),
+  runs the hook commands from the `--settings` file it is given with the recorded M1/M2 payloads, and answers
+  `agents --json` from a file the test writes; the real `stellwerk-bridge` from the build serves as helper. Wait
+  for conditions with a deadline, never a fixed sleep; each test uses its own temp folder and socket path.
+
 ## Waves
 
 - Wave 0: T0 (main session).
 - Wave 1: T1, T2 (parallel, each `VERIFY_JOBS` = floor(0.8 x cores / 2)).
 - Wave 2: T3.
 - Wave 3: T4.
-- Wave 4 (main session): docs, roadmap ticks, smoke run with the developer, audit.
+- Wave 4 (main session): docs, roadmap ticks, manual checks by the developer, audit.
+- Wave 5: T5 (added after T4 with the developer's OK), then audit again.
 
 T3 and T4 run one after another, not in parallel: both own the app view tree, `AppModel` and the string files.
 
@@ -236,7 +257,7 @@ T3 and T4 run one after another, not in parallel: both own the app view tree, `A
 
 ## Doc artifacts to update
 
-- `docs/m0-spike.md`: M2 T0 table (titles, keys, drag, payloads, probe with three sessions), M2 smoke run.
+- `docs/m0-spike.md`: M2 T0 table (titles, keys, drag, payloads, probe with three sessions), M2 manual checks.
 - `docs/README.md`: units (Workspace in StellwerkCore, app views), data flow 5 rewritten ("one shared
   `claude agents --json` call per tick for all sessions; interval 2 s / 5 s / none by `ActivitySchedule`;
   results matched by pid through `ActivityDispatch`"), title and store flows, code routing rows (Workspace,
@@ -251,7 +272,8 @@ T3 and T4 run one after another, not in parallel: both own the app view tree, `A
 
 - After each wave: merge agent branches into the plan branch, `plan-cli merge-check`, `VERIFY_LEVEL=quick node
   .claude/verify.js` green.
-- Smoke run with the bundled app (`tools/make-app.sh`), driven by the developer, each line recorded in
+- Checklist with the bundled app (`tools/make-app.sh`); after T5 every line without a need for real windows,
+  mouse or Claude Code runs in `StellwerkAppTests`, the rest are the developer's manual checks recorded in
   m0-spike.md:
   - three sessions in two folders; names follow Claude's title, rename (context menu, F2 in the sidebar) overrides;
   - sort by Groups/Projects/Status, search incl. no hits, Cmd+K;

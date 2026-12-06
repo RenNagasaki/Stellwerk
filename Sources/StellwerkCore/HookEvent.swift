@@ -49,8 +49,9 @@ public struct HookEvent: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case sessionStart(source: String)
         case userPromptSubmit
-        case preToolUse(tool: String)
-        case permissionRequest(tool: String)
+        /// `summary` is the envelope's `tool_summary` (see `ToolSummary`); a raw payload carries none.
+        case preToolUse(tool: String, summary: String? = nil)
+        case permissionRequest(tool: String, summary: String? = nil)
         case permissionDenied(tool: String)
         case postToolUse(tool: String)
         case postToolUseFailure(tool: String, error: String, isInterrupt: Bool)
@@ -59,7 +60,7 @@ public struct HookEvent: Equatable, Sendable {
         case elicitation
         case notification(NotificationType, message: String)
         case stop(lastAssistantMessage: String?)
-        case stopFailure(StopFailureReason, details: String?)
+        case stopFailure(StopFailureReason, details: String?, lastAssistantMessage: String? = nil)
         case sessionEnd(reason: String)
         case other(name: String)
     }
@@ -109,8 +110,10 @@ public struct HookEvent: Equatable, Sendable {
         switch name {
         case "SessionStart": return .sessionStart(source: raw.source ?? "startup")
         case "UserPromptSubmit": return .userPromptSubmit
-        case "PreToolUse": return .preToolUse(tool: try required(raw.tool_name, "tool_name"))
-        case "PermissionRequest": return .permissionRequest(tool: try required(raw.tool_name, "tool_name"))
+        case "PreToolUse":
+            return .preToolUse(tool: try required(raw.tool_name, "tool_name"), summary: raw.tool_summary)
+        case "PermissionRequest":
+            return .permissionRequest(tool: try required(raw.tool_name, "tool_name"), summary: raw.tool_summary)
         case "PermissionDenied": return .permissionDenied(tool: try required(raw.tool_name, "tool_name"))
         case "PostToolUse": return .postToolUse(tool: try required(raw.tool_name, "tool_name"))
         case "PostToolUseFailure":
@@ -128,7 +131,10 @@ public struct HookEvent: Equatable, Sendable {
         case "Stop": return .stop(lastAssistantMessage: raw.last_assistant_message)
         case "StopFailure":
             let error = try required(raw.error, "error")
-            return .stopFailure(StopFailureReason(raw: error), details: raw.error_details)
+            return .stopFailure(
+                StopFailureReason(raw: error), details: raw.error_details,
+                lastAssistantMessage: raw.last_assistant_message
+            )
         case "SessionEnd": return .sessionEnd(reason: raw.reason ?? "other")
         default: return .other(name: name)
         }
@@ -144,6 +150,7 @@ private struct RawHookPayload: Decodable {
     let source: String?
     let tool_name: String?
     let tool_use_id: String?
+    let tool_summary: String?
     let is_interrupt: Bool?
     let trigger: String?
     let notification_type: String?

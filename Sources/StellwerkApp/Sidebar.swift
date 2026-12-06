@@ -1,0 +1,159 @@
+import StellwerkCore
+import SwiftUI
+
+/// Left sidebar: open count, account limits, New session, search, sort, sections of session rows, New group.
+struct SessionSidebar: View {
+    let model: AppModel
+    @FocusState private var searchFocused: Bool
+    @FocusState private var focus: SidebarFocus?
+
+    var body: some View {
+        let sections = model.sections
+        let labels = model.projectLabels
+        let searching = !model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if let limits = model.accountLimits {
+                LimitsCard(snapshot: limits)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 12)
+            }
+            searchRow
+            SegmentedControl(
+                options: SortMode.allCases,
+                selection: model.workspace.state.sortMode,
+                label: Self.sortLabel,
+                onSelect: model.setSortMode,
+                accessibilityLabel: L10n.string("sort.label")
+            )
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if model.sessions.isEmpty {
+                        SidebarHint(text: L10n.string("sidebar.empty"))
+                    } else if searching && sections.allSatisfy(\.sessions.isEmpty) {
+                        SidebarHint(text: L10n.string("sidebar.noMatch"))
+                    }
+                    ForEach(sections) { section in
+                        SectionHeader(model: model, section: section, focus: $focus)
+                        ForEach(section.sessions) { summary in
+                            SessionRow(
+                                model: model,
+                                summary: summary,
+                                projectLabel: labels[summary.projectPath] ?? summary.projectPath,
+                                selected: summary.token == model.selectedToken,
+                                focus: $focus
+                            )
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.automatic)
+
+            Button {
+                model.addGroup()
+            } label: {
+                Label(L10n.string("sidebar.newGroup"), systemImage: "folder.badge.plus")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .padding(.leading, 12)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .background(Theme.sidebar)
+        .onAppear(perform: takeSearchFocusRequest)
+        .onChange(of: model.searchFocusRequested) { takeSearchFocusRequest() }
+        .onChange(of: focus) { model.sidebarHoldsFocus = focus != nil }
+        .onDisappear { model.sidebarHoldsFocus = false }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text(L10n.string("sidebar.title"))
+                .font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Text(L10n.plural("sidebar.openCount", model.sessions.count))
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.secondaryText)
+            Button(action: model.toggleLeftSidebar) {
+                Image(systemName: "sidebar.left")
+            }
+            .buttonStyle(IconButtonStyle())
+            .help(L10n.string("sidebar.collapse"))
+            .accessibilityLabel(L10n.string("sidebar.collapse"))
+        }
+        .padding(.leading, 8)
+        .padding(.bottom, 8)
+    }
+
+    private var searchRow: some View {
+        @Bindable var model = model
+        return HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Theme.secondaryText)
+                TextField(
+                    L10n.string("sidebar.searchLabel"),
+                    text: $model.searchQuery,
+                    prompt: Text(L10n.string("sidebar.searchPrompt"))
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .focused($searchFocused)
+                .onExitCommand { model.searchQuery = "" }
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 36)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.background))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border, lineWidth: 1))
+
+            Button(action: model.chooseFolder) {
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .buttonStyle(DesignButtonStyle.primary)
+            .disabled(!model.canStartNewSession)
+            .help(L10n.string("menu.newSession"))
+            .accessibilityLabel(L10n.string("menu.newSession"))
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 12)
+    }
+
+    private func takeSearchFocusRequest() {
+        guard model.searchFocusRequested else { return }
+        model.searchFocusRequested = false
+        searchFocused = true
+    }
+
+    static func sortLabel(_ mode: SortMode) -> String {
+        switch mode {
+        case .groups: L10n.string("sort.groups")
+        case .projects: L10n.string("sort.projects")
+        case .status: L10n.string("sort.status")
+        }
+    }
+}
+
+private struct SidebarHint: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.secondaryText)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 24)
+    }
+}

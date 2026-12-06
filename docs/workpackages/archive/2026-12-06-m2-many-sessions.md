@@ -114,37 +114,46 @@ milestone M2 of docs/ROADMAP.md; all five M2 roadmap tasks are ticked by this pl
 
 ## Acceptance criteria
 
-- [ ] Several sessions run at once; each shows its own terminal and status; a hook of one session never changes
+- [x] Several sessions run at once; each shows its own terminal and status; a hook of one session never changes
       another (router test with interleaved messages of three tokens). A new session started in any arrangement
       starts its PTY.
-- [ ] One `claude agents --json` call per tick serves all sessions; tests: pid-to-status mapping and dispatch to
+- [x] One `claude agents --json` call per tick serves all sessions; tests: pid-to-status mapping and dispatch to
       tokens for several sessions, unknown pids and sessions without pid ignored, interval choice
       (running/waiting 2 s, done 5 s, none = no call).
-- [ ] Stop shows the session as done, not error (tracker test: stop request + exit 143 -> done; exit 143
+- [x] Stop shows the session as done, not error (tracker test: stop request + exit 143 -> done; exit 143
       without request -> error).
-- [ ] Session name follows the rule user name > Claude Code title > folder name; title parser tests with the
+- [x] Session name follows the rule user name > Claude Code title > folder name; title parser tests with the
       strings recorded in T0 (idle glyph, spinner glyph, generic title, empty).
-- [ ] Sidebar sorts by Groups, Projects and Status with section counts and search; tests for section building
+- [x] Sidebar sorts by Groups, Projects and Status with section counts and search; tests for section building
       (order, Ungrouped last, status order, duplicate project labels, search on name/project/group, diacritics).
-- [ ] Groups: create, rename, colour, move up/down, dissolve, move session (menu and drag); tests for each
+- [x] Groups: create, rename, colour, move up/down, dissolve, move session (menu and drag); tests for each
       mutation including dissolve moving members to Ungrouped and reorder at the edges.
-- [ ] Selection rules tested: after close, next/previous with wrap over the visible order, group of a new
+- [x] Selection rules tested: after close, next/previous with wrap over the visible order, group of a new
       session; removing a session purges membership, user name, added and closed.
-- [ ] Workspace store: round trip, unknown enum values and unknown `activeLayoutID` fall back to defaults, missing file = defaults, unreadable file renamed and defaults used, unknown
+- [x] Workspace store: round trip, unknown enum values and unknown `activeLayoutID` fall back to defaults, missing file = defaults, unreadable file renamed and defaults used, unknown
       future version not overwritten silently (tests); file lives only under Stellwerk's Application Support
       folder.
-- [ ] Tabs, Side by side (8 panes at once, 12 columns max, rows, equal widths) and Overview work; saved layouts
+- [x] Tabs, Side by side (8 panes at once, 12 columns max, rows, equal widths) and Overview work; saved layouts
       resolve by rule (tests: all open / group / waiting only with sticky focus, paging with at most 12 panes,
       closed and added columns, insert positions); dissolving a group turns every layout on it into all open.
-- [ ] Both sidebars collapse and expand (Cmd+B, Opt+Cmd+B) and keep their state across a restart.
-- [ ] Session and group context menus offer exactly the items of scope 8; Stop/Close/Stop all confirm when a
+- [x] Both sidebars collapse and expand (Cmd+B, Opt+Cmd+B) and keep their state across a restart.
+- [x] Session and group context menus offer exactly the items of scope 8; Stop/Close/Stop all confirm when a
       session runs.
-- [ ] Helper forwards `tool_summary` and still drops `tool_input` (envelope tests per tool, truncation, unknown
+- [x] Helper forwards `tool_summary` and still drops `tool_input` (envelope tests per tool, truncation, unknown
       tool = no summary); the overview card line shows it.
-- [ ] Dropping a dragged session onto a terminal sends nothing to the PTY (checked in the smoke run).
-- [ ] Every new UI string exists in en and de, incl. the stringsdict plurals (LocalizationTests green).
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` for the final tree.
-- [ ] Smoke run with the bundled app passed and recorded in docs/m0-spike.md (checklist in the plan).
+- [x] Dropping a dragged session onto a terminal sends nothing to the PTY (developer's manual checks).
+- [x] Every new UI string exists in en and de, incl. the stringsdict plurals (LocalizationTests green).
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` for the final tree.
+- [x] App-level tests (`StellwerkAppTests`) cover the wiring in `AppModel`, `SplitModel` and `WorkspaceModel`:
+      new session per arrangement, group of a new session, rename, move and dissolve, tab order with wrap,
+      layout pick/edit/save and restart round trip through the store, stop/close with confirmation and the
+      selection afterwards, the menu items offered, flush on quit (plan T5).
+- [x] End-to-end test with a stub `claude` (no real Claude Code, no tokens): two sessions launched through the
+      real PTY, helper and socket; the title becomes the name; hooks drive waiting; a probe answer of idle for one
+      pid turns only that session to done; Stop ends as done (plan T5).
+- [x] Manual checks that need real windows, mouse and Claude Code passed (developer, recorded in
+      docs/m0-spike.md): drop on a terminal types nothing, Ctrl+Tab and F2 with a focused terminal, dividers
+      usable and terminals intact after arrangement switches, 8 busy sessions, real Claude title.
 
 ## Post-merge checks
 

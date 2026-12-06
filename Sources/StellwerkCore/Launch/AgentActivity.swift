@@ -32,35 +32,52 @@ public enum AgentActivity {
         parse(data)?.first { $0.pid == pid }?.status
     }
 
-    /// Runs `<claude> agents --json` with the launch environment. Nil on any failure.
-    public static func probe(
-        pid: Int32,
-        claudePath: String,
-        environment: [String: String],
-        runner: CommandRunning = SpawnCommandRunner(),
-        timeout: Duration = AgentActivity.timeout
-    ) -> AgentStatus? {
-        guard let result = runner.run(
-            executable: claudePath, arguments: ["agents", "--json"], environment: environment, timeout: timeout
-        ), result.exitStatus == 0 else { return nil }
-        return status(forPID: pid, in: result.stdout)
+    /// One parse for every session: known statuses by pid, the first entry of a pid wins. Nil when the output
+    /// is not a JSON array.
+    public static func statuses(in data: Data) -> [Int32: AgentStatus]? {
+        guard let entries = parse(data) else { return nil }
+        var result: [Int32: AgentStatus] = [:]
+        for entry in entries where result[entry.pid] == nil {
+            if let status = entry.status { result[entry.pid] = status }
+        }
+        return result
     }
 
-    /// `probe` off the caller's thread.
-    public static func probeAsync(
-        pid: Int32,
+    /// Runs `<claude> agents --json` once for all sessions. Nil on any failure.
+    public static func probeAll(
         claudePath: String,
         environment: [String: String],
         runner: CommandRunning = SpawnCommandRunner(),
         timeout: Duration = AgentActivity.timeout
-    ) async -> AgentStatus? {
+    ) -> [Int32: AgentStatus]? {
+        guard let output = run(claudePath: claudePath, environment: environment, runner: runner, timeout: timeout)
+        else { return nil }
+        return statuses(in: output)
+    }
+
+    /// `probeAll` off the caller's thread.
+    public static func probeAllAsync(
+        claudePath: String,
+        environment: [String: String],
+        runner: CommandRunning = SpawnCommandRunner(),
+        timeout: Duration = AgentActivity.timeout
+    ) async -> [Int32: AgentStatus]? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: probe(
-                    pid: pid, claudePath: claudePath, environment: environment, runner: runner, timeout: timeout
+                continuation.resume(returning: probeAll(
+                    claudePath: claudePath, environment: environment, runner: runner, timeout: timeout
                 ))
             }
         }
+    }
+
+    private static func run(
+        claudePath: String, environment: [String: String], runner: CommandRunning, timeout: Duration
+    ) -> Data? {
+        guard let result = runner.run(
+            executable: claudePath, arguments: ["agents", "--json"], environment: environment, timeout: timeout
+        ), result.exitStatus == 0 else { return nil }
+        return result.stdout
     }
 
     static func status(named name: String) -> AgentStatus? {

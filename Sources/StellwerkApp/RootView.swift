@@ -1,87 +1,45 @@
 import SwiftUI
 
+/// Left sidebar (or its rail), main area, right group panel (or its rail).
 struct RootView: View {
+    static let sidebarWidth: CGFloat = 300
+    static let mainMinimumWidth: CGFloat = 420
+    static let minimumWidth = sidebarWidth + mainMinimumWidth + GroupPanel.width + 2
+
     let model: AppModel
 
     var body: some View {
-        Group {
-            if model.loginEnvironment == nil {
-                LoadingView()
-            } else if let session = model.session {
-                SessionView(
-                    session: session,
-                    canStartNewSession: model.canStartNewSession,
-                    onNewSession: model.chooseFolder
-                )
-                // Without a per-session identity SwiftUI keeps the previous terminal view and never shows the new one.
-                .id(session.token)
+        let state = model.workspace.state
+        HStack(spacing: 0) {
+            if state.leftCollapsed {
+                SessionRail(model: model)
             } else {
-                EmptyStateView(canChoose: model.canStartNewSession, onChoose: model.chooseFolder)
+                SessionSidebar(model: model)
+                    .frame(width: Self.sidebarWidth)
+            }
+            VerticalBorder()
+            MainArea(model: model)
+                .frame(minWidth: Self.mainMinimumWidth, maxWidth: .infinity, maxHeight: .infinity)
+            VerticalBorder()
+            if state.rightCollapsed {
+                GroupRail(model: model)
+            } else {
+                GroupPanel(model: model)
             }
         }
-        .frame(minWidth: 720, minHeight: 460)
+        .frame(minHeight: 460)
         .background(Theme.background)
         .foregroundStyle(Theme.text)
         .preferredColorScheme(.dark)
-    }
-}
-
-private struct LoadingView: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.small)
-            Text(L10n.string("loading.environment"))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.secondaryText)
+        .modifier(ConfirmationAlert(model: model))
+        .sheet(item: Binding(get: { model.renameTarget }, set: { if $0 == nil { model.cancelRename() } })) { target in
+            RenameSheet(model: model, target: target)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-private struct EmptyStateView: View {
-    let canChoose: Bool
-    let onChoose: () -> Void
-
+private struct VerticalBorder: View {
     var body: some View {
-        VStack(spacing: 14) {
-            Text(L10n.string("empty.title"))
-                .font(.system(size: 20, weight: .semibold))
-            Text(L10n.string("empty.message"))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-            Button(L10n.string("empty.chooseFolder"), action: onChoose)
-                .buttonStyle(DesignButtonStyle())
-                .disabled(!canChoose)
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-struct DesignButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        DesignButtonBody(configuration: configuration)
-    }
-}
-
-private struct DesignButtonBody: View {
-    let configuration: ButtonStyleConfiguration
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(configuration.isPressed ? Theme.border : Theme.surface)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border, lineWidth: 1))
-            .opacity(isEnabled ? 1 : 0.45)
+        Rectangle().fill(Theme.border).frame(width: 1)
     }
 }

@@ -73,6 +73,55 @@ Bundled release app (`tools/make-app.sh`) against Claude Code 2.1.337, driven by
 | `kill -KILL` of `claude`: header shows error, settings file removed | ok |
 | New Session after an ended session starts a new terminal | ok after a fix (view identity per session) |
 
+## M2 T0 (2026-12-06)
+
+Claude Code 2.1.337 in a PTY with `TERM=xterm-256color`, `COLORTERM=truecolor` (as `LaunchCommand` sets them),
+default permission mode, scratch folder; SwiftTerm 1.99.5 source read for keys and drag.
+
+| Check | Result |
+|---|---|
+| Terminal title before the first prompt | OSC 0 `Claude Code`, then `✳ Claude Code` once the TUI is ready. |
+| Title while busy / idle | Busy: `◐ <title>` and `◑ <title>` alternating about once per second; idle: `✳ <title>`. The first prompt's turn sets the task title (`Touch marker.txt`) within ~1 s; later prompts keep it. |
+| Title after `/clear` | Back to `◐ Claude Code`, then `✳ Claude Code`; the next prompt sets a new title. |
+| Title at exit | OSC 0 with an empty title. |
+| OSC 8 | Hyperlinks (session link, docs links) arrive as OSC 8; not a title. |
+| `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` | Documented switch; with it no title arrives and Stellwerk keeps the folder name (expected, not a bug). |
+| `PermissionRequest` payload | Carries `tool_name` and the full `tool_input` (plus `permission_suggestions`), no `tool_use_id`. |
+| `AskUserQuestion` | `PreToolUse` with `tool_input.questions[0].question`, then **also a `PermissionRequest`** for `AskUserQuestion` with the same input. The wait must stay a question, not a permission. |
+| Subagent tool input | Not recorded (the model did not call it); `description` per the tool schema. NotebookEdit uses `notebook_path` (tool schema). |
+| `claude agents --json` with several sessions | Lists every running interactive session (7 at once, also foreign ones), one entry per `pid`; a call took 0.11-0.13 s. M1 verified that the entry's `pid` is the PTY child pid. |
+| Keys with a focused terminal (SwiftTerm source) | `performKeyEquivalent` and `keyDown` hand only Command-modified keys to the main menu; F2, Ctrl+Tab and Option+Up are encoded and sent to the PTY unless AppKit offers them to the menu first. Bind Cmd+Shift+] / Cmd+Shift+[ and Cmd+Opt+Left/Right (always reach the menu); Ctrl+Tab and F2 are bound too and checked manually (M2 manual checks); rename with a focused terminal goes through the context menu. |
+| Drag over a terminal (SwiftTerm source) | The Mac terminal view registers no drag types, so it accepts no drop itself and a text drop types nothing; AppKit offers the drop to the nearest superview registered for the type (the SwiftUI host). Checked manually with the custom type (M2 manual checks). |
+| Trust dialog | Default selection is "No, exit"; Enter on it exits with "Claude Code didn't start because this folder isn't trusted." |
+
+## Recorded payloads (M2)
+
+Recorded 2026-12-06 with Claude Code 2.1.337, paths and ids anonymized.
+
+**PreToolUse Bash**
+
+```json
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"tool_use_id":"toolu_00000004"}
+```
+
+**PermissionRequest Bash**
+
+```json
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"permission_suggestions":[{"type":"addDirectories","directories":["/Users/example/demo"],"destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}
+```
+
+**PreToolUse AskUserQuestion**
+
+```json
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Möchtest du lieber Tee oder Kaffee?","header":"Getränk","options":[{"label":"Tee","description":"Du bevorzugst Tee."},{"label":"Kaffee","description":"Du bevorzugst Kaffee."}],"multiSelect":false}]},"tool_use_id":"toolu_00000006"}
+```
+
+**PermissionRequest AskUserQuestion**
+
+```json
+{"session_id":"00000007-0000-4000-8000-000000000007","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"/Users/example/demo","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PermissionRequest","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Möchtest du lieber Tee oder Kaffee?","header":"Getränk","options":[{"label":"Tee","description":"Du bevorzugst Tee."},{"label":"Kaffee","description":"Du bevorzugst Kaffee."}],"multiSelect":false}]}}
+```
+
 ## Recorded payloads (M1)
 
 Recorded 2026-12-05 with Claude Code 2.1.337, paths and ids anonymized, `tool_response` shortened.
@@ -137,3 +186,16 @@ Recorded 2026-12-05 with Claude Code 2.1.337, paths and ids anonymized, `tool_re
 {"session_id":"00000004-0000-4000-8000-000000000004","cwd":"/Users/example/demo","hook_event_name":"PostCompact","trigger":"manual","compact_summary":"<analysis>\nThe conversation is short. The user cleared the s..."}
 ```
 
+
+## M2 manual checks (2026-12-06)
+
+Bundled app (`tools/make-app.sh`) against Claude Code 2.1.337, run by the developer. The rest of the M2 checklist
+is covered by `StellwerkAppTests` (app level and end to end with a stub `claude`).
+
+| Check | Result |
+|---|---|
+| A session dropped on a terminal types nothing; in side by side it becomes a column | ok |
+| Ctrl+Tab and F2 with a focused terminal | ok |
+| Dividers usable; every terminal renders and takes input after switching arrangements | ok |
+| 8 busy sessions side by side | ok (CPU and memory not recorded) |
+| Real Claude Code title becomes the session name | ok |

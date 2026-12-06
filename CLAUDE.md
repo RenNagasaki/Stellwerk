@@ -13,7 +13,7 @@ As of: 2026-12-06
 
 | Unit | Purpose |
 |---|---|
-| `.` | SwiftPM package: `StellwerkCore` (all testable logic), `Stellwerk` (SwiftUI app, `Sources/StellwerkApp`), `stellwerk-bridge` (hook and status line helper), `StellwerkCoreTests` |
+| `.` | SwiftPM package: `StellwerkCore` (all testable logic), `Stellwerk` (SwiftUI app, `Sources/StellwerkApp`), `stellwerk-bridge` (hook and status line helper), `StellwerkCoreTests`, `StellwerkAppTests` (app level and end to end with a stub `claude`; no Claude Code, no login shell) |
 
 ## Commands
 
@@ -56,3 +56,11 @@ As of: 2026-12-06
   `session_id` (`/clear` changes it).
 - Hooks are registered in exec form; the status line command is shell-quoted. The helper never blocks `claude`
   and never prints for hooks.
+- A session's terminal view lives in one `TerminalHost` at a time and every host carries `.id(token)`; the PTY starts
+  only once the view has a window (safety net after 1 s with 120x32). A new session is always made visible.
+- Stop = `requestStop` + SIGTERM, so it ends as done, not error (exit 143). Session names come from Claude Code's
+  terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
+- A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.
+- Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text.
+- Workspace state (groups, layouts, UI) lives only in `~/Library/Application Support/Stellwerk/workspace.json`;
+  membership, user names and tool summaries stay in memory. Counted strings go in `Localizable.stringsdict`.

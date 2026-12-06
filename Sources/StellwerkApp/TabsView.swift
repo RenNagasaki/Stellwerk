@@ -1,0 +1,191 @@
+import StellwerkCore
+import SwiftUI
+
+/// Tabs arrangement: session header, tab bar with the sessions of the selected session's group, terminal.
+struct TabsView: View {
+    let model: AppModel
+    let session: SessionController
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TimelineView(.everyMinute) { context in
+                SessionHeader(model: model, session: session, now: context.date)
+            }
+            if let hint = session.signalsHint {
+                NoticeBar(text: hint.text)
+            }
+            TabBar(model: model, groupID: model.groupID(of: session.token), selected: session.token)
+            if let terminalView = session.terminalView {
+                TerminalHost(
+                    terminalView: terminalView,
+                    mayTakeFocus: !model.sidebarHoldsFocus,
+                    onActivate: { model.terminalActivated(session.token) }
+                )
+                    .id(session.token)
+                    .padding(.leading, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background)
+            } else {
+                Spacer()
+            }
+        }
+    }
+}
+
+private struct SessionHeader: View {
+    let model: AppModel
+    let session: SessionController
+    let now: Date
+
+    var body: some View {
+        let summary = model.summary(of: session)
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Text(summary.name)
+                        .font(.system(size: 17, weight: .semibold))
+                        .lineLimit(1)
+                    if session.launchProblem == nil {
+                        StatusBadge(presentation: StatusPresentation(status: summary.status, now: now))
+                            .layoutPriority(1)
+                    }
+                    if let activity = summary.lastActivity {
+                        Text(StatusPresentation.activityText(activity))
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(StatusPresentation.activityText(activity))
+                    }
+                }
+                Text(detailLine(summary))
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let problem = session.launchProblem {
+                    Text(problem.text)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.error)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                model.requestStop(session.token)
+            } label: {
+                Label(L10n.string("header.stop"), systemImage: "stop.fill")
+            }
+            .buttonStyle(DesignButtonStyle.destructive)
+            .disabled(!session.processRunning)
+
+            ArrangementPicker(model: model)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Theme.border).frame(height: 1)
+        }
+    }
+
+    /// "Group / project · since 42 min · 184k Tokens · ≈ $2.41"
+    private func detailLine(_ summary: SessionSummary) -> String {
+        let group = model.workspace.state.group(summary.groupID)?.name ?? L10n.string("section.ungrouped")
+        let project = model.projectLabels[summary.projectPath] ?? session.folderName
+        var parts = ["\(group) / \(project)", L10n.format("header.since", StatusPresentation.duration(from: session.startedAt, to: now))]
+        if let tokens = summary.tokens {
+            parts.append(L10n.format("header.tokens", HeaderMetrics.tokens(tokens)))
+        }
+        if let cost = summary.cost {
+            parts.append(HeaderMetrics.cost(cost))
+        }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+}
+
+private struct TabBar: View {
+    let model: AppModel
+    let groupID: GroupID?
+    let selected: String
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(model.sessions(inGroup: groupID), id: \.token) { session in
+                    let isSelected = session.token == selected
+                    Button {
+                        model.select(session.token)
+                    } label: {
+                        HStack(spacing: 8) {
+                            StatusDot(category: StatusCategory(session.status))
+                            Text(model.displayName(of: session))
+                                .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                                .foregroundStyle(isSelected ? Theme.text : Theme.secondaryText)
+                                .lineLimit(1)
+                                .frame(maxWidth: 220)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 40)
+                        .background(isSelected ? Theme.background : Color.clear)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(isSelected ? Theme.accent : Color.clear).frame(height: 2)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { SessionContextMenu(model: model, token: session.token) }
+                    .sessionDraggable(session.token, name: model.displayName(of: session))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.sidebar)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Theme.border).frame(height: 1)
+        }
+        .accessibilityLabel(L10n.string("tabs.label"))
+    }
+}
+
+struct ArrangementPicker: View {
+    let model: AppModel
+
+    var body: some View {
+        SegmentedControl(
+            options: Arrangement.allCases,
+            selection: model.workspace.state.arrangement,
+            label: Self.label,
+            onSelect: model.setArrangement,
+            accessibilityLabel: L10n.string("arrangement.label")
+        )
+        .frame(width: 320)
+    }
+
+    static func label(_ arrangement: Arrangement) -> String {
+        switch arrangement {
+        case .tabs: L10n.string("arrangement.tabs")
+        case .sideBySide: L10n.string("arrangement.sideBySide")
+        case .overview: L10n.string("arrangement.overview")
+        }
+    }
+}
+
+private extension SessionController.SignalsHint {
+    var text: String {
+        switch self {
+        case .blockedBySettings: L10n.string("header.noSignals")
+        case let .bridgeUnavailable(detail): L10n.format("header.bridgeUnavailable", detail)
+        }
+    }
+}
+
+extension SessionController.LaunchProblem {
+    var text: String {
+        switch self {
+        case .claudeNotFound: L10n.string("header.claudeNotFound")
+        case let .settingsNotWritten(detail): L10n.format("header.settingsFailed", detail)
+        }
+    }
+}

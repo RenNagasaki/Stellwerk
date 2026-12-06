@@ -1,12 +1,22 @@
 /* Window and menu */
 "app.window.title" = "Stellwerk";
 "menu.newSession" = "New Session…";
+"menu.sessions" = "Sessions";
+"menu.search" = "Search Sessions";
+"menu.nextSession" = "Next Session";
+"menu.previousSession" = "Previous Session";
+"menu.showSessionSidebar" = "Show Session Sidebar";
+"menu.hideSessionSidebar" = "Hide Session Sidebar";
+"menu.showGroupPanel" = "Show Group Panel";
+"menu.hideGroupPanel" = "Hide Group Panel";
 
-/* Quit confirmation */
-"quit.title" = "A session is still running";
-"quit.message" = "Quitting ends the Claude Code process in “%@”.";
+/* Confirmations */
 "quit.confirm" = "Quit";
-"quit.cancel" = "Cancel";
+"common.cancel" = "Cancel";
+"stop.title" = "Stop this session?";
+"stop.message" = "Stopping ends the Claude Code process of “%@”.";
+"stop.confirm" = "Stop";
+"stopGroup.message" = "Stopping ends their Claude Code processes.";
 
 /* Folder panel */
 "panel.prompt" = "Start Session";
@@ -18,11 +28,50 @@
 "empty.message" = "Choose a project folder. Stellwerk starts Claude Code in it.";
 "empty.chooseFolder" = "Choose Folder…";
 
-/* Header */
+/* Left sidebar */
+"sidebar.title" = "Sessions";
+"sidebar.collapse" = "Collapse session sidebar (⌘B)";
+"sidebar.expand" = "Expand session sidebar (⌘B)";
+"sidebar.searchLabel" = "Search sessions";
+"sidebar.searchPrompt" = "Search  ⌘K";
+"sidebar.newGroup" = "New Group";
+"sidebar.noMatch" = "No sessions match";
+"sidebar.empty" = "Your sessions appear here, sorted by groups.";
+"sort.label" = "Sort";
+"sort.groups" = "Groups";
+"sort.projects" = "Projects";
+"sort.status" = "Status";
+"section.ungrouped" = "Ungrouped";
+"group.defaultName" = "New group";
+"group.defaultNameNumbered" = "New group %ld";
+"rail.session" = "%1$@, %2$@";
+
+/* Account limits */
+"limits.title" = "Usage limits";
+"limits.session" = "Session";
+"limits.week" = "Week";
+"limits.accessibility" = "%1$@: %2$@ used, resets %3$@";
+
+/* Arrangements */
+"arrangement.label" = "Arrangement";
+"arrangement.tabs" = "Tabs";
+"arrangement.sideBySide" = "Side by Side";
+"arrangement.overview" = "Overview";
+"overview.empty" = "No sessions yet. Start one with New Session (⌘N).";
+"tabs.label" = "Sessions of this group";
+
+/* Right group panel */
+"groupPanel.group" = "Group %@";
+"groupPanel.allSideBySide" = "All Side by Side";
+"groupPanel.stopGroup" = "Stop Group";
+"groupPanel.stopAll" = "Stop All";
+"groupPanel.collapse" = "Collapse group panel (⌥⌘B)";
+"groupPanel.expand" = "Expand group panel (⌥⌘B)";
+
+/* Session header */
+"header.since" = "since %@";
 "header.tokens" = "%@ Tokens";
-"header.limit.session" = "Session";
-"header.limit.week" = "Week";
-"header.limit.accessibility" = "%1$@: %2$@ used, resets %3$@";
+"header.stop" = "Stop";
 "header.noSignals" = "No signals: managed settings or disableAllHooks keep Stellwerk's hooks or status line from running. The status shown may be wrong.";
 "header.bridgeUnavailable" = "No signals: the status bridge is not available (%@). The status shown may be wrong.";
 "header.claudeNotFound" = "claude was not found on the login shell's PATH. Install Claude Code, then start a new session.";
@@ -30,6 +79,8 @@
 
 /* Session status */
 "status.running" = "Running";
+"status.short.waiting" = "Waiting";
+"status.short.error" = "Error";
 "status.waiting.permission" = "Waiting for permission";
 "status.waiting.permissionTool" = "Waiting for permission: %@";
 "status.waiting.question" = "Waiting for your answer";
@@ -45,3 +96,74 @@
 "status.error.exited" = "Ended with code %ld";
 "status.error.signal" = "Ended by signal %ld";
 "status.error.signaled" = "Ended by a signal";
+"activity.withDetail" = "%1$@: %2$@";
+
+/* Session and group menus */
+"menu.rename" = "Rename…";
+"menu.moveToGroup" = "Move to Group";
+"menu.openBeside" = "Open as Column Beside";
+"menu.stop" = "Stop";
+"menu.close" = "Close";
+"menu.colour" = "Colour";
+"menu.moveUp" = "Move Up";
+"menu.moveDown" = "Move Down";
+"menu.allSideBySide" = "All Side by Side";
+"menu.stopAll" = "Stop All";
+"menu.dissolve" = "Dissolve Group";
+"colour.blue" = "Blue";
+"colour.amber" = "Amber";
+"colour.green" = "Green";
+"colour.red" = "Red";
+"colour.violet" = "Violet";
+"colour.grey" = "Grey";
+"rename.sessionTitle" = "Rename Session";
+"rename.groupTitle" = "Rename Group";
+"rename.confirm" = "Rename";
+"rename.field" = "Name";
+"rename.sessionHint" = "Leave empty to show Claude's title or the folder name again.";
+"close.title" = "Close this session?";
+"close.message" = "“%@” is still running. Closing stops its Claude Code process and removes the session.";
+"close.confirm" = "Stop and Close";
+
+/* Side by side */
+"split.empty" = "No session in this layout. Drag sessions here from the sidebar.";
+"split.dragHint" = "drag sessions here from the sidebar";
+"split.columns" = "Columns";
+"split.rows" = "Rows";
+"split.fewerColumns" = "One column less";
+"split.moreColumns" = "One column more";
+"split.fewerRows" = "One row less";
+"split.moreRows" = "One row more";
+"split.equalWidths" = "Equal widths";
+"split.previousPage" = "Previous Page";
+"split.nextPage" = "Next Page";
+"split.page" = "%1$ld / %2$ld";
+"split.layout" = "Layout";
+"split.layoutLabel" = "Layout: %@";
+"split.closeColumn" = "Close column";
+"layout.saveTitle" = "Save Layout";
+"layout.renameTitle" = "Rename Layout";
+"layout.saveConfirm" = "Save";
+"layout.nameField" = "Name";
+"layout.source" = "Shows";
+"layout.allOpen" = "All open";
+"layout.groupSource" = "Group %@";
+"layout.waitingOnly" = "Waiting only";
+"layout.temporary" = "All side by side (not saved)";
+"layout.save" = "Save Layout…";
+"layout.rename" = "Rename Layout…";
+"layout.delete" = "Delete Layout…";
+"layout.deleteTitle" = "Delete layout “%@”?";
+"layout.deleteConfirm" = "Delete";
+"layout.deleteMessage" = "The sessions stay open.";
+
+/* Overview */
+"overview.title" = "All Sessions";
+"overview.noneWaiting" = "No session is waiting.";
+"overview.groupBy" = "Group by";
+"overview.byGroup" = "Group";
+"overview.byProject" = "Project";
+"overview.byStatus" = "Status";
+"overview.onlyWaiting" = "Only waiting";
+"overview.newSession" = "New Session";
+"overview.statusFor" = "%1$@ · %2$@";
