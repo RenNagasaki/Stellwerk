@@ -53,11 +53,11 @@ struct GroupAndSidebarTests {
             let tools = try h.addGroup("Tools")
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
-            h.model.moveSession(a, to: shop)
-            h.model.moveSession(b, to: tools)
+            h.model.moveSession(a, to: .group(shop))
+            h.model.moveSession(b, to: .group(tools))
             #expect(h.model.split.save(name: "Shop view", source: .group(shop)))
             let layoutID = try #require(h.model.workspace.state.activeLayoutID)
-            h.model.showSideBySide(group: shop)
+            h.model.showSideBySide(.group(shop))
 
             h.model.dissolveGroup(shop)
             #expect(h.model.workspace.state.groups.map(\.id) == [tools])
@@ -74,7 +74,7 @@ struct GroupAndSidebarTests {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             h.model.dissolveGroup(GroupID())
             #expect(h.model.membership == [a: shop])
             #expect(h.model.workspace.state.groups.count == 1)
@@ -86,16 +86,16 @@ struct GroupAndSidebarTests {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             #expect(h.model.groupID(of: a) == shop)
-            #expect(h.model.sessions(inGroup: shop).map(\.token) == [a])
-            h.model.moveSession(a, to: GroupID())
+            #expect(h.model.sessions(in: .group(shop)).map(\.token) == [a])
+            h.model.moveSession(a, to: .group(GroupID()))
             #expect(h.model.groupID(of: a) == shop)
-            h.model.moveSession("missing", to: shop)
+            h.model.moveSession("missing", to: .group(shop))
             #expect(h.model.membership == [a: shop])
-            h.model.moveSession(a, to: nil)
+            h.model.moveSession(a, to: .ungrouped)
             #expect(h.model.groupID(of: a) == nil)
-            #expect(h.model.sessions(inGroup: nil).map(\.token) == [a])
+            #expect(h.model.sessions(in: .ungrouped).map(\.token) == [a])
         }
     }
 
@@ -109,7 +109,7 @@ struct GroupAndSidebarTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(c, to: shop)
+            h.model.moveSession(c, to: .group(shop))
             h.model.setSortMode(.groups)
             #expect(h.model.sections.map(\.key) == [.group(shop), .group(empty), .ungrouped])
             #expect(h.model.sections.map { $0.sessions.map(\.token) } == [[c], [], [a, b]])
@@ -158,7 +158,7 @@ struct GroupAndSidebarTests {
             let grouped = try await h.newSession("three")
             let other = try await h.newSession("four")
             #expect(h.model.rename(.session(named), to: "Checkout fix"))
-            h.model.moveSession(grouped, to: zurich)
+            h.model.moveSession(grouped, to: .group(zurich))
 
             h.model.searchQuery = "CHECKOUT"
             #expect(Set(h.model.visibleOrder) == [named, project])

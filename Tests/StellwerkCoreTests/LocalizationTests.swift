@@ -93,7 +93,7 @@ struct LocalizationTests {
     @Test func everyKeyUsedInTheAppExistsAndNoneIsUnused() throws {
         let used = try Self.usedKeys("string|format")
         let defined = Set(try Self.strings("en").keys)
-        #expect(used.contains("menu.newSession"))
+        #expect(used.contains("menu.newProject"))
         #expect(used.subtracting(defined).sorted() == [])
         #expect(defined.subtracting(used).sorted() == [])
     }

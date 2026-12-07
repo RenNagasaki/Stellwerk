@@ -8,8 +8,8 @@ enum SidebarFocus: Hashable {
     case group(GroupID)
 }
 
-/// Section title with status counts. Group and Ungrouped headers take dropped sessions and have a menu; group
-/// headers also take the keyboard focus.
+/// Section title with status counts. Group, Ungrouped and Independent headers take dropped sessions and have a
+/// menu; group headers also take the keyboard focus.
 struct SectionHeader: View {
     let model: AppModel
     let section: SidebarSection
@@ -23,16 +23,27 @@ struct SectionHeader: View {
                 focusableHeader(group)
             }
         case .ungrouped:
-            header
-                .contextMenu { UngroupedContextMenu(model: model) }
-                .sessionDropTarget(isTargeted: $dropTargeted) { token, _ in
-                    model.moveSession(token, to: nil)
-                    return true
-                }
-                .dropHighlight(dropTargeted)
+            bucketHeader(.ungrouped)
+        case .independent:
+            // In Projects sort this section also holds grouped independent sessions, so it is no bucket there.
+            if model.workspace.state.sortMode == .groups {
+                bucketHeader(.independent)
+            } else {
+                header
+            }
         case .project, .status:
             header
         }
+    }
+
+    /// A dropped project session refused by Independent stays where it is.
+    private func bucketHeader(_ bucket: SessionBucket) -> some View {
+        header
+            .contextMenu { BucketContextMenu(model: model, bucket: bucket) }
+            .sessionDropTarget(isTargeted: $dropTargeted) { token, _ in
+                model.moveSession(token, to: bucket)
+            }
+            .dropHighlight(dropTargeted)
     }
 
     private func focusableHeader(_ group: SessionGroup) -> some View {
@@ -62,8 +73,7 @@ struct SectionHeader: View {
             }
             .contextMenu { GroupContextMenu(model: model, group: group) }
             .sessionDropTarget(isTargeted: $dropTargeted) { token, _ in
-                model.moveSession(token, to: group.id)
-                return true
+                model.moveSession(token, to: .group(group.id))
             }
             .dropHighlight(dropTargeted)
             .accessibilityAddTraits(.isHeader)
@@ -114,8 +124,19 @@ extension SectionKey {
         switch self {
         case let .group(id): state.group(id)?.name ?? ""
         case .ungrouped: L10n.string("section.ungrouped")
+        case .independent: L10n.string("section.independent")
         case let .project(_, label): label
         case let .status(category): StatusPresentation.shortLabel(category)
+        }
+    }
+
+    /// The bucket a group, Ungrouped or Independent section stands for; nil for project and status sections.
+    var bucket: SessionBucket? {
+        switch self {
+        case let .group(id): .group(id)
+        case .ungrouped: .ungrouped
+        case .independent: .independent
+        case .project, .status: nil
         }
     }
 }
@@ -131,7 +152,7 @@ struct SectionMarker: View {
             Circle()
                 .fill(state.group(id)?.color.color ?? Theme.secondaryText)
                 .frame(width: 8, height: 8)
-        case .ungrouped:
+        case .ungrouped, .independent:
             Circle().strokeBorder(Theme.secondaryText, lineWidth: 1).frame(width: 8, height: 8)
         case .project:
             Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
@@ -172,7 +193,7 @@ struct SessionRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(color)
                     .lineLimit(1)
-                Text(summary.tokens.map(HeaderMetrics.tokens) ?? " ")
+                Text(model.visibleUsage(of: summary).tokens.map(HeaderMetrics.tokens) ?? " ")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)
             }

@@ -22,11 +22,11 @@
 - [x] Context menus for session and group, drag between groups
 
 ## M3: Projects and settings
-- [ ] Plus menu: new project, independent session, known projects
-- [ ] New project dialog (folder and group)
-- [ ] Independent sessions in their own folder under `~/claude-sessions`
-- [ ] Settings: main folder, groups manual or from non-repo folders, notifications, token and dollar display
-- [ ] First start (empty state)
+- [x] Plus menu: new project, independent session, known projects
+- [x] New project dialog (folder and group)
+- [x] Independent sessions in their own folder under `~/claude-sessions`
+- [x] Settings: main folder, groups manual or from non-repo folders, notifications, token and dollar display
+- [x] First start (empty state)
 
 ## M4: Attention
 - [ ] "Waiting for you" column

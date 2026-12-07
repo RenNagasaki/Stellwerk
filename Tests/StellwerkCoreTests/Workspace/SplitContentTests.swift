@@ -13,6 +13,7 @@ private let summaries = [
     WorkspaceFixtures.summary("e", status: .paused),
 ]
 private let membership: Membership = ["a": g1, "c": g1, "d": g2]
+private let groups = [SessionGroup(id: g1, name: "One", color: .blue), SessionGroup(id: g2, name: "Two", color: .amber)]
 
 private func resolve(
     _ source: LayoutSource,
@@ -20,7 +21,7 @@ private func resolve(
     sticky: String? = nil
 ) -> [String] {
     SplitContent.resolve(layout: SavedLayout(name: "x", source: source), summaries: summaries,
-                         membership: membership, columns: columns, sticky: sticky)
+                         membership: membership, groups: groups, columns: columns, sticky: sticky)
 }
 
 @Suite struct SplitContentTests {
@@ -129,13 +130,13 @@ private func resolve(
         columns.add("e", after: "c")
         columns.close("c")
         let order = SplitContent.resolve(layout: SavedLayout(name: "x", source: .allOpen), summaries: summaries,
-                                         membership: membership, columns: columns, keepClosed: true)
+                                         membership: membership, groups: groups, columns: columns, keepClosed: true)
         #expect(order == ["a", "b", "c", "e", "d"])
         columns.remove("c", shown: order)
         #expect(columns.added == [AddedColumn(token: "e", after: "b")])
         let remaining = summaries.filter { $0.token != "c" }
         #expect(SplitContent.resolve(layout: SavedLayout(name: "x", source: .allOpen), summaries: remaining,
-                                     membership: membership, columns: columns) == ["a", "b", "e", "d"])
+                                     membership: membership, groups: groups, columns: columns) == ["a", "b", "e", "d"])
     }
 
     @Test func addedSessionThatNoLongerExistsIsSkipped() {

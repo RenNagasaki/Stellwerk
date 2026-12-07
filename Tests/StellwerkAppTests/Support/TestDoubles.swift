@@ -28,15 +28,120 @@ final class MemoryWorkspaceStore: WorkspaceStore {
     }
 }
 
-/// Hands out the queued folders in order; an empty queue is a cancelled panel.
+/// Hands out the queued folders in order; an empty queue is a cancelled panel. With `holds` set a panel stays
+/// open until `release()`.
 @MainActor
 final class QueuedFolderPicker: FolderPicking {
     var queue: [URL] = []
-    private(set) var requests = 0
+    var holds = false
+    private(set) var purposes: [FolderPickPurpose] = []
+    private var held: [CheckedContinuation<Void, Never>] = []
 
-    func pickFolder() async -> URL? {
-        requests += 1
+    var requests: Int { purposes.count }
+
+    func pickFolder(for purpose: FolderPickPurpose) async -> URL? {
+        purposes.append(purpose)
+        if holds {
+            await withCheckedContinuation { held.append($0) }
+        }
         return queue.isEmpty ? nil : queue.removeFirst()
+    }
+
+    func release() {
+        let waiting = held
+        held = []
+        for continuation in waiting { continuation.resume() }
+    }
+}
+
+/// Folder listings answered by the test, so a test decides when and in which order they arrive. `parent` and
+/// `exists` use the real file system.
+final class ControlledLister: FolderListing {
+    private struct State {
+        var pending: [(folder: String, continuation: CheckedContinuation<[FolderEntry], Error>)] = []
+    }
+
+    private let state = Mutex(State())
+    private let real = FolderLister()
+
+    /// Folders of the listings still waiting, in request order.
+    var pendingFolders: [String] { state.withLock { $0.pending.map(\.folder) } }
+
+    func listFolder(_ folder: URL, home: URL) async throws -> [FolderEntry] {
+        try await withCheckedThrowingContinuation { continuation in
+            state.withLock { $0.pending.append((ProjectPath.standardize(folder.path), continuation)) }
+        }
+    }
+
+    func parent(of folder: URL) -> URL? {
+        real.parent(of: folder)
+    }
+
+    func exists(_ folder: URL) -> Bool {
+        real.exists(folder)
+    }
+
+    /// Answers the oldest pending listing of `folder`.
+    func answer(_ folder: String, with entries: [FolderEntry]) {
+        let continuation = state.withLock { state in
+            state.pending.firstIndex { $0.folder == folder }.map { state.pending.remove(at: $0).continuation }
+        }
+        continuation?.resume(returning: entries)
+    }
+
+    func answerAll() {
+        let pending = state.withLock { state in
+            defer { state.pending = [] }
+            return state.pending.map(\.continuation)
+        }
+        for continuation in pending { continuation.resume(returning: []) }
+    }
+}
+
+/// Folder scans answered by the test: each scan waits until `answer` resolves it, so tests decide the order in
+/// which results arrive. With `immediate` set every scan returns that result at once.
+final class ControlledScanner: FolderScanning {
+    private struct State {
+        var immediate: FolderScanResult?
+        var pending: [(mainFolder: String, continuation: CheckedContinuation<FolderScanResult, Never>)] = []
+        var requests: [String] = []
+    }
+
+    private let state = Mutex(State())
+
+    /// Main folders of all scans asked for, in order.
+    var requests: [String] { state.withLock { $0.requests } }
+
+    var pendingCount: Int { state.withLock { $0.pending.count } }
+
+    func setImmediate(_ result: FolderScanResult?) {
+        state.withLock { $0.immediate = result }
+    }
+
+    func scanFolders(mainFolder: URL, home: URL) async -> FolderScanResult {
+        await withCheckedContinuation { continuation in
+            let immediate = state.withLock { state -> FolderScanResult? in
+                state.requests.append(mainFolder.path)
+                if let immediate = state.immediate { return immediate }
+                state.pending.append((mainFolder.path, continuation))
+                return nil
+            }
+            if let immediate { continuation.resume(returning: immediate) }
+        }
+    }
+
+    /// Resolves the pending scan at `index` (in request order) with `result`.
+    func answer(_ index: Int, with result: FolderScanResult) {
+        let continuation = state.withLock { $0.pending.remove(at: index).continuation }
+        continuation.resume(returning: result)
+    }
+
+    func answerAll(with result: FolderScanResult) {
+        let pending = state.withLock { state in
+            defer { state.pending = [] }
+            return state.pending.map(\.continuation)
+        }
+        for continuation in pending { continuation.resume(returning: result) }
     }
 }
 

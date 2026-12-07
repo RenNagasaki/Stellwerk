@@ -1,6 +1,5 @@
 /* Window and menu */
 "app.window.title" = "Stellwerk";
-"menu.newSession" = "Neue Session …";
 "menu.sessions" = "Sessions";
 "menu.search" = "Sessions durchsuchen";
 "menu.nextSession" = "Nächste Session";
@@ -19,14 +18,10 @@
 "stopGroup.message" = "Beim Stoppen werden ihre Claude-Code-Prozesse beendet.";
 
 /* Folder panel */
-"panel.prompt" = "Session starten";
-"panel.message" = "Wähle den Projektordner für die neue Session.";
 
 /* Start and empty state */
 "loading.environment" = "Login-Umgebung wird gelesen …";
-"empty.title" = "Keine Session offen";
-"empty.message" = "Wähle einen Projektordner. Stellwerk startet Claude Code darin.";
-"empty.chooseFolder" = "Ordner wählen …";
+"empty.title" = "Starte deine erste Session";
 
 /* Left sidebar */
 "sidebar.title" = "Sessions";
@@ -41,6 +36,7 @@
 "sort.groups" = "Gruppen";
 "sort.projects" = "Projekte";
 "sort.status" = "Status";
+"section.independent" = "Unabhängig";
 "section.ungrouped" = "Ohne Gruppe";
 "group.defaultName" = "Neue Gruppe";
 "group.defaultNameNumbered" = "Neue Gruppe %ld";
@@ -57,7 +53,7 @@
 "arrangement.tabs" = "Tabs";
 "arrangement.sideBySide" = "Nebeneinander";
 "arrangement.overview" = "Übersicht";
-"overview.empty" = "Noch keine Sessions. Starte eine mit „Neue Session“ (⌘N).";
+"overview.empty" = "Noch keine Sessions. Starte eine mit + oder „Neue unabhängige Session“ (⌘N).";
 "tabs.label" = "Sessions dieser Gruppe";
 
 /* Right group panel */
@@ -167,3 +163,111 @@
 "overview.onlyWaiting" = "Nur wartende zeigen";
 "overview.newSession" = "Neue Session";
 "overview.statusFor" = "%1$@ · %2$@";
+
+/* M3: projects, independent sessions, settings */
+"menu.newProject" = "Neues Projekt …";
+"menu.newIndependent" = "Neue unabhängige Session";
+"menu.settings" = "Einstellungen …";
+"panel.choose" = "Auswählen";
+"panel.projectMessage" = "Wähle den Projektordner für die neue Session.";
+"panel.mainFolderMessage" = "Wähle den Hauptordner, in dem deine Projekte liegen.";
+"panel.independentRootMessage" = "Wähle den Ordner für unabhängige Sessions.";
+"project.none" = "ohne Projekt";
+"plusMenu.help" = "Neue Session";
+"plusMenu.newProject" = "Neues Projekt …";
+"plusMenu.newProjectHint" = "Ordner wählen und Gruppe zuordnen";
+"plusMenu.independent" = "Unabhängige Session";
+"plusMenu.independentHint" = "Ohne Projekt, z. B. „Mein Mac macht Probleme“";
+"plusMenu.projects" = "Projekte";
+"plusMenu.projectsOrder" = "zuletzt benutzt zuerst";
+"plusMenu.noGroup" = "ohne Gruppe";
+"plusMenu.folderMissing" = "Ordner fehlt";
+"plusMenu.remove" = "Aus der Liste entfernen";
+"independent.title" = "Unabhängige Session";
+"independent.nameField" = "Name";
+"independent.namePrompt" = "Name (optional)";
+"independent.hint" = "Startet Claude Code in einem neuen Ordner in %@.";
+"independent.start" = "Session starten";
+"independent.failed" = "Der Session-Ordner konnte in %1$@ nicht angelegt werden: %2$@";
+"newProject.title" = "Neues Projekt";
+"settings.title" = "Einstellungen · Ordner und Gruppen";
+"settings.headerHint" = "Gilt für neue Sessions. Offene Sessions laufen dort weiter, wo sie sind.";
+"settings.save" = "Speichern";
+"settings.mainFolder" = "Hauptordner · optional";
+"settings.notSet" = "Nicht gesetzt";
+"settings.change" = "Ändern …";
+"settings.remove" = "Entfernen";
+"settings.mainFolderHint" = "Die Ordnerauswahl beim Öffnen einer neuen Session startet hier. Ohne Hauptordner startet sie im zuletzt benutzten Ordner.";
+"settings.mainFolderMissing" = "Hauptordner nicht gefunden.";
+"settings.independentFolder" = "Ordner für unabhängige Sessions";
+"settings.independentHint" = "Jede unabhängige Session bekommt hier einen eigenen Unterordner aus Datum und Name, z. B. %@. Eine CLAUDE.md in diesem Ordner gilt für alle unabhängigen Sessions.";
+"settings.trustHint" = "Vertraue diesem Ordner einmal in Claude Code, dann entfällt die Vertrauensfrage in neuen unabhängigen Sessions.";
+"settings.independentExampleName" = "Mac-Probleme";
+"settings.groups" = "Gruppen aus der Ordnerstruktur";
+"settings.manual" = "Gruppen selbst anlegen";
+"settings.manualHint" = "Alle Git-Repos liegen direkt im Hauptordner. Du ordnest Sessions von Hand einer Gruppe zu.";
+"settings.detect" = "Ordner als Gruppen erkennen";
+"settings.detectHint" = "Unterordner, die selbst kein Git-Repo sind, werden automatisch zu Gruppen.";
+"settings.detectNeedsMainFolder" = "Braucht einen Hauptordner. Unterordner, die selbst kein Git-Repo sind, werden automatisch zu Gruppen.";
+"settings.treeGroup" = "→ Gruppe";
+"settings.groupsHint" = "Eigene Gruppen kannst du in beiden Fällen zusätzlich anlegen, und jede Session lässt sich von Hand umsortieren.";
+"settings.groupName" = "Gruppenname";
+"settings.nameFolder" = "Ordnername";
+"settings.nameWholePath" = "Ganzer Pfad";
+"settings.rescan" = "Neu einlesen";
+"settings.scanning" = "Wird eingelesen …";
+"settings.noGroupsDetected" = "Kein Ordner mit Git-Repos gefunden.";
+"settings.scanIncomplete" = "Nicht jeder Ordner ließ sich lesen; die Liste ist eventuell unvollständig.";
+"settings.notifications" = "Benachrichtigungen";
+"settings.notifyWaiting" = "Session wartet auf dich";
+"settings.notifyDone" = "Session ist fertig";
+"settings.notifyError" = "Fehler";
+"settings.notifyLimit" = "Limit erreicht";
+"settings.notifySound" = "Ton abspielen";
+"settings.notifyAutoResume" = "Nach Limit automatisch fortsetzen";
+"settings.notificationsHint" = "Hinweise erscheinen nur, wenn die App im Hintergrund ist. Der Zähler am Dock-Symbol ist immer an.";
+"settings.usage" = "Verbrauch pro Session";
+"settings.showTokens" = "Tokenverbrauch anzeigen";
+"settings.showCost" = "Zusätzlich in Dollar umrechnen";
+"settings.usageHint" = "Der Dollarwert ist eine Schätzung zum API-Listenpreis. Im Abo zahlst du diesen Betrag nicht.";
+"newProject.subtitle" = "Ordner einmal wählen und Gruppe zuordnen. Danach steht das Projekt direkt im Plus-Menü.";
+"newProject.close" = "Schließen";
+"newProject.folderSection" = "1 · Projektordner";
+"newProject.otherFolder" = "Anderer Ordner …";
+"newProject.back" = ".. zurück zu %@";
+"newProject.loading" = "Wird geladen …";
+"newProject.unreadable" = "Dieser Ordner kann nicht gelesen werden.";
+"newProject.noSubfolders" = "Hier gibt es keine Unterordner.";
+"newProject.folder" = "Ordner";
+"newProject.enter" = "Ordner öffnen";
+"newProject.recent" = "Zuletzt:";
+"newProject.groupSection" = "2 · Gruppe";
+"newProject.detected" = "aus Ordner erkannt";
+"newProject.noGroup" = "Ohne Gruppe";
+"newProject.createGroup" = "Neue Gruppe anlegen";
+"newProject.newGroup" = "Neue Gruppe";
+"newProject.newGroupName" = "Name der Gruppe";
+"newProject.optionalSection" = "3 · Optional";
+"newProject.sessionName" = "Name der Session";
+"newProject.sessionNamePrompt" = "z. B. Checkout umstellen";
+"newProject.openAs" = "Öffnen als";
+"newProject.openTab" = "Tab";
+"newProject.openColumn" = "Spalte daneben";
+"newProject.noSelection" = "Projektordner auswählen";
+"newProject.start" = "Session starten";
+"empty.intro" = "Jede Session ist ein eigenes Claude-Code-Terminal. Du kannst beliebig viele öffnen, gruppieren und nebeneinander anzeigen.";
+"empty.mainFolderStep" = "1 · optional";
+"empty.mainFolderTitle" = "Hauptordner festlegen";
+"empty.mainFolderText" = "Der Ordner, in dem deine Repos liegen. Die Ordnerauswahl startet dort, und Unterordner können automatisch zu Gruppen werden.";
+"empty.mainFolderButton" = "Hauptordner wählen …";
+"empty.projectTitle" = "Neues Projekt";
+"empty.projectText" = "Wähle einen Projektordner und ordne ihn einer Gruppe zu. Danach steht das Projekt direkt im Plus-Menü.";
+"empty.projectButton" = "Projektordner wählen …";
+"empty.independentStep" = "oder";
+"empty.independentTitle" = "Unabhängige Session";
+"empty.independentText" = "Für alles ohne Projekt, zum Beispiel „Mein Mac macht Probleme“. Startet in einem eigenen leeren Ordner.";
+"empty.independentButton" = "Unabhängig starten";
+"empty.shortcutProject" = "⌘O neues Projekt";
+"empty.shortcutIndependent" = "⌘N unabhängige Session";
+"empty.shortcutSearch" = "⌘K suchen";
+"main.noSelection" = "Wähle links eine Session aus.";

@@ -35,6 +35,12 @@ final class AppHarness {
     let root: URL
     let store: WorkspaceStore
     let picker = QueuedFolderPicker()
+    let scanner = ControlledScanner()
+    let lister: FolderListing
+    /// Europe/Berlin, so a time just before midnight UTC is already the next day in folder names.
+    let timeZone = TimeZone(identifier: "Europe/Berlin")!
+    /// The injected home folder; the independent root defaults to `home/claude-sessions`.
+    let home: URL
     let clock = TestClock()
     let sleeper = ManualSleeper()
     let environment: [String: String]
@@ -44,14 +50,15 @@ final class AppHarness {
     private(set) var model: AppModel
     private var stamp: UInt64 = 0
 
-    init(live: Bool = false, store: WorkspaceStore = MemoryWorkspaceStore()) throws {
+    init(live: Bool = false, store: WorkspaceStore = MemoryWorkspaceStore(), lister: FolderListing = FolderLister()) throws {
         // Short folder name: the socket path must stay below the 104 byte limit.
         let name = "stw-" + String(UUID().uuidString.prefix(8))
         root = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         let fileManager = FileManager.default
         let stubDirectory = root.appendingPathComponent("bin", isDirectory: true)
         let configDirectory = root.appendingPathComponent("config", isDirectory: true)
-        for directory in [stubDirectory, configDirectory, root.appendingPathComponent("projects")] {
+        home = root.appendingPathComponent("home", isDirectory: true)
+        for directory in [stubDirectory, configDirectory, root.appendingPathComponent("projects"), home] {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         agentsFile = root.appendingPathComponent("agents.json")
@@ -67,25 +74,30 @@ final class AppHarness {
             StubClaude.agentsVariable: agentsFile.path,
         ]
         self.store = store
+        self.lister = lister
         files = SessionFiles(directory: root.appendingPathComponent("s").path)
         probeRunner = live ? SpawnCommandRunner() : RecordingRunner()
         model = Self.makeModel(
-            files: files, picker: picker, store: store, runner: probeRunner, clock: clock,
-            environment: environment, sleeper: sleeper
+            files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
+            runner: probeRunner, clock: clock, environment: environment, sleeper: sleeper
         )
     }
 
     /// A new model on the same store and folders, as after an app restart.
     func makeModel() -> AppModel {
         Self.makeModel(
-            files: files, picker: picker, store: store, runner: probeRunner, clock: clock,
-            environment: environment, sleeper: sleeper
+            files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
+            runner: probeRunner, clock: clock, environment: environment, sleeper: sleeper
         )
     }
 
     private static func makeModel(
         files: SessionFiles,
         picker: QueuedFolderPicker,
+        scanner: ControlledScanner,
+        lister: FolderListing,
+        home: URL,
+        timeZone: TimeZone,
         store: WorkspaceStore,
         runner: CommandRunning,
         clock: TestClock,
@@ -99,6 +111,10 @@ final class AppHarness {
             workspaceStore: store,
             probeRunner: runner,
             clock: { clock.now },
+            homeDirectory: home,
+            folderScanner: scanner,
+            folderLister: lister,
+            timeZone: timeZone,
             loadEnvironment: { environment },
             probeSleep: sleeper.sleep
         )
@@ -123,16 +139,24 @@ final class AppHarness {
         return url
     }
 
-    /// Starts a session through "New session" with the folder panel answering `folderName`.
+    /// Starts a project session in `projects/<folderName>` the way a chosen folder does: remembered as a known
+    /// project, in its resolved group, else the selected session's group.
     @discardableResult
-    func newSession(_ folderName: String) async throws -> String {
+    func newSession(_ folderName: String, openAs: AppModel.OpenAs = .tab) async throws -> String {
         let model = model
-        let before = Set(model.sessions.map(\.token))
-        picker.queue.append(try folder(folderName))
-        try await waitUntil("new session allowed") { model.canStartNewSession }
-        model.chooseFolder()
-        try await waitUntil("session in \(folderName)") { model.sessions.count == before.count + 1 }
-        return try #require(model.sessions.first { !before.contains($0.token) }?.token)
+        let url = try folder(folderName)
+        try await waitUntil("new session allowed") { model.canStartSession }
+        return try #require(model.startProject(at: url, openAs: openAs))
+    }
+
+    /// Starts an independent session the way the Cmd+N sheet does.
+    @discardableResult
+    func newIndependent(_ name: String = "") async throws -> String {
+        let model = model
+        try await waitUntil("new session allowed") { model.canStartSession }
+        model.openIndependent()
+        let token = await model.startIndependent(name: name)
+        return try #require(token)
     }
 
     /// Adds a group and renames it at once; the default names come from the test runner's bundle, where every
@@ -188,10 +212,20 @@ final class AppHarness {
 
     /// Shuts the model down, makes sure every stub process is gone and removes the temp folder.
     func tearDown() async {
+        scanner.answerAll(with: .mainFolderMissing)
+        (lister as? ControlledLister)?.answerAll()
+        picker.release()
         model.shutdown()
         let projects = root.appendingPathComponent("projects")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: projects.path)) ?? []
-        let pids = names.compactMap { try? stubPID(in: $0) }
+        let independentRoot = home.appendingPathComponent("claude-sessions")
+        let independent = ((try? FileManager.default.contentsOfDirectory(atPath: independentRoot.path)) ?? []).compactMap {
+            let url = independentRoot.appendingPathComponent($0).appendingPathComponent(StubClaude.pidFileName)
+            return (try? String(contentsOf: url, encoding: .utf8)).flatMap {
+                Int32($0.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        let pids = names.compactMap { try? stubPID(in: $0) } + independent
         try? await waitUntil("stub processes ended", timeout: .seconds(5)) {
             pids.allSatisfy { !SessionFiles.processIsAlive($0) }
         }
@@ -207,9 +241,10 @@ final class AppHarness {
 func withHarness(
     live: Bool = false,
     store: WorkspaceStore = MemoryWorkspaceStore(),
+    lister: FolderListing = FolderLister(),
     _ body: (AppHarness) async throws -> Void
 ) async throws {
-    let harness = try AppHarness(live: live, store: store)
+    let harness = try AppHarness(live: live, store: store, lister: lister)
     do {
         try await harness.start()
         try await body(harness)

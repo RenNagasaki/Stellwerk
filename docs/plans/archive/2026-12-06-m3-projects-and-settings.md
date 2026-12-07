@@ -1,6 +1,6 @@
 ---
 title: "M3: projects and settings (plus menu, new project, independent sessions, settings, empty state)"
-status: active
+status: done
 roadmap: "Plus menu: new project, independent session, known projects"
 roadmap_reason: 
 claims: [Sources/**, Tests/**, Support/**, docs/README.md, docs/m0-spike.md]

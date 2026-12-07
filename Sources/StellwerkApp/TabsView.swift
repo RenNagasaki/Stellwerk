@@ -14,7 +14,7 @@ struct TabsView: View {
             if let hint = session.signalsHint {
                 NoticeBar(text: hint.text)
             }
-            TabBar(model: model, groupID: model.groupID(of: session.token), selected: session.token)
+            TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
             if let terminalView = session.terminalView {
                 TerminalHost(
                     terminalView: terminalView,
@@ -90,13 +90,14 @@ private struct SessionHeader: View {
 
     /// "Group / project · since 42 min · 184k Tokens · ≈ $2.41"
     private func detailLine(_ summary: SessionSummary) -> String {
-        let group = model.workspace.state.group(summary.groupID)?.name ?? L10n.string("section.ungrouped")
-        let project = model.projectLabels[summary.projectPath] ?? session.folderName
+        let group = model.title(of: model.bucket(of: summary.token))
+        let project = model.projectLabel(of: summary, labels: model.projectLabels)
+        let usage = model.visibleUsage(of: summary)
         var parts = ["\(group) / \(project)", L10n.format("header.since", StatusPresentation.duration(from: session.startedAt, to: now))]
-        if let tokens = summary.tokens {
+        if let tokens = usage.tokens {
             parts.append(L10n.format("header.tokens", HeaderMetrics.tokens(tokens)))
         }
-        if let cost = summary.cost {
+        if let cost = usage.cost {
             parts.append(HeaderMetrics.cost(cost))
         }
         return parts.joined(separator: " \u{00B7} ")
@@ -105,13 +106,13 @@ private struct SessionHeader: View {
 
 private struct TabBar: View {
     let model: AppModel
-    let groupID: GroupID?
+    let bucket: SessionBucket
     let selected: String
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
-                ForEach(model.sessions(inGroup: groupID), id: \.token) { session in
+                ForEach(model.sessions(in: bucket), id: \.token) { session in
                     let isSelected = session.token == selected
                     Button {
                         model.select(session.token)

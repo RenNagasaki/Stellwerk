@@ -46,14 +46,11 @@ struct SideBySideView: View {
         }
     }
 
-    /// "Shop · Tooling · Ungrouped · Drag sessions here from the sidebar"
+    /// "Independent · Shop · Tooling · Ungrouped · Drag sessions here from the sidebar"
     private func subtitle(_ tokens: [String]) -> String {
-        let state = model.workspace.state
-        let shown = Set(tokens.map { model.groupID(of: $0) })
-        var parts = state.groups.filter { shown.contains($0.id) }.map(\.name)
-        if shown.contains(nil) {
-            parts.append(L10n.string("section.ungrouped"))
-        }
+        let shown = Set(tokens.map(model.bucket(of:)))
+        let order: [SessionBucket] = [.independent] + model.workspace.state.groups.map { .group($0.id) } + [.ungrouped]
+        var parts = order.filter(shown.contains).map(model.title(of:))
         parts.append(L10n.string("split.dragHint"))
         return parts.joined(separator: " \u{00B7} ")
     }

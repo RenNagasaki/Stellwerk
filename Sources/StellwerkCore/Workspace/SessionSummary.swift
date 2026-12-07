@@ -13,6 +13,8 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
     public var cost: Double?
     public var statusSince: Date
     public var lastActivity: SessionActivity?
+    /// Fixed at launch: started as an independent session, not derived from the path.
+    public var isIndependent: Bool
 
     public var id: String { token }
 
@@ -26,7 +28,8 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         tokens: Int? = nil,
         cost: Double? = nil,
         statusSince: Date,
-        lastActivity: SessionActivity? = nil
+        lastActivity: SessionActivity? = nil,
+        isIndependent: Bool = false
     ) {
         self.token = token
         self.name = name
@@ -38,5 +41,6 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         self.cost = cost
         self.statusSince = statusSince
         self.lastActivity = lastActivity
+        self.isIndependent = isIndependent
     }
 }

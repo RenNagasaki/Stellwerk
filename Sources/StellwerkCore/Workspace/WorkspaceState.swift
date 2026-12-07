@@ -12,12 +12,12 @@ public enum Arrangement: String, CaseIterable, Codable, Sendable {
     case overview
 }
 
-/// Which session is in which user group; a token without an entry is Ungrouped. Memory only.
+/// Which session is in which user group; a token without an entry is Ungrouped or Independent. Memory only.
 public typealias Membership = [String: GroupID]
 
 /// Everything persisted in workspace.json. Session membership, user names and activities are not part of it.
 public struct WorkspaceState: Equatable, Sendable {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var groups: [SessionGroup]
     public var layouts: [SavedLayout]
@@ -27,6 +27,11 @@ public struct WorkspaceState: Equatable, Sendable {
     public var overviewGrouping: SortMode
     public var leftCollapsed: Bool
     public var rightCollapsed: Bool
+    public var settings: AppSettings
+    /// One entry per standardized path, at most `maxKnownProjects`.
+    public var knownProjects: [KnownProject]
+    /// The parent of the folder last chosen in the new project dialog.
+    public var lastFolder: String?
 
     public init(
         groups: [SessionGroup] = [],
@@ -36,7 +41,10 @@ public struct WorkspaceState: Equatable, Sendable {
         sortMode: SortMode = .groups,
         overviewGrouping: SortMode = .groups,
         leftCollapsed: Bool = false,
-        rightCollapsed: Bool = false
+        rightCollapsed: Bool = false,
+        settings: AppSettings = AppSettings(),
+        knownProjects: [KnownProject] = [],
+        lastFolder: String? = nil
     ) {
         self.groups = groups
         self.layouts = layouts
@@ -46,6 +54,9 @@ public struct WorkspaceState: Equatable, Sendable {
         self.overviewGrouping = overviewGrouping
         self.leftCollapsed = leftCollapsed
         self.rightCollapsed = rightCollapsed
+        self.settings = settings
+        self.knownProjects = knownProjects
+        self.lastFolder = lastFolder
     }
 
     public var activeLayout: SavedLayout? {
@@ -62,7 +73,7 @@ public struct WorkspaceState: Equatable, Sendable {
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case version, groups, layouts, activeLayoutID, arrangement, sortMode, overviewGrouping
-        case leftCollapsed, rightCollapsed
+        case leftCollapsed, rightCollapsed, settings, knownProjects, lastFolder
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,6 +93,14 @@ extension WorkspaceState: Codable {
             layouts.append(layout)
         }
         let active = try? c.decodeIfPresent(LayoutID.self, forKey: .activeLayoutID)
+        var knownProjects: [KnownProject] = []
+        for entry in (try? c.decodeIfPresent([Lenient<KnownProject>].self, forKey: .knownProjects)) ?? [] {
+            guard let project = entry.value, !knownProjects.contains(where: { $0.path == project.path }) else {
+                continue
+            }
+            knownProjects.append(project)
+        }
+        let lastFolder = try? c.decodeIfPresent(String.self, forKey: .lastFolder)
         self.init(
             groups: groups,
             layouts: layouts,
@@ -90,7 +109,10 @@ extension WorkspaceState: Codable {
             sortMode: c.decodeLenient(SortMode.self, forKey: .sortMode, default: .groups),
             overviewGrouping: c.decodeLenient(SortMode.self, forKey: .overviewGrouping, default: .groups),
             leftCollapsed: try c.decodeIfPresent(Bool.self, forKey: .leftCollapsed) ?? false,
-            rightCollapsed: try c.decodeIfPresent(Bool.self, forKey: .rightCollapsed) ?? false
+            rightCollapsed: try c.decodeIfPresent(Bool.self, forKey: .rightCollapsed) ?? false,
+            settings: (try? c.decodeIfPresent(AppSettings.self, forKey: .settings)) ?? AppSettings(),
+            knownProjects: knownProjects,
+            lastFolder: lastFolder?.isEmpty == false ? lastFolder : nil
         )
     }
 
@@ -105,5 +127,8 @@ extension WorkspaceState: Codable {
         try c.encode(overviewGrouping, forKey: .overviewGrouping)
         try c.encode(leftCollapsed, forKey: .leftCollapsed)
         try c.encode(rightCollapsed, forKey: .rightCollapsed)
+        try c.encode(settings, forKey: .settings)
+        try c.encode(knownProjects, forKey: .knownProjects)
+        try c.encodeIfPresent(lastFolder, forKey: .lastFolder)
     }
 }

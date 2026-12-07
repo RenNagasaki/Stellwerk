@@ -62,23 +62,28 @@ public enum SplitContent {
     /// Tokens of the side-by-side panes in order: the layout's rule over `summaries` (start order), minus
     /// closed columns, with added columns at their anchors. `sticky` keeps the focused pane in waiting only.
     /// `keepClosed` keeps closed panes in place: the order `SplitColumns.remove` re-anchors against.
+    /// Group, Ungrouped and Independent sources follow `SessionBucket`.
     public static func resolve(
         layout: SavedLayout,
         summaries: [SessionSummary],
         membership: Membership,
+        groups: [SessionGroup],
         columns: SplitColumns,
         sticky: String? = nil,
         keepClosed: Bool = false
     ) -> [String] {
         let known = Set(summaries.map(\.token))
         var tokens = summaries.filter { summary in
+            let bucket = { SessionBucket.of(summary, membership: membership, groups: groups) }
             switch layout.source {
             case .allOpen:
                 return true
             case .group(let id):
-                return membership[summary.token] == id
+                return bucket() == .group(id)
             case .ungrouped:
-                return membership[summary.token] == nil
+                return bucket() == .ungrouped
+            case .independent:
+                return bucket() == .independent
             case .waitingOnly:
                 if case .waiting = summary.status { return true }
                 return summary.token == sticky

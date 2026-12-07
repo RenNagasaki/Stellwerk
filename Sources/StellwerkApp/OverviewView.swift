@@ -48,7 +48,7 @@ struct OverviewView: View {
                                 OverviewColumn(
                                     model: model,
                                     section: section,
-                                    acceptsDrops: state.overviewGrouping == .groups,
+                                    groupedByGroup: state.overviewGrouping == .groups,
                                     now: context.date
                                 )
                             }
@@ -93,11 +93,10 @@ struct OverviewView: View {
                 Label(L10n.string("sidebar.newGroup"), systemImage: "folder.badge.plus")
             }
             .buttonStyle(DesignButtonStyle())
-            Button(action: model.chooseFolder) {
+            PlusMenuButton(model: model) {
                 Label(L10n.string("overview.newSession"), systemImage: "plus")
             }
             .buttonStyle(DesignButtonStyle.primary)
-            .disabled(!model.canStartNewSession)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
@@ -115,11 +114,12 @@ struct OverviewView: View {
     }
 }
 
-/// One section as a column. Group and Ungrouped columns stop their group and, grouped by Group, take drops.
+/// One section as a column. Grouped by Group, group, Ungrouped and Independent columns stop their sessions and
+/// take drops.
 private struct OverviewColumn: View {
     let model: AppModel
     let section: SidebarSection
-    let acceptsDrops: Bool
+    let groupedByGroup: Bool
     let now: Date
     @State private var dropTargeted = false
 
@@ -145,7 +145,7 @@ private struct OverviewColumn: View {
                 OverviewCard(
                     model: model,
                     summary: summary,
-                    projectLabel: labels[summary.projectPath] ?? summary.projectPath,
+                    projectLabel: model.projectLabel(of: summary, labels: labels),
                     now: now
                 )
             }
@@ -153,56 +153,48 @@ private struct OverviewColumn: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sidebar))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
-        .modifier(GroupDrop(model: model, group: dropGroup, isTargeted: $dropTargeted))
+        .modifier(BucketDrop(model: model, bucket: groupedByGroup ? section.key.bucket : nil, isTargeted: $dropTargeted))
         .dropHighlight(dropTargeted, cornerRadius: 12)
     }
 
-    /// The drop's destination: nil means not a drop target, `.some(nil)` is Ungrouped.
-    private var dropGroup: GroupID?? {
-        guard acceptsDrops else { return nil }
-        switch section.key {
-        case let .group(id): return .some(id)
-        case .ungrouped: return .some(nil)
-        case .project, .status: return nil
-        }
-    }
-
-    /// "5 sessions · 3 projects"
+    /// "5 sessions · 3 projects"; independent sessions have no project.
     private var subtitle: String {
+        let sessions = L10n.plural("overview.sessionCount", section.sessions.count)
+        if section.key == .independent { return sessions }
         let projects = Set(section.sessions.map(\.projectPath)).count
-        return L10n.plural("overview.sessionCount", section.sessions.count) + " \u{00B7} "
-            + L10n.plural("overview.projectCount", projects)
+        return sessions + " \u{00B7} " + L10n.plural("overview.projectCount", projects)
     }
 
     @ViewBuilder private var stopButton: some View {
-        switch section.key {
-        case let .group(id):
-            stop(group: id, title: L10n.string("groupPanel.stopGroup"))
-        case .ungrouped:
-            stop(group: nil, title: L10n.string("groupPanel.stopAll"))
-        case .project, .status:
+        // Grouped by project the Independent column also holds grouped independent sessions: no bucket there.
+        switch groupedByGroup ? section.key.bucket : nil {
+        case let .group(id)?:
+            stop(.group(id), title: L10n.string("groupPanel.stopGroup"))
+        case let bucket?:
+            stop(bucket, title: L10n.string("groupPanel.stopAll"))
+        case nil:
             EmptyView()
         }
     }
 
-    private func stop(group: GroupID?, title: String) -> some View {
-        let live = model.liveTokens(inGroup: group)
+    private func stop(_ bucket: SessionBucket, title: String) -> some View {
+        let live = model.liveTokens(in: bucket)
         return Button(title) { model.requestStopAll(live) }
             .buttonStyle(DesignButtonStyle.destructive)
             .disabled(live.isEmpty)
     }
 }
 
-private struct GroupDrop: ViewModifier {
+/// A refused drop (a project session on Independent) leaves the session where it is.
+private struct BucketDrop: ViewModifier {
     let model: AppModel
-    let group: GroupID??
+    let bucket: SessionBucket?
     @Binding var isTargeted: Bool
 
     func body(content: Content) -> some View {
-        if let group {
+        if let bucket {
             content.sessionDropTarget(isTargeted: $isTargeted) { token, _ in
-                model.moveSession(token, to: group)
-                return true
+                model.moveSession(token, to: bucket)
             }
         } else {
             content
@@ -225,7 +217,7 @@ private struct OverviewCard: View {
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(summary.tokens.map(HeaderMetrics.tokens) ?? "")
+                Text(model.visibleUsage(of: summary).tokens.map(HeaderMetrics.tokens) ?? "")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)
             }

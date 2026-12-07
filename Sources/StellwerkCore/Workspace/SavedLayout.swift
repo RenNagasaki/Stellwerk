@@ -3,8 +3,10 @@ import Foundation
 public enum LayoutSource: Hashable, Sendable {
     case allOpen
     case group(GroupID)
-    /// Sessions without a group.
+    /// Project sessions without a group.
     case ungrouped
+    /// Independent sessions without a group.
+    case independent
     case waitingOnly
 }
 
@@ -24,6 +26,8 @@ extension LayoutSource: Codable {
             }
         case "ungrouped":
             self = .ungrouped
+        case "independent":
+            self = .independent
         case "waitingOnly":
             self = .waitingOnly
         default:
@@ -41,6 +45,8 @@ extension LayoutSource: Codable {
             try c.encode(id, forKey: .group)
         case .ungrouped:
             try c.encode("ungrouped", forKey: .kind)
+        case .independent:
+            try c.encode("independent", forKey: .kind)
         case .waitingOnly:
             try c.encode("waitingOnly", forKey: .kind)
         }

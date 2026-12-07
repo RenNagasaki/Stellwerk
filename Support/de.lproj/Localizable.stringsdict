@@ -210,5 +210,69 @@
 			<string>%ld Projekte</string>
 		</dict>
 	</dict>
+	<key>plusMenu.openCount</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld offen</string>
+			<key>other</key>
+			<string>%ld offen</string>
+		</dict>
+	</dict>
+	<key>settings.repoCount</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld Repo</string>
+			<key>other</key>
+			<string>%ld Repos</string>
+		</dict>
+	</dict>
+	<key>settings.detectedGroups</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Erkannte Gruppen · %ld</string>
+			<key>other</key>
+			<string>Erkannte Gruppen · %ld</string>
+		</dict>
+	</dict>
+	<key>newProject.sessionsOpen</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld Session offen</string>
+			<key>other</key>
+			<string>%ld Sessions offen</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

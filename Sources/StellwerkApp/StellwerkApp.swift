@@ -10,9 +10,11 @@ struct StellwerkApp: App {
             EmptyView()
         }
         .commands {
-            CommandGroup(replacing: .appSettings) {}
+            CommandGroup(replacing: .appSettings) {
+                SettingsMenuItem(model: appDelegate.model)
+            }
             CommandGroup(replacing: .newItem) {
-                NewSessionMenuItem(model: appDelegate.model)
+                NewSessionMenuItems(model: appDelegate.model)
             }
             CommandGroup(replacing: .sidebar) {
                 SidebarMenuItems(model: appDelegate.model)
@@ -27,13 +29,26 @@ struct StellwerkApp: App {
     }
 }
 
-private struct NewSessionMenuItem: View {
+private struct SettingsMenuItem: View {
     let model: AppModel
 
     var body: some View {
-        Button(L10n.string("menu.newSession"), action: model.chooseFolder)
+        Button(L10n.string("menu.settings"), action: model.openSettings)
+            .keyboardShortcut(",")
+            .disabled(model.isModalActive)
+    }
+}
+
+private struct NewSessionMenuItems: View {
+    let model: AppModel
+
+    var body: some View {
+        Button(L10n.string("menu.newProject"), action: model.openNewProject)
+            .keyboardShortcut("o")
+            .disabled(!model.canOpenStartCommands)
+        Button(L10n.string("menu.newIndependent"), action: model.openIndependent)
             .keyboardShortcut("n")
-            .disabled(!model.canStartNewSession)
+            .disabled(!model.canOpenStartCommands)
     }
 }
 

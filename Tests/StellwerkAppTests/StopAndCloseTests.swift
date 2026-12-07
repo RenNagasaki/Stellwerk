@@ -92,12 +92,12 @@ struct StopAndCloseTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(a, to: shop)
-            h.model.moveSession(b, to: shop)
+            h.model.moveSession(a, to: .group(shop))
+            h.model.moveSession(b, to: .group(shop))
             for name in ["a", "b", "c"] { _ = try await h.waitStarted(name) }
             #expect(h.model.liveCount == 3)
 
-            h.model.requestStopAll(h.model.liveTokens(inGroup: shop))
+            h.model.requestStopAll(h.model.liveTokens(in: .group(shop)))
             guard case let .stopAll(tokens) = h.model.confirmation else {
                 Issue.record("expected a stop-all confirmation")
                 return
@@ -108,9 +108,9 @@ struct StopAndCloseTests {
             #expect([h.model.session(a)?.status, h.model.session(b)?.status] == [.done, .done])
             #expect(h.model.isLive(c))
             #expect(h.model.liveCount == 1)
-            #expect(h.model.liveTokens(inGroup: shop).isEmpty)
+            #expect(h.model.liveTokens(in: .group(shop)).isEmpty)
 
-            h.model.requestStopAll(h.model.liveTokens(inGroup: shop))
+            h.model.requestStopAll(h.model.liveTokens(in: .group(shop)))
             #expect(h.model.confirmation == nil)
             h.model.requestStopAll([a, c])
             guard case .stopAll([c]) = h.model.confirmation else {

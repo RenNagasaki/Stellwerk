@@ -16,7 +16,8 @@ enum WorkspaceFixtures {
         _ token: String,
         name: String? = nil,
         project: String = "/Users/example/code/demo",
-        status: SessionStatus = .running
+        status: SessionStatus = .running,
+        independent: Bool = false
     ) -> SessionSummary {
         SessionSummary(
             token: token,
@@ -24,7 +25,8 @@ enum WorkspaceFixtures {
             projectPath: project,
             status: status,
             isLive: true,
-            statusSince: start
+            statusSince: start,
+            isIndependent: independent
         )
     }
 }

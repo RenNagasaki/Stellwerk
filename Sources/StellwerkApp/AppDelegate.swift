@@ -13,7 +13,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         folderPicker: FolderPanel(windowIdentifier: AppDelegate.mainWindowIdentifier),
         workspaceStore: AppDelegate.makeWorkspaceStore(),
         probeRunner: SpawnCommandRunner(),
-        clock: { Date() }
+        clock: { Date() },
+        homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
+        folderScanner: FolderScanner(),
+        folderLister: FolderLister(),
+        timeZone: .current
     )
     private var window: NSWindow?
     private var quitConfirmed = false

@@ -16,7 +16,7 @@ struct SessionRail: View {
             .help(L10n.string("sidebar.expand"))
             .accessibilityLabel(L10n.string("sidebar.expand"))
 
-            Button(action: model.chooseFolder) {
+            PlusMenuButton(model: model) {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.background)
@@ -24,9 +24,6 @@ struct SessionRail: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent))
             }
             .buttonStyle(.plain)
-            .disabled(!model.canStartNewSession)
-            .help(L10n.string("menu.newSession"))
-            .accessibilityLabel(L10n.string("menu.newSession"))
 
             ScrollView {
                 VStack(spacing: 4) {

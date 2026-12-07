@@ -1,9 +1,9 @@
 import StellwerkCore
 import SwiftUI
 
-/// The selected session's group (or Ungrouped) as the right panel and its rail see it.
+/// The selected session's bucket (group, Ungrouped or Independent) as the right panel and its rail see it.
 struct GroupContext {
-    let groupID: GroupID?
+    let bucket: SessionBucket
     let title: String
     let counts: StatusCounts
     let liveTokens: [String]
@@ -11,21 +11,26 @@ struct GroupContext {
     @MainActor
     init?(model: AppModel) {
         guard let selected = model.selectedToken else { return nil }
-        let groupID = model.groupID(of: selected)
-        let sessions = model.sessions(inGroup: groupID)
-        self.groupID = groupID
-        if let group = model.workspace.state.group(groupID) {
+        let bucket = model.bucket(of: selected)
+        let sessions = model.sessions(in: bucket)
+        self.bucket = bucket
+        if case let .group(id) = bucket, let group = model.workspace.state.group(id) {
             title = L10n.format("groupPanel.group", group.name)
         } else {
-            title = L10n.string("section.ungrouped")
+            title = model.title(of: bucket)
         }
         counts = StatusCounts(sessions.map(\.status))
         liveTokens = sessions.filter(\.processRunning).map(\.token)
     }
+
+    var isGroup: Bool {
+        if case .group = bucket { return true }
+        return false
+    }
 }
 
 /// Right panel: status counts of the selected session's group, All side by side, Stop group (Stop all for
-/// Ungrouped). With no session selected only the collapse button shows.
+/// Ungrouped and Independent). With no session selected only the collapse button shows.
 struct GroupPanel: View {
     static let width: CGFloat = 260
 
@@ -61,7 +66,7 @@ struct GroupPanel: View {
                     }
                 }
                 Button {
-                    model.showSideBySide(group: context.groupID)
+                    model.showSideBySide(context.bucket)
                 } label: {
                     Text(L10n.string("groupPanel.allSideBySide")).frame(maxWidth: .infinity)
                 }
@@ -69,7 +74,7 @@ struct GroupPanel: View {
                 Button {
                     model.requestStopAll(context.liveTokens)
                 } label: {
-                    Text(context.groupID == nil ? L10n.string("groupPanel.stopAll") : L10n.string("groupPanel.stopGroup"))
+                    Text(context.isGroup ? L10n.string("groupPanel.stopGroup") : L10n.string("groupPanel.stopAll"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(DesignButtonStyle.destructive)

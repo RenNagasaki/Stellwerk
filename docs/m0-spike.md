@@ -94,6 +94,18 @@ default permission mode, scratch folder; SwiftTerm 1.99.5 source read for keys a
 | Drag over a terminal (SwiftTerm source) | The Mac terminal view registers no drag types, so it accepts no drop itself and a text drop types nothing; AppKit offers the drop to the nearest superview registered for the type (the SwiftUI host). Checked manually with the custom type (M2 manual checks). |
 | Trust dialog | Default selection is "No, exit"; Enter on it exits with "Claude Code didn't start because this folder isn't trusted." |
 
+## M3 T0 (2026-12-06)
+
+Claude Code 2.1.337, interactive `claude` driven in a PTY with a minimal environment, and `claude -p --debug-file`.
+
+| Question | Result | Evidence |
+|---|---|---|
+| Is a `CLAUDE.md` in a parent folder loaded for a session started in a new subfolder (`<root>/2026-12-06-test`)? | **Yes.** Claude Code walks the ancestors of the start folder; the marker sentence of `<root>/CLAUDE.md` was quoted in the subfolder session (interactive and `-p`). So a `CLAUDE.md` in the independent root applies to every independent session. | debug log `[CLAUDE.md]` lines, quoted marker |
+| Does a new, never trusted folder show the trust dialog? | **Yes.** Options: "No, exit" (preselected, first) and "Yes, I trust this folder". | screen text |
+| After trusting `<root>` once, does a new subfolder still ask? | **No.** Trust of a folder covers its subfolders, also ones created later. Stellwerk never answers it for the user; the settings hint tells the user to trust the independent root once. | screen text, subfolder created after trusting |
+| Pitfall for probes | Claude Code does not load `CLAUDE.md` files inside a Claude Code session scratchpad (debug: "is in a session's scratchpad"); probes must use another temp folder. | debug log |
+| macOS privacy prompts (Desktop, Documents, Downloads) for the ad hoc signed app | Appear only on a deliberate access, such as opening one of these folders in the folder browser; none on start, scan or the home listing (M3 manual checks). The scan skips these folders unless the main folder is inside one, and the home listing does not look into them. | - |
+
 ## Recorded payloads (M2)
 
 Recorded 2026-12-06 with Claude Code 2.1.337, paths and ids anonymized.
@@ -199,3 +211,21 @@ is covered by `StellwerkAppTests` (app level and end to end with a stub `claude`
 | Dividers usable; every terminal renders and takes input after switching arrangements | ok |
 | 8 busy sessions side by side | ok (CPU and memory not recorded) |
 | Real Claude Code title becomes the session name | ok |
+
+## M3 manual checks (2026-12-07)
+
+Bundled app (`tools/make-app.sh`), run by the developer. The rest is covered by `StellwerkCoreTests` and
+`StellwerkAppTests`.
+
+| Check | Result |
+|---|---|
+| Start screen without sessions; main folder card picks the main folder and detected groups appear | ok |
+| Settings: detected groups with repo counts, Rescan, switch to manual and back without duplicates, Cancel discards | ok |
+| New project (Cmd+O): folder browser with branches, "Other folder..." selects only, group choice, start as tab and beside | ok |
+| Plus menu: known projects recently used first, start in the shown group, remove from list | ok |
+| Independent session (Cmd+N): folder `<date>-<slug>` under the root, Independent section, trust dialog once | ok |
+| Token and dollar switches in header, sidebar and overview | ok |
+| Cmd+O, Cmd+N, Cmd+, with a focused terminal; disabled while a sheet is open | ok |
+| Folder groups: rename yes, dissolve no; manual groups still dissolvable | ok |
+| Restart keeps settings, main folder, known projects and groups | ok |
+| macOS privacy prompts | only on a deliberate access to a protected folder, never on start or scan |

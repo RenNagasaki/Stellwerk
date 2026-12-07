@@ -65,5 +65,12 @@ As of: 2026-12-06
   terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
 - A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.
 - Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text.
-- Workspace state (groups, layouts, UI) lives only in `~/Library/Application Support/Stellwerk/workspace.json`;
-  membership, user names and tool summaries stay in memory. Counted strings go in `Localizable.stringsdict`.
+- Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in
+  `~/Library/Application Support/Stellwerk/workspace.json`; membership, user names and tool summaries stay in
+  memory. Counted strings go in `Localizable.stringsdict`.
+- Every session is in one `SessionBucket` (group, Ungrouped, Independent); never treat "no group" as Ungrouped.
+  `isIndependent` is fixed at launch. Folder groups cannot be dissolved; only complete scans demote them.
+- Paths are stored and compared only through `ProjectPath.standardize` / `isInside`. `ProjectGroupChoice.noGroup`
+  ("No group") differs from `unset`; in `recordProjectUse` a nil group keeps the stored choice.
+- Shortcuts: Cmd+O new project, Cmd+N independent session, Cmd+, settings; disabled while a sheet is open.
+- Probes of Claude Code need a temp folder outside a Claude session scratchpad (CLAUDE.md is not loaded there).

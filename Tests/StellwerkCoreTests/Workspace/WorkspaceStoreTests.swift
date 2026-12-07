@@ -53,12 +53,154 @@ private func sampleState() -> WorkspaceState {
     )
 }
 
+private func sampleStateV2() -> WorkspaceState {
+    var state = sampleState()
+    state.groups.append(SessionGroup(
+        id: WorkspaceFixtures.groupID(2), name: "Shop", color: .green,
+        origin: .folder(path: "/work/clients/shop", repoCount: 3, customName: true)
+    ))
+    state.groups.append(SessionGroup(
+        id: WorkspaceFixtures.groupID(3), name: "Old", color: .red, origin: .manual(formerFolder: "/work/old")
+    ))
+    state.layouts.append(SavedLayout(id: WorkspaceFixtures.layoutID(3), name: "Loose", source: .independent))
+    state.settings = AppSettings(
+        mainFolder: "/work",
+        independentRoot: "/scratch/sessions",
+        groupMode: .fromFolders,
+        groupNameMode: .wholePath,
+        notifications: NotificationSettings(waiting: false, done: true, error: false, limit: true, sound: false,
+                                            autoResume: true),
+        showTokens: false,
+        showCost: true
+    )
+    state.knownProjects = [
+        KnownProject(path: "/work/clients/shop/api", group: .group(WorkspaceFixtures.groupID(2)),
+                     lastUsed: Date(timeIntervalSince1970: 1_800_000_100)),
+        KnownProject(path: "/work/tool", group: .noGroup, lastUsed: Date(timeIntervalSince1970: 1_800_000_050)),
+        KnownProject(path: "/work/misc", group: .unset, lastUsed: Date(timeIntervalSince1970: 1_800_000_000)),
+    ]
+    state.lastFolder = "/work/clients"
+    return state
+}
+
+/// A workspace.json as M2 (version 1) wrote it.
+private let recordedV1 = """
+{
+  "activeLayoutID" : "10000000-0000-4000-8000-000000000001",
+  "arrangement" : "sideBySide",
+  "groups" : [
+    {
+      "color" : "violet",
+      "id" : "00000000-0000-4000-8000-000000000001",
+      "name" : "Backend"
+    }
+  ],
+  "layouts" : [
+    {
+      "columns" : 4,
+      "equalWidths" : false,
+      "id" : "10000000-0000-4000-8000-000000000001",
+      "name" : "Backend 4",
+      "rows" : 2,
+      "source" : {
+        "group" : "00000000-0000-4000-8000-000000000001",
+        "kind" : "group"
+      }
+    },
+    {
+      "columns" : 3,
+      "equalWidths" : true,
+      "id" : "10000000-0000-4000-8000-000000000002",
+      "name" : "Waiting",
+      "rows" : 1,
+      "source" : {
+        "kind" : "waitingOnly"
+      }
+    }
+  ],
+  "leftCollapsed" : true,
+  "overviewGrouping" : "projects",
+  "rightCollapsed" : true,
+  "sortMode" : "status",
+  "version" : 1
+}
+"""
+
 @Suite struct WorkspaceStoreTests {
     @Test func roundTrip() throws {
         let dir = try TempDirectory()
         try store(dir).save(sampleState())
         #expect(store(dir).load() == sampleState())
-        #expect(try dir.read().contains("\"version\" : 1"))
+        #expect(try dir.read().contains("\"version\" : 2"))
+    }
+
+    @Test func roundTripOfEveryV2Field() throws {
+        let dir = try TempDirectory()
+        try store(dir).save(sampleStateV2())
+        let loaded = store(dir).load()
+        #expect(loaded == sampleStateV2())
+        #expect(loaded.settings.notifications.autoResume)
+        #expect(loaded.groups.map(\.origin) == [
+            .plain, .folder(path: "/work/clients/shop", repoCount: 3, customName: true), .manual(formerFolder: "/work/old"),
+        ])
+    }
+
+    @Test func recordedV1FileLoadsWithDefaultsAndSavesAsV2() throws {
+        let dir = try TempDirectory()
+        try dir.write(recordedV1)
+        let s = store(dir)
+        let loaded = s.load()
+        #expect(loaded == sampleState())
+        #expect(loaded.settings == AppSettings())
+        #expect(loaded.knownProjects.isEmpty)
+        #expect(loaded.lastFolder == nil)
+        #expect(loaded.groups.map(\.origin) == [.plain])
+        #expect(!s.isReadOnly)
+        try s.save(loaded)
+        #expect(try dir.read().contains("\"version\" : 2"))
+        #expect(store(dir).load() == sampleState())
+    }
+
+    @Test func defaultSettingsValues() {
+        let settings = AppSettings()
+        #expect(settings.mainFolder == nil)
+        #expect(settings.groupMode == .manual)
+        #expect(settings.groupNameMode == .folderName)
+        #expect(settings.notifications == NotificationSettings(waiting: true, done: true, error: true, limit: true,
+                                                               sound: true, autoResume: false))
+        #expect(settings.showTokens)
+        #expect(!settings.showCost)
+        let home = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+        #expect(settings.resolvedIndependentRoot(home: home).path == "/Users/example/claude-sessions")
+        let custom = AppSettings(independentRoot: "/scratch/sessions")
+        #expect(custom.resolvedIndependentRoot(home: home).path == "/scratch/sessions")
+    }
+
+    @Test func unknownV2EnumValuesAndBrokenEntriesDecodeToDefaults() throws {
+        let dir = try TempDirectory()
+        try dir.write("""
+        {"version":2,
+         "groups":[{"id":"00000000-0000-4000-8000-000000000001","name":"A","color":"blue",
+                    "origin":{"kind":"folder","repoCount":4}},
+                   {"id":"00000000-0000-4000-8000-000000000002","name":"B","color":"blue",
+                    "origin":{"kind":"satellite","path":"/work/b"}}],
+         "settings":{"mainFolder":"","groupMode":"byMagic","groupNameMode":"emoji","showCost":true,
+                     "notifications":{"done":false,"sound":"loud"}},
+         "knownProjects":[{"group":{"kind":"none"},"lastUsed":0},
+                          {"path":"/work/a","group":{"kind":"favourite"}},
+                          {"path":"","group":{"kind":"none"}},
+                          {"path":"/work/b","group":{"kind":"group"}},
+                          {"path":"/work/a","group":{"kind":"none"}}],
+         "lastFolder":""}
+        """)
+        let state = store(dir).load()
+        #expect(state.groups.map(\.origin) == [.plain, .plain])
+        #expect(state.settings == AppSettings(notifications: NotificationSettings(done: false), showCost: true))
+        #expect(state.knownProjects.map(\.path) == ["/work/a", "/work/b"])
+        #expect(state.knownProjects.map(\.group) == [.unset, .unset])
+        #expect(state.knownProjects[0].lastUsed == Date(timeIntervalSince1970: 0))
+        #expect(state.lastFolder == nil)
+        #expect(try dir.names() == ["workspace.json"])
     }
 
     @Test func saveCreatesTheDirectory() throws {
@@ -136,7 +278,7 @@ private func sampleState() -> WorkspaceState {
 
     @Test func higherVersionIsReadAsDefaultsAndNeverOverwritten() throws {
         let dir = try TempDirectory()
-        let future = #"{"version":2,"groups":[{"id":"00000000-0000-4000-8000-000000000001","name":"X","color":"blue"}]}"#
+        let future = #"{"version":3,"groups":[{"id":"00000000-0000-4000-8000-000000000001","name":"X","color":"blue"}]}"#
         try dir.write(future)
         let s = store(dir)
         #expect(s.load() == WorkspaceState())

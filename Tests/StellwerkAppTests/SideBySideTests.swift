@@ -72,9 +72,9 @@ struct SideBySideTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(a, to: shop)
-            h.model.moveSession(b, to: shop)
-            h.model.showSideBySide(group: shop)
+            h.model.moveSession(a, to: .group(shop))
+            h.model.moveSession(b, to: .group(shop))
+            h.model.showSideBySide(.group(shop))
             #expect(h.model.splitTokens == [a, b])
             h.model.select(a)
             h.model.split.editLayout { $0.columns = 1 }
@@ -97,10 +97,10 @@ struct SideBySideTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(b, to: shop)
-            h.model.moveSession(c, to: shop)
+            h.model.moveSession(b, to: .group(shop))
+            h.model.moveSession(c, to: .group(shop))
 
-            h.model.showSideBySide(group: shop)
+            h.model.showSideBySide(.group(shop))
             #expect(h.model.workspace.state.arrangement == .sideBySide)
             #expect(h.model.split.choice == .temporary)
             #expect(h.model.split.layout.source == .group(shop))
@@ -108,7 +108,7 @@ struct SideBySideTests {
             #expect(h.model.splitTokens == [b, c])
             #expect(h.model.split.stickyToken == c)
 
-            h.model.showSideBySide(group: nil)
+            h.model.showSideBySide(.ungrouped)
             #expect(h.model.split.layout.source == .ungrouped)
             #expect(h.model.split.layout.columns == 1)
             #expect(h.model.splitTokens == [a])
@@ -126,7 +126,7 @@ struct SideBySideTests {
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
-            h.model.moveSession(b, to: shop)
+            h.model.moveSession(b, to: .group(shop))
             h.model.setArrangement(.sideBySide)
             h.model.split.editLayout { $0.columns = 3 }
             h.model.split.insert(a, after: b)
@@ -217,7 +217,7 @@ struct SideBySideTests {
             #expect(layout.source == .group(shop))
             #expect(restarted.workspace.state.leftCollapsed && restarted.workspace.state.rightCollapsed)
 
-            restarted.showSideBySide(group: shop)
+            restarted.showSideBySide(.group(shop))
             #expect(restarted.split.choice == .temporary)
             let again = try await h.restart()
             #expect(again.split.choice == .saved(layoutID))

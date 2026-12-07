@@ -33,7 +33,7 @@ struct SessionSidebar: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if model.sessions.isEmpty {
-                        SidebarHint(text: L10n.string("sidebar.empty"))
+                        SidebarHint(text: L10n.string("sidebar.empty"), systemImage: "apple.terminal")
                     } else if searching && sections.allSatisfy(\.sessions.isEmpty) {
                         SidebarHint(text: L10n.string("sidebar.noMatch"))
                     }
@@ -43,7 +43,7 @@ struct SessionSidebar: View {
                             SessionRow(
                                 model: model,
                                 summary: summary,
-                                projectLabel: labels[summary.projectPath] ?? summary.projectPath,
+                                projectLabel: model.projectLabel(of: summary, labels: labels),
                                 selected: summary.token == model.selectedToken,
                                 focus: $focus
                             )
@@ -116,14 +116,11 @@ struct SessionSidebar: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.background))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border, lineWidth: 1))
 
-            Button(action: model.chooseFolder) {
+            PlusMenuButton(model: model) {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .semibold))
             }
             .buttonStyle(DesignButtonStyle.primary)
-            .disabled(!model.canStartNewSession)
-            .help(L10n.string("menu.newSession"))
-            .accessibilityLabel(L10n.string("menu.newSession"))
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 12)
@@ -146,14 +143,24 @@ struct SessionSidebar: View {
 
 private struct SidebarHint: View {
     let text: String
+    var systemImage: String?
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.secondaryText)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 24)
+        VStack(spacing: 8) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(Theme.separator)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 220)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 24)
     }
 }

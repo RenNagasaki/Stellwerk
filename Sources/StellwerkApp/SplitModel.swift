@@ -38,14 +38,15 @@ final class SplitModel {
 
     func tokens(summaries: [SessionSummary], membership: Membership) -> [String] {
         SplitContent.resolve(
-            layout: layout, summaries: summaries, membership: membership, columns: columns, sticky: stickyToken
+            layout: layout, summaries: summaries, membership: membership, groups: workspace.state.groups,
+            columns: columns, sticky: stickyToken
         )
     }
 
     func anchorOrder(summaries: [SessionSummary], membership: Membership) -> [String] {
         SplitContent.resolve(
-            layout: layout, summaries: summaries, membership: membership, columns: columns, sticky: stickyToken,
-            keepClosed: true
+            layout: layout, summaries: summaries, membership: membership, groups: workspace.state.groups,
+            columns: columns, sticky: stickyToken, keepClosed: true
         )
     }
 

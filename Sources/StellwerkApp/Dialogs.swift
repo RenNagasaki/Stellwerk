@@ -83,6 +83,7 @@ struct LayoutSheet: View {
                         Text(L10n.format("layout.groupSource", group.name)).tag(LayoutSource.group(group.id))
                     }
                     Text(L10n.string("section.ungrouped")).tag(LayoutSource.ungrouped)
+                    Text(L10n.string("section.independent")).tag(LayoutSource.independent)
                     Text(L10n.string("layout.waitingOnly")).tag(LayoutSource.waitingOnly)
                 }
             }
@@ -101,7 +102,43 @@ struct LayoutSheet: View {
     }
 }
 
-private struct DialogBody<Content: View>: View {
+/// Cmd+N: an optional name, then Start. The folder is created under the independent root.
+struct IndependentSheet: View {
+    let model: AppModel
+    @State private var name = ""
+
+    var body: some View {
+        DialogBody(
+            title: L10n.string("independent.title"),
+            confirmTitle: L10n.string("independent.start"),
+            canConfirm: model.canStartSession,
+            onCancel: model.closeSheet,
+            onConfirm: {
+                Task { await model.startIndependent(name: name) }
+                return true
+            }
+        ) {
+            TextField(L10n.string("independent.nameField"), text: $name, prompt: Text(L10n.string("independent.namePrompt")))
+                .textFieldStyle(.roundedBorder)
+            Text(L10n.format("independent.hint", PathDisplay.abbreviate(rootPath, home: model.homeDirectory.path)))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error = model.independentError {
+                Text(error)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var rootPath: String {
+        model.workspace.state.settings.resolvedIndependentRoot(home: model.homeDirectory).path
+    }
+}
+
+struct DialogBody<Content: View>: View {
     let title: String
     let confirmTitle: String
     let canConfirm: Bool

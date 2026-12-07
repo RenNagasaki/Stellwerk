@@ -27,6 +27,8 @@ final class SessionController {
 
     let token: String
     let folder: URL
+    /// Fixed at launch: started as an independent session, not derived from the folder.
+    let isIndependent: Bool
     let startedAt: Date
     let signalsHint: SignalsHint?
     let launchProblem: LaunchProblem?
@@ -45,6 +47,7 @@ final class SessionController {
     init(
         token: String,
         folder: URL,
+        isIndependent: Bool = false,
         environment: [String: String],
         files: SessionFiles,
         helperPath: String,
@@ -53,6 +56,7 @@ final class SessionController {
     ) {
         self.token = token
         self.folder = folder
+        self.isIndependent = isIndependent
         self.files = files
         self.clock = clock
         let now = clock()

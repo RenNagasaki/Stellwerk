@@ -1,6 +1,5 @@
 /* Window and menu */
 "app.window.title" = "Stellwerk";
-"menu.newSession" = "New Session…";
 "menu.sessions" = "Sessions";
 "menu.search" = "Search Sessions";
 "menu.nextSession" = "Next Session";
@@ -19,14 +18,10 @@
 "stopGroup.message" = "Stopping ends their Claude Code processes.";
 
 /* Folder panel */
-"panel.prompt" = "Start Session";
-"panel.message" = "Choose the project folder for the new session.";
 
 /* Start and empty state */
 "loading.environment" = "Reading the login environment…";
-"empty.title" = "No session open";
-"empty.message" = "Choose a project folder. Stellwerk starts Claude Code in it.";
-"empty.chooseFolder" = "Choose Folder…";
+"empty.title" = "Start your first session";
 
 /* Left sidebar */
 "sidebar.title" = "Sessions";
@@ -41,6 +36,7 @@
 "sort.groups" = "Groups";
 "sort.projects" = "Projects";
 "sort.status" = "Status";
+"section.independent" = "Independent";
 "section.ungrouped" = "Ungrouped";
 "group.defaultName" = "New group";
 "group.defaultNameNumbered" = "New group %ld";
@@ -57,7 +53,7 @@
 "arrangement.tabs" = "Tabs";
 "arrangement.sideBySide" = "Side by Side";
 "arrangement.overview" = "Overview";
-"overview.empty" = "No sessions yet. Start one with New Session (⌘N).";
+"overview.empty" = "No sessions yet. Start one with + or New Independent Session (⌘N).";
 "tabs.label" = "Sessions of this group";
 
 /* Right group panel */
@@ -167,3 +163,111 @@
 "overview.onlyWaiting" = "Only waiting";
 "overview.newSession" = "New Session";
 "overview.statusFor" = "%1$@ · %2$@";
+
+/* M3: projects, independent sessions, settings */
+"menu.newProject" = "New Project…";
+"menu.newIndependent" = "New Independent Session";
+"menu.settings" = "Settings…";
+"panel.choose" = "Choose";
+"panel.projectMessage" = "Choose the project folder for the new session.";
+"panel.mainFolderMessage" = "Choose the main folder that holds your projects.";
+"panel.independentRootMessage" = "Choose the folder for independent sessions.";
+"project.none" = "no project";
+"plusMenu.help" = "New session";
+"plusMenu.newProject" = "New project…";
+"plusMenu.newProjectHint" = "Choose folder and assign group";
+"plusMenu.independent" = "Independent session";
+"plusMenu.independentHint" = "No project, e.g. “My Mac has problems”";
+"plusMenu.projects" = "Projects";
+"plusMenu.projectsOrder" = "recently used first";
+"plusMenu.noGroup" = "no group";
+"plusMenu.folderMissing" = "folder missing";
+"plusMenu.remove" = "Remove from List";
+"independent.title" = "Independent Session";
+"independent.nameField" = "Name";
+"independent.namePrompt" = "Name (optional)";
+"independent.hint" = "Starts Claude Code in a new folder in %@.";
+"independent.start" = "Start Session";
+"independent.failed" = "The session folder could not be created in %1$@: %2$@";
+"newProject.title" = "New project";
+"settings.title" = "Settings · Folders and groups";
+"settings.headerHint" = "Applies to new sessions. Open sessions keep running where they are.";
+"settings.save" = "Save";
+"settings.mainFolder" = "Main folder · optional";
+"settings.notSet" = "Not set";
+"settings.change" = "Change…";
+"settings.remove" = "Remove";
+"settings.mainFolderHint" = "The folder browser for a new project starts here. Without a main folder it starts in the last used folder.";
+"settings.mainFolderMissing" = "Main folder not found.";
+"settings.independentFolder" = "Folder for independent sessions";
+"settings.independentHint" = "Every independent session gets its own subfolder named by date and name, e.g. %@. A CLAUDE.md in this folder applies to all independent sessions.";
+"settings.trustHint" = "Trust this folder once in Claude Code to skip the trust question in new independent sessions.";
+"settings.independentExampleName" = "Mac problems";
+"settings.groups" = "Groups from folder structure";
+"settings.manual" = "Create groups yourself";
+"settings.manualHint" = "All git repos sit directly in the main folder. You assign sessions to a group by hand.";
+"settings.detect" = "Detect folders as groups";
+"settings.detectHint" = "Subfolders that are not a git repo themselves become groups automatically.";
+"settings.detectNeedsMainFolder" = "Needs a main folder. Subfolders that are not a git repo themselves become groups automatically.";
+"settings.treeGroup" = "→ group";
+"settings.groupsHint" = "In both cases you can add your own groups, and every session can be moved by hand.";
+"settings.groupName" = "Group name";
+"settings.nameFolder" = "Folder name";
+"settings.nameWholePath" = "Whole path";
+"settings.rescan" = "Rescan";
+"settings.scanning" = "Scanning…";
+"settings.noGroupsDetected" = "No folder with git repos found.";
+"settings.scanIncomplete" = "Not every folder could be read; the list may be incomplete.";
+"settings.notifications" = "Notifications";
+"settings.notifyWaiting" = "Session waits for you";
+"settings.notifyDone" = "Session is done";
+"settings.notifyError" = "Error";
+"settings.notifyLimit" = "Limit reached";
+"settings.notifySound" = "Play sound";
+"settings.notifyAutoResume" = "Resume automatically after the limit";
+"settings.notificationsHint" = "Notifications appear only when the app is in the background. The counter on the Dock icon is always on.";
+"settings.usage" = "Usage per session";
+"settings.showTokens" = "Show token usage";
+"settings.showCost" = "Also convert to dollars";
+"settings.usageHint" = "The dollar value is an estimate at API list price. With a subscription you do not pay this amount.";
+"newProject.subtitle" = "Choose a folder once and assign a group. Afterwards the project is right in the plus menu.";
+"newProject.close" = "Close";
+"newProject.folderSection" = "1 · Project folder";
+"newProject.otherFolder" = "Other folder…";
+"newProject.back" = ".. back to %@";
+"newProject.loading" = "Loading…";
+"newProject.unreadable" = "This folder cannot be read.";
+"newProject.noSubfolders" = "No subfolders here.";
+"newProject.folder" = "folder";
+"newProject.enter" = "Open folder";
+"newProject.recent" = "Recent:";
+"newProject.groupSection" = "2 · Group";
+"newProject.detected" = "detected from folder";
+"newProject.noGroup" = "No group";
+"newProject.createGroup" = "Create new group";
+"newProject.newGroup" = "New group";
+"newProject.newGroupName" = "Group name";
+"newProject.optionalSection" = "3 · Optional";
+"newProject.sessionName" = "Session name";
+"newProject.sessionNamePrompt" = "e.g. Switch the checkout";
+"newProject.openAs" = "Open as";
+"newProject.openTab" = "Tab";
+"newProject.openColumn" = "Column beside";
+"newProject.noSelection" = "Select a project folder";
+"newProject.start" = "Start session";
+"empty.intro" = "Every session is its own Claude Code terminal. Open as many as you like, group them and show them side by side.";
+"empty.mainFolderStep" = "1 · optional";
+"empty.mainFolderTitle" = "Set main folder";
+"empty.mainFolderText" = "The folder that holds your repos. The folder browser starts there, and subfolders can become groups automatically.";
+"empty.mainFolderButton" = "Choose main folder…";
+"empty.projectTitle" = "New project";
+"empty.projectText" = "Choose a project folder and assign it to a group. Afterwards the project is right in the plus menu.";
+"empty.projectButton" = "Choose project folder…";
+"empty.independentStep" = "or";
+"empty.independentTitle" = "Independent session";
+"empty.independentText" = "For anything without a project, for example “My Mac has problems”. Starts in its own empty folder.";
+"empty.independentButton" = "Start independent";
+"empty.shortcutProject" = "⌘O new project";
+"empty.shortcutIndependent" = "⌘N independent session";
+"empty.shortcutSearch" = "⌘K search";
+"main.noSelection" = "Select a session in the sidebar.";

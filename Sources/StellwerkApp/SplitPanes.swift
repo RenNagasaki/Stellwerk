@@ -261,11 +261,12 @@ private struct PaneHeader: View {
 
     /// " · webshop-api · 184k · ≈ $2.41"
     private func detail(_ summary: SessionSummary) -> String {
-        var parts = [model.projectLabels[summary.projectPath] ?? session.folderName]
-        if let tokens = summary.tokens {
+        var parts = [model.projectLabel(of: summary, labels: model.projectLabels)]
+        let usage = model.visibleUsage(of: summary)
+        if let tokens = usage.tokens {
             parts.append(HeaderMetrics.tokens(tokens))
         }
-        if let cost = summary.cost {
+        if let cost = usage.cost {
             parts.append(HeaderMetrics.cost(cost))
         }
         return parts.map { " \u{00B7} " + $0 }.joined()

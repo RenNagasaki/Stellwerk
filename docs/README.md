@@ -31,7 +31,9 @@ sources; they do not render standalone and serve as reference for layout, wordin
 | First start (empty state) | [design/Leer.dc.html](design/Leer.dc.html) |
 
 Agreed deviations: the terminal area shows Claude Code's own TUI; the native input field, permission buttons and
-mode/model switcher drawn inside it are not built. A per-model weekly limit is not shown (Claude Code does not provide it).
+mode/model switcher drawn inside it are not built. A per-model weekly limit is not shown (Claude Code does not provide it). The settings header says "Applies to new
+sessions. Open sessions keep running where they are." instead of the design's "existing sessions and groups stay
+unchanged", because Save can rescan folder groups and switches the usage display at once.
 
 ## System overview
 
@@ -51,12 +53,15 @@ flowchart LR
 **StellwerkCore** (`Sources/StellwerkCore/`): all logic without UI, tested in `Tests/StellwerkCoreTests/`.
 Parsers (`HookEvent`, `StatusLineSnapshot`), the shared input types (`Inputs.swift`), the subscribed hook events,
 the status model (`Status/`), the bridge between helper and app (`Bridge/`), launching and probing `claude`
-(`Launch/`) and the workspace: groups, sidebar sections, layouts, selection rules and the store (`Workspace/`).
+(`Launch/`), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
+sections, layouts, selection rules, settings, known projects and the store (`Workspace/`), and the read-only file
+system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`).
 
 **Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One window with a left sidebar (or rail), a main
 area in three arrangements (Tabs, Side by side, Overview) and a right group panel (or rail). `AppModel` owns the
 socket server, the login environment, the sessions in start order, selection, group membership and user names
-(in memory); `WorkspaceModel` persists groups, layouts and UI state; `ActivityProbeService` runs the one shared
+(in memory), the open sheet (settings, new project, independent session) and the folder scans; `WorkspaceModel`
+persists groups, layouts, UI state, settings and known projects; `ActivityProbeService` runs the one shared
 activity probe; `SessionController` owns one launched session with its terminal and tracker.
 
 **stellwerk-bridge** (`Sources/StellwerkBridge/`): the helper in `Contents/Helpers/`. `hook` forwards a reduced hook
@@ -69,10 +74,15 @@ binary) and the `en`/`de` string files.
 ## Data flows
 
 1. At start the app reads the user's login environment once, starts the socket server and loads
-   `~/Library/Application Support/Stellwerk/workspace.json` (groups, layouts, UI state). Changes are saved 0.5 s
-   after the last one and on quit; an unreadable file is renamed to `workspace.json.broken-<time>`, and a file
-   from a newer version or one that cannot be read or moved aside is left untouched. Each "New session" asks
-   for a folder.
+   `~/Library/Application Support/Stellwerk/workspace.json` (version 2: groups with their origin, layouts, UI
+   state, settings, known projects, last folder; a version 1 file is read with default settings). Changes are
+   saved 0.5 s after the last one and on quit; an unreadable file is renamed to `workspace.json.broken-<time>`,
+   and a file from a newer version or one that cannot be read or moved aside is left untouched. With "Detect
+   folders as groups" it scans the main folder off the main actor (`FolderScanner`) and reconciles the folder
+   groups (`FolderGroups`); the same runs on every Save of the settings in that mode.
+   Sessions start from the plus menu (known project: resolved group, `ProjectGroups`), the new project dialog
+   (folder browser through `FolderLister`; records the project and its group choice) or as an independent session
+   (Cmd+N: `IndependentFolder` creates `<root>/<yyyy-MM-dd>-<slug>`, default root `~/claude-sessions`).
 2. It writes a per-session settings file (hooks in exec form, wrapped status line) to its temp folder and starts
    `claude --session-id <token> --settings <file>` in the terminal. The user's own configuration is only read.
    Without a working bridge it starts `claude` without `--settings` and shows "no signals".
@@ -102,6 +112,8 @@ binary) and the `en`/`de` string files.
 | Tool summary in the hook envelope | `Sources/StellwerkCore/Bridge/ToolSummary.swift` |
 | Last activity of a session | `Sources/StellwerkCore/Status/SessionActivity.swift` |
 | Groups, sidebar sections, layouts, selection, workspace store, account limits | `Sources/StellwerkCore/Workspace/` |
+| Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `KnownProject.swift`, `FolderGroups.swift`, `ProjectGroups.swift`, `SessionBucket.swift`, `UsageDisplay.swift` |
+| Folder scan, folder listing, independent folders, path standardizing | `Sources/StellwerkCore/Projects/` |
 | Helper CLI | `Sources/StellwerkBridge/main.swift` |
 | App entry, window, menu commands, quit confirmation | `Sources/StellwerkApp/StellwerkApp.swift`, `Sources/StellwerkApp/AppDelegate.swift`, `Sources/StellwerkApp/RootView.swift` |
 | Status labels, colours, shared components, string lookup | `Sources/StellwerkApp/StatusPresentation.swift`, `Sources/StellwerkApp/Components.swift`, `Sources/StellwerkApp/Theme.swift`, `Sources/StellwerkApp/L10n.swift` |
@@ -109,6 +121,7 @@ binary) and the `en`/`de` string files.
 | Sidebar and rails | `Sources/StellwerkApp/Sidebar.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/Rails.swift`, `Sources/StellwerkApp/LimitViews.swift` |
 | Tabs, side by side, overview, group panel | `Sources/StellwerkApp/TabsView.swift`, `Sources/StellwerkApp/SideBySideView.swift`, `Sources/StellwerkApp/SplitPanes.swift`, `Sources/StellwerkApp/SplitModel.swift`, `Sources/StellwerkApp/OverviewView.swift`, `Sources/StellwerkApp/GroupPanel.swift`, `Sources/StellwerkApp/MainArea.swift` |
 | Context menus, dialogs, drag | `Sources/StellwerkApp/ContextMenus.swift`, `Sources/StellwerkApp/Dialogs.swift`, `Sources/StellwerkApp/SessionDrag.swift` |
+| Plus menu, new project dialog, settings, start screen, folder services | `Sources/StellwerkApp/PlusMenu.swift`, `Sources/StellwerkApp/NewProjectModel.swift`, `Sources/StellwerkApp/NewProjectSheet.swift`, `Sources/StellwerkApp/SettingsSheet.swift`, `Sources/StellwerkApp/StartScreen.swift`, `Sources/StellwerkApp/FolderServices.swift` |
 | Session, terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script and Info.plist | `tools/make-app.sh`, `Support/Info.plist` |

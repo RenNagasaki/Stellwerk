@@ -9,33 +9,56 @@ struct SessionTests {
     @Test("no new session before the login environment is loaded")
     func newSessionWaitsForEnvironment() async throws {
         let harness = try AppHarness()
-        #expect(!harness.model.canStartNewSession)
-        harness.model.chooseFolder()
-        #expect(harness.picker.requests == 0)
+        #expect(!harness.model.canStartSession)
+        #expect(!harness.model.canOpenStartCommands)
+        harness.model.openNewProject()
+        harness.model.openIndependent()
+        #expect(harness.model.sheet == nil)
+        #expect(harness.model.newProject == nil)
+        #expect(harness.model.startProject(at: try harness.folder("alpha")) == nil)
+        #expect(harness.model.sessions.isEmpty)
         await harness.tearDown()
     }
 
-    @Test("a cancelled folder panel starts nothing and allows the next try")
+    @Test("a cancelled Other folder panel in the new project sheet changes nothing and keeps the sheet")
     func cancelledPanel() async throws {
         try await withHarness { h in
-            h.model.chooseFolder()
-            try await waitUntil("panel answered") { h.picker.requests == 1 && !h.model.isPickingFolder }
+            h.model.openNewProject()
+            #expect(h.model.sheet == .newProject)
+            let sheet = try #require(h.model.newProject)
+            let before = sheet.currentFolder
+            await sheet.chooseOtherFolder()
+            #expect(h.picker.purposes == [.project])
+            #expect(!h.model.isPickingFolder)
             #expect(h.model.sessions.isEmpty)
-            #expect(h.model.canStartNewSession)
+            #expect(h.model.sheet == .newProject)
+            #expect(sheet.currentFolder == before)
+            #expect(sheet.selection == nil)
+            #expect(h.model.canStartSession)
         }
     }
 
-    @Test("the folder panel cannot open twice at once")
+    @Test("the Other folder panel cannot open twice at once; the chosen folder becomes current and selected")
     func panelOpensOnce() async throws {
         try await withHarness { h in
             h.picker.queue = [try h.folder("alpha"), try h.folder("beta")]
-            h.model.chooseFolder()
-            #expect(h.model.isPickingFolder)
-            #expect(!h.model.canStartNewSession)
-            h.model.chooseFolder()
-            try await waitUntil("session started") { h.model.sessions.count == 1 }
+            h.picker.holds = true
+            h.model.openNewProject()
+            let sheet = try #require(h.model.newProject)
+            let first = Task { await sheet.chooseOtherFolder() }
+            try await waitUntil("panel open") { h.model.isPickingFolder }
+            #expect(!h.model.canStartSession)
+            #expect(!sheet.canStart)
+            await sheet.chooseOtherFolder()
             #expect(h.picker.requests == 1)
-            #expect(h.model.session(h.model.sessions[0].token)?.folderName == "alpha")
+            h.picker.release()
+            await first.value
+
+            let alpha = ProjectPath.standardize(try h.folder("alpha").path)
+            #expect(sheet.currentFolder == alpha)
+            #expect(sheet.selection == alpha)
+            #expect(h.model.sessions.isEmpty)
+            #expect(h.model.sheet == .newProject)
         }
     }
 
@@ -166,10 +189,10 @@ struct SessionTests {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             let b = try await h.newSession("b")
             #expect(h.model.groupID(of: b) == shop)
-            h.model.moveSession(b, to: nil)
+            h.model.moveSession(b, to: .ungrouped)
             let c = try await h.newSession("c")
             #expect(h.model.groupID(of: c) == nil)
         }
@@ -184,7 +207,7 @@ struct SessionTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(c, to: shop)
+            h.model.moveSession(c, to: .group(shop))
             #expect(h.model.visibleOrder == [c, a, b])
 
             h.model.select(b)
@@ -267,7 +290,7 @@ struct SessionTests {
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
-            h.model.moveSession(b, to: shop)
+            h.model.moveSession(b, to: .group(shop))
             #expect(h.model.rename(.session(b), to: "Named"))
             h.model.openAsColumnBeside(b)
             h.model.close(b)

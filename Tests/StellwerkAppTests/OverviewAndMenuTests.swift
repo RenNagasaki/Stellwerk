@@ -12,7 +12,7 @@ struct OverviewAndMenuTests {
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("web")
             let b = try await h.newSession("api")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             h.route(b, .userPromptSubmit)
             h.model.setSortMode(.status)
 
@@ -33,7 +33,7 @@ struct OverviewAndMenuTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             let c = try await h.newSession("c")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             h.route(b, .userPromptSubmit)
             h.route(b, .preToolUse(tool: "AskUserQuestion"), toolUseID: "toolu_1")
             h.route(c, .userPromptSubmit)
@@ -72,16 +72,16 @@ struct OverviewAndMenuTests {
             let a = try await h.newSession("a")
             let b = try await h.newSession("b")
             _ = try await h.newSession("c")
-            h.model.moveSession(a, to: shop)
-            h.model.moveSession(b, to: shop)
+            h.model.moveSession(a, to: .group(shop))
+            h.model.moveSession(b, to: .group(shop))
             h.route(b, .userPromptSubmit)
             h.model.select(b)
             let context = try #require(GroupContext(model: h.model))
-            #expect(context.groupID == shop)
+            #expect(context.bucket == .group(shop))
             #expect(context.counts == StatusCounts([.done, .running]))
             #expect(context.liveTokens.isEmpty)
             h.model.select(h.model.sessions[2].token)
-            #expect(GroupContext(model: h.model)?.groupID == nil)
+            #expect(GroupContext(model: h.model)?.bucket == .ungrouped)
             #expect(GroupContext(model: h.model)?.counts == StatusCounts([.done]))
         }
     }
@@ -94,10 +94,10 @@ struct OverviewAndMenuTests {
             let shop = try h.addGroup("Shop")
             let tools = try h.addGroup("Tools")
             let a = try await h.newSession("a")
-            h.model.moveSession(a, to: tools)
+            h.model.moveSession(a, to: .group(tools))
             #expect(ContextMenuItem.session(a, in: h.model) == [
                 .rename,
-                .moveToGroup(choices: [shop, tools, nil], current: tools),
+                .moveToGroup(choices: [.group(shop), .group(tools), .ungrouped], current: .group(tools)),
                 .openBeside,
                 .divider,
                 .stop(enabled: false),
@@ -138,7 +138,7 @@ struct OverviewAndMenuTests {
     func ungroupedMenu() async throws {
         try await withHarness { h in
             _ = try await h.newSession("a")
-            #expect(ContextMenuItem.ungrouped(in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
+            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
         }
     }
 
@@ -147,12 +147,12 @@ struct OverviewAndMenuTests {
         try await withHarness(live: true) { h in
             let shop = try h.addGroup("Shop")
             let a = try await h.newSession("a")
-            h.model.moveSession(a, to: shop)
+            h.model.moveSession(a, to: .group(shop))
             _ = try await h.waitStarted("a")
             #expect(ContextMenuItem.session(a, in: h.model).contains(.stop(enabled: true)))
             let group = try #require(h.model.workspace.state.group(shop))
             #expect(ContextMenuItem.group(group, in: h.model).contains(.stopAll(enabled: true)))
-            #expect(ContextMenuItem.ungrouped(in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
+            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
         }
     }
 }

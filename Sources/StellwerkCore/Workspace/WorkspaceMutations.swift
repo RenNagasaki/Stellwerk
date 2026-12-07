@@ -11,10 +11,14 @@ extension WorkspaceState {
         return id
     }
 
+    /// Renaming a folder group pins its name against later scans.
     @discardableResult
     public mutating func renameGroup(_ id: GroupID, to name: String) -> Bool {
         guard let name = Self.trimmedName(name), let index = groupIndex(id) else { return false }
         groups[index].name = name
+        if case let .folder(path, repoCount, _) = groups[index].origin {
+            groups[index].origin = .folder(path: path, repoCount: repoCount, customName: true)
+        }
         return true
     }
 
@@ -39,11 +43,15 @@ extension WorkspaceState {
         return true
     }
 
-    /// Members move to Ungrouped; every layout on the group shows all open sessions instead.
+    /// Members move to Ungrouped (or back to Independent); every layout on the group shows all open sessions
+    /// instead and known projects of the group get "No group". Folder groups cannot be dissolved.
     @discardableResult
     public mutating func dissolveGroup(_ id: GroupID, membership: inout Membership) -> Bool {
-        guard let index = groupIndex(id) else { return false }
+        guard let index = groupIndex(id), !groups[index].isFolderGroup else { return false }
         groups.remove(at: index)
+        for i in knownProjects.indices where knownProjects[i].group == .group(id) {
+            knownProjects[i].group = .noGroup
+        }
         for (token, group) in membership where group == id {
             membership[token] = nil
         }
@@ -59,6 +67,78 @@ extension WorkspaceState {
         if let group, self.group(group) == nil { return false }
         membership[token] = group
         return true
+    }
+
+    /// Moves a session into a bucket. Ungrouped and Independent both clear the membership, so the session
+    /// lands in the bucket its launch decided; a project session cannot move to Independent.
+    @discardableResult
+    public func moveSession(
+        _ token: String,
+        isIndependent: Bool,
+        to bucket: SessionBucket,
+        membership: inout Membership
+    ) -> Bool {
+        switch bucket {
+        case .group(let id):
+            return moveSession(token, to: id, membership: &membership)
+        case .ungrouped:
+            membership[token] = nil
+            return true
+        case .independent:
+            guard isIndependent else { return false }
+            membership[token] = nil
+            return true
+        }
+    }
+
+    // MARK: Known projects
+
+    public static let maxKnownProjects = 50
+
+    /// Adds or updates the project at `path`. `group` nil keeps the stored choice (a new entry gets `unset`).
+    /// Beyond `maxKnownProjects` the least recently used entries are dropped. A blank path is refused.
+    @discardableResult
+    public mutating func recordProjectUse(path: String, group: ProjectGroupChoice?, at date: Date) -> Bool {
+        guard !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let standardized = ProjectPath.standardize(path)
+        if let index = knownProjectIndex(standardized) {
+            knownProjects[index].path = standardized
+            knownProjects[index].lastUsed = date
+            if let group { knownProjects[index].group = group }
+        } else {
+            knownProjects.append(KnownProject(path: standardized, group: group ?? .unset, lastUsed: date))
+        }
+        if knownProjects.count > Self.maxKnownProjects {
+            let keep = Set(knownProjectsByRecency.prefix(Self.maxKnownProjects).map(\.path))
+            knownProjects.removeAll { !keep.contains($0.path) }
+        }
+        return true
+    }
+
+    /// Forgets the project; the folder itself is never touched.
+    @discardableResult
+    public mutating func removeKnownProject(path: String) -> Bool {
+        guard let index = knownProjectIndex(ProjectPath.standardize(path)) else { return false }
+        knownProjects.remove(at: index)
+        return true
+    }
+
+    /// Most recently used first; equal dates keep the stored order.
+    public var knownProjectsByRecency: [KnownProject] {
+        knownProjects.enumerated().sorted { lhs, rhs in
+            lhs.element.lastUsed != rhs.element.lastUsed
+                ? lhs.element.lastUsed > rhs.element.lastUsed
+                : lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    public func knownProject(at path: String) -> KnownProject? {
+        knownProjectIndex(ProjectPath.standardize(path)).map { knownProjects[$0] }
+    }
+
+    private func knownProjectIndex(_ standardized: String) -> Int? {
+        knownProjects.firstIndex { $0.path == standardized }
+            ?? knownProjects.firstIndex { ProjectPath.standardize($0.path) == standardized }
     }
 
     // MARK: Layouts

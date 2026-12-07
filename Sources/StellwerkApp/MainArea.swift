@@ -7,6 +7,8 @@ struct MainArea: View {
     var body: some View {
         if model.loginEnvironment == nil {
             LoadingView()
+        } else if model.sessions.isEmpty {
+            StartScreen(model: model)
         } else {
             switch model.workspace.state.arrangement {
             case .tabs:
@@ -15,7 +17,7 @@ struct MainArea: View {
                 } else {
                     VStack(spacing: 0) {
                         MainBar(model: model, title: nil)
-                        EmptyStateView(canChoose: model.canStartNewSession, onChoose: model.chooseFolder)
+                        PlaceholderView(text: L10n.string("main.noSelection"))
                     }
                 }
             case .sideBySide:
@@ -81,28 +83,6 @@ private struct LoadingView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.secondaryText)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-private struct EmptyStateView: View {
-    let canChoose: Bool
-    let onChoose: () -> Void
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(L10n.string("empty.title"))
-                .font(.system(size: 20, weight: .semibold))
-            Text(L10n.string("empty.message"))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-            Button(L10n.string("empty.chooseFolder"), action: onChoose)
-                .buttonStyle(DesignButtonStyle())
-                .disabled(!canChoose)
-        }
-        .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

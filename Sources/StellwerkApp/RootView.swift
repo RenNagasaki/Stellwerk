@@ -35,6 +35,16 @@ struct RootView: View {
         .sheet(item: Binding(get: { model.renameTarget }, set: { if $0 == nil { model.cancelRename() } })) { target in
             RenameSheet(model: model, target: target)
         }
+        .sheet(item: Binding(get: { model.sheet }, set: { if $0 == nil { model.closeSheet() } })) { sheet in
+            switch sheet {
+            case .settings: SettingsSheet(model: model)
+            case .newProject:
+                if let newProject = model.newProject {
+                    NewProjectSheet(model: newProject)
+                }
+            case .independent: IndependentSheet(model: model)
+            }
+        }
     }
 }
 
