@@ -75,14 +75,17 @@ docs/ROADMAP.md; the plan links the first M5 task, and all four M5 roadmap tasks
    launch and removes the entry; the session is revealed like a new one (a resume that then fails shows in the row
    as in M4 and is recorded again on close). An entry without a resumable id offers "Start new" (a plain launch in
    that folder; it removes the entry like Resume); an entry whose folder no longer exists shows "Folder missing" and no action. An entry whose Claude
-   session id is open in a row already only reveals that row. Resume and Start new are disabled until the login
+   session id is open in a row already only reveals that row; an id that runs in a process outside Stellwerk
+   (`claude agents --json`) is not started and the row says "Runs in another process (pid N)" (Claude Code allows a
+   second process on a running id, M5 T0). Resume and Start new are disabled until the login
    environment is loaded.
 4. **Restore after a restart**: at start, when the restore offer is not empty, Stellwerk shows the history screen
    with the banner "N sessions were open when Stellwerk last quit. You can reopen them with their conversation.
    Running commands do not continue." and "Restore all", "Select...", "Discard" (disabled until the login
    environment is loaded). Restore starts every chosen record like a Resume from history (same path, order of the
    record list, group, user name, independent flag; records without a resumable id as "Start new"; records whose
-   folder is missing move to the history) and selects the first; every restored session starts a process, also one
+   folder is missing move to the history; records whose id runs outside Stellwerk stay in the offer with the same
+   note) and selects the first; every restored session starts a process, also one
    that was paused or ended when the app quit. "Select..." opens a sheet with one checkbox per record; records not
    restored by "Select..." and all records of "Discard" move to the history. A record leaves the offer only when
    its session actually started. The quit confirmation says that open sessions can be restored at the next start.
@@ -167,7 +170,7 @@ docs/ROADMAP.md; the plan links the first M5 task, and all four M5 roadmap tasks
 
 ## Acceptance criteria
 
-- [ ] T0 checks recorded in `docs/m0-spike.md` ("M5 T0" table, dated, Claude Code and git versions): `--resume` in a
+- [x] T0 checks recorded in `docs/m0-spike.md` ("M5 T0" table, dated, Claude Code and git versions): `--resume` in a
       new sibling git worktree folder (trust dialog first or not, history shown, `cwd` and `session_id` in hooks)
       and a later `--resume` from the original folder; `--resume` after a SIGTERM during a turn; whether `claude`
       survives a SIGKILL of the process that owns its PTY (crash of the app); `--resume <id>` while that id still
@@ -179,45 +182,45 @@ docs/ROADMAP.md; the plan links the first M5 task, and all four M5 roadmap tasks
       `*.lock`) also on a repo with an LFS filter and one with `core.splitIndex`, whether object freshening touches
       modification times, a filter in `info/attributes` (detected), a sha256 repo, time of a snapshot and of `worktree add` on this repo and on a repo with many tracked
       files, and the size of a snapshot folder.
-- [ ] `sessions.json` round trip, caps of 500 (history) and 50 (offer), broken file renamed, newer version
+- [x] `sessions.json` round trip, caps of 500 (history) and 50 (offer), broken file renamed, newer version
       read-only, missing file empty, second instance transient; saving at the latest 2 s after the first change
       under continuous changes; `workspace.json` stays version 2 and its M4 fixture round-trips unchanged (core and
       app tests).
-- [ ] Closing a session that had a prompt adds one history entry with outcome (an idle session after its answer
+- [x] Closing a session that had a prompt adds one history entry with outcome (an idle session after its answer
       is done with the answer line, a session closed mid-turn is stopped with its last tool, a limit session shows
       its last tool, an error shows its exit code or text), folder, working root, group, user name, Claude session id and baseline; a session without
       a prompt adds none; a session without signals is recorded as resumable (core and app tests).
-- [ ] Resume from history starts `claude --resume <id> --settings <file>` without `--session-id` in the recorded
+- [x] Resume from history starts `claude --resume <id> --settings <file>` without `--session-id` in the recorded
       folder (stub `claude` argv), with the recorded group (or Ungrouped / Independent when it is gone) and user
       name, removes the entry and reveals the row; a resume that exits 1 before `SessionStart` offers Restart next;
       "Start new" for an entry without id launches `--session-id`; "Folder missing" offers no action; an id open in
-      a row only reveals it; all disabled before the login environment is loaded (app tests).
-- [ ] Restore: the sessions of a run are offered at the next start, also after a simulated crash (no clean
+      a row only reveals it; an id running outside Stellwerk (fake agents list) is not started; all disabled before the login environment is loaded (app tests).
+- [x] Restore: the sessions of a run are offered at the next start, also after a simulated crash (no clean
       shutdown) and with the id after `/clear` and a prompt; Restore all reopens them in order with group, user name
       and independent flag through the same launch path, starts records without id fresh and moves records with a
       missing folder to the history; Select restores the chosen ones and moves the rest to the history; Discard
       moves all to the history; a record leaves the offer only when its session started (app tests with a
       file-backed archive in a temp folder).
-- [ ] History screen: day sections with an injected clock and Europe/Berlin (today, yesterday, weekday, date,
+- [x] History screen: day sections with an injected clock and Europe/Berlin (today, yesterday, weekday, date,
       across the DST switch), project and group filters including "No project", "No group" and "Independent", last
       line texts per outcome with and without a tool, Remove from history (core and app tests).
-- [ ] Snapshot and diff on a real git repo in a temp folder (core tests): modified, new untracked, deleted and
+- [x] Snapshot and diff on a real git repo in a temp folder (core tests): modified, new untracked, deleted and
       renamed files, a binary file and a submodule appear with the right +/- counts since start and since the last
       commit; a file committed during the session shows since start but not since the last commit; ignored files
       never appear; a repo without commits works; the repo is unchanged after snapshot and diff (checksums of
       `index`, `HEAD`, refs; file list of `objects/`; no `*.lock`), also with an LFS-style clean filter configured
       (not run); a filter in `info/attributes` is refused; a stderr flood does not stall git;
       works in a linked worktree; a folder outside git gives "not a repository".
-- [ ] Unified diff and numstat parsers: hunks, added/deleted counts, new/deleted/renamed/binary files, a gitlink,
+- [x] Unified diff and numstat parsers: hunks, added/deleted counts, new/deleted/renamed/binary files, a gitlink,
       paths with spaces, tabs and non-ASCII names, truncation after 3000 lines (core tests).
-- [ ] Changes view: header totals after a stub write turn, refresh debounced, only for sessions on screen, never
+- [x] Changes view: header totals after a stub write turn, refresh debounced, only for sessions on screen, never
       two computations per session and at most two at once, switch between both bases, "No snapshot at session
       start", Cmd+D and the context menu open it, disabled outside git, error text on a git failure, Open in editor
       uses the plain text app (fake opener) (app tests with a fake git runner where git is not the subject).
-- [ ] Same-folder conflicts: two live sessions in the same repo (one in a subfolder) with write calls conflict;
+- [x] Same-folder conflicts: two live sessions in the same repo (one in a subfolder) with write calls conflict;
       read-only sessions, ended sessions, sessions without signals and sessions in different worktrees of one repo
       do not; dismiss hides the pair until close or move; three sessions name both others (core and app tests).
-- [ ] Own worktree: path and branch naming with collision suffixes, the main worktree as root for a session in a
+- [x] Own worktree: path and branch naming with collision suffixes, the main worktree as root for a session in a
       linked worktree, slug rules, `stellwerk` branch conflict (core tests); Create runs `git worktree add` on a real
       temp repo, the session relaunches with `--resume <id>` in the worktree folder (same subfolder, or the root when
       the subfolder is missing), keeps token, group, user name and layout position, gets a new baseline; a session
@@ -226,18 +229,18 @@ docs/ROADMAP.md; the plan links the first M5 task, and all four M5 roadmap tasks
       session that became busy during `worktree add` moves after its turn, Cancel keeps the worktree; app tests
       never touch the user's real archive or snapshot folders; a
       `.worktrees` folder never becomes a folder group (core and app tests).
-- [ ] No keystroke is written to any PTY by Stellwerk (search of the final diff for `send(`, `process.send`,
+- [x] No keystroke is written to any PTY by Stellwerk (search of the final diff for `send(`, `process.send`,
       `insertText` and `write(` on `LocalProcess` or terminal views shows no new call); no write into a project
       folder except `git worktree add` (search of the final diff for file writes and git commands).
-- [ ] New strings in `en` and `de`, counted ones in the stringsdicts; `LocalizationTests` green.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
-- [ ] Manual checks with the bundled app recorded in `docs/m0-spike.md` ("M5 manual checks"): close a real
+- [x] New strings in `en` and `de`, counted ones in the stringsdicts; `LocalizationTests` green.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
+- [x] Manual checks with the bundled app recorded in `docs/m0-spike.md` ("M5 manual checks"): close a real
       session and resume it from the history with its conversation; quit with three sessions (one in a group with
       a user name), restart, Restore all; Select and Discard; force-quit (crash) then restore; the changes view of
       a real session with edits since start and since the last commit, Open in editor; two real sessions writing
       in one repo show the warning; Create own worktree moves one with its conversation (trust dialog answered by
       the user).
-- [ ] docs/README.md (agreed deviations: read-only changes view, changes of the whole working tree; data flows,
+- [x] docs/README.md (agreed deviations: read-only changes view, changes of the whole working tree; data flows,
       units, code routing), CLAUDE.md (system boundary includes the user's `git`, sessions.json and its lock, project writes only by `git worktree add` whose
       repo hooks run) and docs/ROADMAP.md updated (all four M5 tasks ticked).
 

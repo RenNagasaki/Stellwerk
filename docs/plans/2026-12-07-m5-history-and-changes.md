@@ -4,7 +4,7 @@ status: active
 roadmap: History of ended sessions with resume
 roadmap_reason: 
 claims: [Sources/**, Tests/**, Support/**, docs/README.md, docs/m0-spike.md]
-shared: [CLAUDE.md, docs/ROADMAP.md]
+shared: [CLAUDE.md, docs/ROADMAP.md, docs/plans/2026-12-07-m5-history-and-changes.md, docs/workpackages/2026-12-07-m5-history-and-changes.md]
 depends_on: []
 migrations: false
 ---
@@ -30,6 +30,8 @@ Work package: [2026-12-07-m5-history-and-changes](../workpackages/2026-12-07-m5-
 Shared (bottleneck) files, change sparingly:
 - `CLAUDE.md`
 - `docs/ROADMAP.md`
+- `docs/plans/2026-12-07-m5-history-and-changes.md`
+- `docs/workpackages/2026-12-07-m5-history-and-changes.md`
 
 ## Terms
 
@@ -103,7 +105,11 @@ Shared (bottleneck) files, change sparingly:
   `promptedSessionIDs` starts with the resumed id; the M4 rules for unresumable ids apply unchanged.
   `AppModel.startSession` gets `resume: ResumeRequest? = nil`, `baseline: ChangesBaseline? = nil`; history Resume,
   Restore and "Start new" all go through it. History and restore actions are disabled while `canStartSession` is
-  false; `takeFromHistory` / `restored(ids:)` run only for records whose `startSession` returned a token.
+  false; `takeFromHistory` / `restored(ids:)` run only for records whose `startSession` returned a token. Before
+  starting resumed records `AppModel` runs one `claude agents --json` through the injected probe runner
+  (`AgentActivity.parse`); a record whose `resumeSessionID` belongs to an entry whose pid is not the current
+  process of a Stellwerk session is not started (`HistoryBlock.runningElsewhere(pid)`, shown in the row and the
+  restore sheet); when the probe fails, the resume proceeds.
 - **Recording** (app): `SessionController.record(name:groupID:userName:now:) -> SessionRecord?` (nil when signals
   are available and no prompted id exists in any launch); `resumeSessionID` = the current id when `canResume`,
   else nil; outcome: process running at record time with status `running` or `waiting` -> `stopped`; process
@@ -140,6 +146,8 @@ Shared (bottleneck) files, change sparingly:
   -> CapturedResult? }` (`CapturedResult { result: CommandResult, stderr: Data, stdoutTruncated: Bool }`) adopted by
   `SpawnCommandRunner`: stdout and stderr are both read until EOF, bytes beyond the caps (defaults 2 MB / 64 KB) are
   discarded, never by closing a pipe. `CommandRunning` and its existing fakes stay unchanged.
+  git messages are localized (M5 T0): stderr is shown to the user as is, decisions use only exit status and
+  plumbing output. `WriteTools.names` (M5 T0): `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Bash`.
   - `GitLocator.locate(folder:git:) -> GitLocateResult` (`.repo(GitLocation)`, `.notRepository`,
     `.refused(String)` with git's message, `.gitUnavailable`, `.gitTooOld(version: String)` below 2.45,
     `.filtersInInfoAttributes`; core carries no UI text, the app localizes): `git rev-parse --path-format=absolute
@@ -371,7 +379,9 @@ T4 and T5 run one after another: both own `AppModel`, `SessionController`, the v
   mid-turn -> stopped with its last tool; stopped at idle then closed -> done; error with exit code; paused;
   limit); no prompt -> no record; no signals -> resumable record; history Resume argv `--resume <id> --settings`
   without `--session-id`, group (gone -> Ungrouped / Independent), user name, reveal, entry removed; resume failing
-  before `SessionStart` -> Restart next; Start new argv; Folder missing; id already open -> reveal only; actions
+  before `SessionStart` -> Restart next; Start new argv; Folder missing; id already open -> reveal only; id
+  running outside Stellwerk (fake probe runner) -> not started, note with pid, stays in the offer; probe failure ->
+  resume proceeds; actions
   disabled before the login environment; restore all in order after shutdown and after a crash simulation
   (including `/clear` + prompt -> new id), records without id started fresh, missing folder -> history; Select;
   Discard; history screen shown at start with an offer; `mainScreen` switches; Remove from history; Start new removes
