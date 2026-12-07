@@ -21,6 +21,9 @@ As of: 2026-12-06
   Jobs = 80 % of the cores, or `VERIFY_JOBS` (parallel agents split the cap).
 - `tools/make-app.sh`: builds `dist/Stellwerk.app` (release, ad hoc signed); `STELLWERK_CONFIG`, `STELLWERK_APP_DIR`.
   The bundle ID lives only in `Support/Info.plist` (privacy gate allow entry); the script forces a relink when it changes.
+  App icon: source `tools/icon/icon.svg` (hand-written 1024 SVG, same style as the sibling apps); the script renders it with
+  `tools/icon/render-iconset.swift` + `iconutil` into `.build/icon/AppIcon.icns` (cached until the SVG changes) and sets `CFBundleIconFile`.
+  AppKit's SVG renderer ignores `stroke-opacity`: use solid colors in the icon.
 - No CI yet.
 
 ## Conventions

@@ -36,11 +36,21 @@ for lproj in Support/*.lproj; do
   cp -R "$lproj" "$app/Contents/Resources/"
 done
 
+icns=".build/icon/AppIcon.icns"
+if [[ ! -f "$icns" || tools/icon/icon.svg -nt "$icns" || tools/icon/render-iconset.swift -nt "$icns" ]]; then
+  rm -rf .build/icon/AppIcon.iconset
+  mkdir -p .build/icon
+  swift tools/icon/render-iconset.swift tools/icon/icon.svg .build/icon/AppIcon.iconset
+  iconutil -c icns -o "$icns" .build/icon/AppIcon.iconset
+fi
+cp "$icns" "$app/Contents/Resources/AppIcon.icns"
+
 plist="$app/Contents/Info.plist"
 cp Support/Info.plist "$plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string Stellwerk" "$plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundlePackageType string APPL" "$plist"
 /usr/libexec/PlistBuddy -c "Add :NSHighResolutionCapable bool true" "$plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$plist"
 
 codesign --force --sign - "$app/Contents/Helpers/stellwerk-bridge"
 codesign --force --sign - "$app"

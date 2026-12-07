@@ -45,10 +45,15 @@ function checkBundleFiles() {
     "Contents/Resources/de.lproj/Localizable.strings",
     "Contents/Resources/en.lproj/Localizable.stringsdict",
     "Contents/Resources/de.lproj/Localizable.stringsdict",
+    "Contents/Resources/AppIcon.icns",
   ];
   for (const rel of required) {
     if (!fs.existsSync(path.join(app, rel))) fail(label, `missing ${rel}`);
   }
+  const iconFile = spawnSync("plutil", ["-extract", "CFBundleIconFile", "raw", path.join(app, "Contents/Info.plist")], {
+    encoding: "utf8",
+  });
+  if (iconFile.stdout.trim() !== "AppIcon") fail(label, `CFBundleIconFile ${JSON.stringify(iconFile.stdout.trim())}, expected "AppIcon"`);
 }
 
 function runHelper(label, args, { input, cwd, env }) {
