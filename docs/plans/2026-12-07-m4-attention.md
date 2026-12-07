@@ -4,7 +4,7 @@ status: active
 roadmap: "Waiting for you" column
 roadmap_reason: 
 claims: [Sources/**, Tests/**, Support/**, docs/README.md, docs/m0-spike.md]
-shared: [CLAUDE.md, docs/ROADMAP.md]
+shared: [CLAUDE.md, docs/ROADMAP.md, docs/plans/2026-12-07-m4-attention.md, docs/workpackages/2026-12-07-m4-attention.md]
 depends_on: []
 migrations: false
 ---
@@ -30,6 +30,8 @@ Work package: [2026-12-07-m4-attention](../workpackages/2026-12-07-m4-attention.
 Shared (bottleneck) files, change sparingly:
 - `CLAUDE.md`
 - `docs/ROADMAP.md`
+- `docs/plans/2026-12-07-m4-attention.md`
+- `docs/workpackages/2026-12-07-m4-attention.md`
 
 ## Terms
 
@@ -112,11 +114,13 @@ Shared (bottleneck) files, change sparingly:
     Resume stays.
   - Pause: `pause()` calls `requestPause()`. A request while `pauseDue` already holds terminates at once, except
     on a launch that has not had its first `SessionStart` yet: then the pause stays pending until it arrives.
-    When `pauseDue` becomes true through a message after the request, the controller waits a settle time
-    (`PauseSettle.interval`, 1 s unless T0 (9) shows more is needed; injected sleep) and terminates only if
-    `pauseDue` still holds, no hook arrived and no probe result reported `busy` since. If T0 (9) shows a
-    text-only continuation after a blocking `Stop` hook emits no hook, the settle also waits for one probe
-    `idle` result after the `Stop`. Checked after every routed message and probe result. Before terminating the
+    When `pauseDue` becomes true through a message after the request, the controller terminates only once a raw
+    probe result for its pid reporting `idle` arrives after the last hook (T0: a `Stop` hook that blocks continues
+    the turn as text without any hook for 1.5-1.8 s while the probe keeps reporting `busy`). The controller reads
+    the raw probe result before the tracker's `activityQuietPeriod` filter. Fallback when no probe result
+    arrives: terminate `PauseSettle.fallback` (15 s, injected sleep) after the last hook. While a pause is pending
+    the shared probe runs at the active interval (`ActivitySchedule` gets the pending flags).
+    Checked after every routed message and probe result. Before terminating the
     controller calls `pauseTerminationSent()`. Pause is disabled while the session has a `signalsHint` (no
     hooks: idle cannot be told from a fresh prompt); Resume/Restart stay.
   - Header "since" stays per session (`startedAt`); `claudeTitle` is kept until the new launch sets a title.
@@ -212,7 +216,7 @@ Shared (bottleneck) files, change sparingly:
 ### T1: Core status and launch (tracker, router, launch command, summary)
 - Goal: pause, relaunch, resumed launches and limit interruption in the tested core.
 - Owns: `Sources/StellwerkCore/Status/**` except `EndCause.swift` (read only),
-  `Sources/StellwerkCore/Launch/LaunchCommand.swift`, `Sources/StellwerkCore/Workspace/SessionSummary.swift`,
+  `Sources/StellwerkCore/Launch/LaunchCommand.swift`, `Sources/StellwerkCore/Launch/ActivitySchedule.swift`, `Sources/StellwerkCore/Workspace/SessionSummary.swift`,
   `Sources/StellwerkCore/Workspace/AppSettings.swift` (only the outdated "delivery comes with M4" comment),
   `Tests/StellwerkCoreTests/**` except `Tests/StellwerkCoreTests/Attention/**` and
   `Tests/StellwerkCoreTests/LocalizationTests.swift`
@@ -220,7 +224,8 @@ Shared (bottleneck) files, change sparingly:
 - Verify: `VERIFY_LEVEL=quick VERIFY_JOBS=<floor(0.8 x cores / 2), cores from sysctl -n hw.ncpu> node .claude/verify.js` green.
 - Brief: per Shared design "Launch command" and "Tracker additions" (every bullet), `SessionRouter.register`
   with `resumedSessionID`, `SessionSummary` fields `pausePending` (default false), `waitingSince`, `limitReset`,
-  `autoResumeAt` (default nil), `pauseTerminationSent()`. `--` before the prompt only per the T0 result recorded in m0-spike.md. Keep every
+  `autoResumeAt` (default nil), `pauseTerminationSent()`, `ActivitySchedule.interval(for:pausePending:)` returns the active
+  interval while any live session has a pending pause. `--` is passed before the prompt (T0: accepted). Keep every
   existing rule and test; if a T0 fact contradicts an existing rule, report it instead of changing the rule. No
   app files: the app keeps compiling because all new parameters have defaults.
 
@@ -259,7 +264,8 @@ Shared (bottleneck) files, change sparingly:
   start to `argv.log`, appends every pid to `stub.pids` (tearDown kills all), uses the `--resume` id as
   `session_id` and emits `SessionStart` (`source` per T0), and for a positional prompt `UserPromptSubmit` and
   `Stop`; when `./exit-early` exists in the folder the stub exits with its content as code before any hook;
-  separate `ManualSleeper`s drive `attentionSleep` and the pause settle. App tests per acceptance
+  separate `ManualSleeper`s drive `attentionSleep` and the pause fallback; the pause waits for an idle probe result
+  after the last hook (fed through the harness probe runner). App tests per acceptance
   criteria. End to end: pause after a stub turn, resume with the stub (argv asserted).
 
 ### T4: App: waiting list, Dock badge, notifications
@@ -317,7 +323,7 @@ T3 and T4 run one after another: both own `AppModel`, the view tree and the stri
   with `endedBy` stop/pause/relaunch nothing, `process` delivers; limit entry/exit -> `refreshLimit`; app active
   -> no delivery but remove and refreshLimit still returned; switched-off kind -> nothing; sound follows setting.
 - App level (T3): message of the earlier launch dropped through `deliver`; old view's exit callback ignored after
-  relaunch; pause running (settle, then SIGTERM, `paused`), idle (at once), in `limit` (at once); Don't pause;
+  relaunch; pause running (Stop, then SIGTERM only after an idle probe result, `paused`; blocked-Stop continuation with busy probe not cut; fallback after 15 s without probe), idle (at once), in `limit` (at once); Don't pause;
   pause disabled without signals; Resume of paused, errored, exited -> argv `--resume <id>`, same token, group,
   user name, layout position; `/clear` then prompt then exit -> new id; `/clear` without prompt then exit ->
   Restart with a new `--session-id`; resume that exits 1 before `SessionStart` (stub `exit-early`) -> next action

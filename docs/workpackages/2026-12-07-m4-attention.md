@@ -44,7 +44,8 @@ milestone M4 of docs/ROADMAP.md; all four M4 roadmap tasks are ticked by this pl
      session becomes "paused" (a launch that is still starting first waits for Claude Code's session start);
    - status running or waiting: a pending pause; the header and rows show "pausing after this turn"; the process
      ends with SIGTERM as soon as the turn is over (status done, limit or error from a hook or from the activity
-     probe, after a 1 s settle so a `Stop` hook that continues the turn is not cut), then "paused"; "Don't pause"
+     probe; the process ends only after the activity probe reports idle after the last hook, so a `Stop` hook that
+     continues the turn is not cut), then "paused"; "Don't pause"
      withdraws a pending pause; Resume, Continue now or Stop withdraw it too (the later action wins); a crash or
      exit the pause did not cause still shows as error or done;
    - pause is disabled for a session without signals (no hooks: Stellwerk cannot tell an idle prompt from a fresh
@@ -119,50 +120,51 @@ milestone M4 of docs/ROADMAP.md; all four M4 roadmap tasks are ticked by this pl
 
 ## Acceptance criteria
 
-- [ ] T0 checks recorded in `docs/m0-spike.md` ("M4 T0" table, dated, Claude Code version): resume after SIGTERM
+- [x] T0 checks recorded in `docs/m0-spike.md` ("M4 T0" table, dated, Claude Code version): resume after SIGTERM
       at idle keeps the conversation and the `session_id`, the hooks of a resumed launch (`SessionStart` source),
       `--resume <id> "<prompt>"` submits the prompt in interactive mode, `--resume` of a session that never had a
       prompt, `--resume` after `/clear` with the new id, SIGTERM right after `Stop`, a blocking `Stop` hook, and
       notification permission and delivery for an ad hoc signed probe bundle including a rebuild.
-- [ ] Each launch has its own launch token; a hook or status line message of an earlier launch of the same session
+- [x] Each launch has its own launch token; a hook or status line message of an earlier launch of the same session
       changes nothing (app test).
-- [ ] Pause while running: the process gets SIGTERM only after the turn ends (Stop hook, or idle from the activity
+- [x] Pause while running: the process gets SIGTERM only after the turn ends (Stop hook, or idle from the activity
       probe), status `paused`; "Don't pause" before that keeps it running (core and app tests).
-- [ ] Pause while idle ends the process at once and shows `paused`; pause in `limit` too; pause is disabled
+- [x] Pause while idle ends the process at once and shows `paused`; pause in `limit` too; pause is disabled
       without signals (app test).
-- [ ] A later Resume, Continue now or Stop withdraws a pending pause; closing a session or quitting during a
+- [x] A later Resume, Continue now or Stop withdraws a pending pause; closing a session or quitting during a
       pending relaunch starts no process (core and app tests).
-- [ ] Resume of a paused, errored and exited session starts `claude --resume <current session id> --settings ...`
+- [x] Resume of a paused, errored and exited session starts `claude --resume <current session id> --settings ...`
       without `--session-id` in the same folder, the row keeps token, group, user name and layout position (app
       test with the stub `claude` recording its arguments); after `/clear` and a prompt the new id is used; a
       session whose current id had no prompt, or whose last resume ended before `SessionStart`, restarts with a new
       `--session-id`; a next launch without `claude` shows the launch problem (app tests).
-- [ ] "Pause all" and "Resume all" act on the bucket's live respectively paused sessions only (app test).
-- [ ] Limit reset from the status or the newest account snapshot (core test); texts "resets <time>", "resumes
+- [x] "Pause all" and "Resume all" act on the bucket's live respectively paused sessions only (app test).
+- [x] Limit reset from the status or the newest account snapshot (core test); texts "resets <time>", "resumes
       <time>" (reset + 60 s), plain "Limit" (app test, Europe/Berlin).
-- [ ] Auto resume: relaunch with `--resume <id>` and the continue prompt 60 s after the reset, not before, not
+- [x] Auto resume: relaunch with `--resume <id>` and the continue prompt 60 s after the reset, not before, not
       when opted out, not when the setting is off, not for paused sessions or a pending pause, not for an idle
       session the account window turned into `limit`, at most once per reset time; selection unchanged;
       "Continue now" at once (core planner tests and app test with an injected clock and tick).
-- [ ] Waiting list: all waiting sessions across buckets, oldest first, "Open" selects and shows the session,
+- [x] Waiting list: all waiting sessions across buckets, oldest first, "Open" selects and shows the session,
       count in the rail; Dock badge equals the waiting count and is cleared at 0 and on close (app tests with
       fakes).
-- [ ] Notification policy: one notification per entry into waiting, removal on leaving, done only for a turn end
+- [x] Notification policy: one notification per entry into waiting, removal on leaving, done only for a turn end
       with a running process, no error for requested exits, one shared limit notification with the current count,
       nothing while the app is active, nothing for a switched-off kind, sound per switch (core tests); a click
       opens the session, a click for a closed session only activates, closing removes the session's
       notifications (app tests with a fake notifier).
-- [ ] Authorization requested at start only when a kind is on and after Save turns one on; denied state shows the
+- [x] Authorization requested at start only when a kind is on and after Save turns one on; denied state shows the
       settings hint (app test with a fake notifier).
-- [ ] No keystroke is written to any PTY by Stellwerk (search of the final diff for `send(`, `process.send`,
+- [x] No keystroke is written to any PTY by Stellwerk (search of the final diff for `send(`, `process.send`,
       `insertText` and `write(` on `LocalProcess` or terminal views shows no new call).
-- [ ] New strings in `en` and `de`, counted ones in the stringsdicts; `LocalizationTests` green.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
-- [ ] Manual checks with the bundled app recorded in `docs/m0-spike.md` ("M4 manual checks"): notification
-      permission prompt and delivery for the ad hoc signed app (also after a rebuild), click opens the session,
-      Dock badge, pause after a real turn, resume of a paused and an exited session, waiting list with real
-      permission prompts, limit notice with a status line fixture (or a real limit if one is hit).
-- [ ] docs/README.md, CLAUDE.md (keystroke exception removed from the hard limits) and docs/ROADMAP.md updated
+- [x] New strings in `en` and `de`, counted ones in the stringsdicts; `LocalizationTests` green.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
+- [x] Manual checks with the bundled app recorded in `docs/m0-spike.md` ("M4 manual checks"): notification
+      permission and delivery for the ad hoc signed app, click opens the session, Dock badge, pause after a real
+      turn, resume of a paused and an exited session, waiting list with real permission prompts. Accepted by the
+      developer as not run, named there: permission after a rebuild with a changed binary (re-checked with the
+      signed build, M6) and the limit notice in the bundle (app tests with status line fixtures only).
+- [x] docs/README.md, CLAUDE.md (keystroke exception removed from the hard limits) and docs/ROADMAP.md updated
       (all four M4 tasks ticked); m0-spike.md pitfall about pause/resume keystrokes corrected.
 
 ## Post-merge checks
