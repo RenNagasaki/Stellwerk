@@ -112,7 +112,7 @@ binary) and the `en`/`de` string files.
 | Tool summary in the hook envelope | `Sources/StellwerkCore/Bridge/ToolSummary.swift` |
 | Last activity of a session | `Sources/StellwerkCore/Status/SessionActivity.swift` |
 | Groups, sidebar sections, layouts, selection, workspace store, account limits | `Sources/StellwerkCore/Workspace/` |
-| Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `KnownProject.swift`, `FolderGroups.swift`, `ProjectGroups.swift`, `SessionBucket.swift`, `UsageDisplay.swift` |
+| Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `Sources/StellwerkCore/Workspace/KnownProject.swift`, `Sources/StellwerkCore/Workspace/FolderGroups.swift`, `Sources/StellwerkCore/Workspace/ProjectGroups.swift`, `Sources/StellwerkCore/Workspace/SessionBucket.swift`, `Sources/StellwerkCore/Workspace/UsageDisplay.swift` |
 | Folder scan, folder listing, independent folders, path standardizing | `Sources/StellwerkCore/Projects/` |
 | Helper CLI | `Sources/StellwerkBridge/main.swift` |
 | App entry, window, menu commands, quit confirmation | `Sources/StellwerkApp/StellwerkApp.swift`, `Sources/StellwerkApp/AppDelegate.swift`, `Sources/StellwerkApp/RootView.swift` |
