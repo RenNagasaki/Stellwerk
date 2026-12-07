@@ -104,5 +104,9 @@ private struct SessionMenuItems: View {
         Button(L10n.string("menu.previousSession"), action: model.selectPrevious)
             .keyboardShortcut("[", modifiers: [.command, .shift])
             .disabled(model.sessions.isEmpty)
+        Divider()
+        Button(L10n.string("menu.viewChanges"), action: model.viewSelectedChanges)
+            .keyboardShortcut("d")
+            .disabled(!model.canViewSelectedChanges)
     }
 }

@@ -17,8 +17,51 @@ public protocol CommandRunning: Sendable {
     func run(executable: String, arguments: [String], environment: [String: String], timeout: Duration) -> CommandResult?
 }
 
+/// A run that also kept stderr; output beyond the caps was read and discarded.
+public struct CapturedResult: Equatable, Sendable {
+    public static let defaultMaxStdout = 2 * 1024 * 1024
+    public static let defaultMaxStderr = 64 * 1024
+
+    public let result: CommandResult
+    public let stderr: Data
+    public let stdoutTruncated: Bool
+
+    public init(result: CommandResult, stderr: Data, stdoutTruncated: Bool) {
+        self.result = result
+        self.stderr = stderr
+        self.stdoutTruncated = stdoutTruncated
+    }
+}
+
+public protocol ErrorReportingCommandRunning: CommandRunning {
+    /// Like `run`, but stderr is captured. Both streams are read until EOF; bytes beyond `maxStdout` and
+    /// `maxStderr` are discarded, so a flood on either stream never stalls the command.
+    func runCapturingStderr(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: Duration,
+        maxStdout: Int,
+        maxStderr: Int
+    ) -> CapturedResult?
+}
+
+extension ErrorReportingCommandRunning {
+    public func runCapturingStderr(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: Duration
+    ) -> CapturedResult? {
+        runCapturingStderr(
+            executable: executable, arguments: arguments, environment: environment, timeout: timeout,
+            maxStdout: CapturedResult.defaultMaxStdout, maxStderr: CapturedResult.defaultMaxStderr
+        )
+    }
+}
+
 /// Spawns the command in its own session, so a timeout can kill everything a login shell started.
-public struct SpawnCommandRunner: CommandRunning {
+public struct SpawnCommandRunner: ErrorReportingCommandRunning {
     public init() {}
 
     public func run(
@@ -27,21 +70,57 @@ public struct SpawnCommandRunner: CommandRunning {
         environment: [String: String],
         timeout: Duration
     ) -> CommandResult? {
+        execute(executable, arguments, environment, timeout: timeout, maxStdout: Int.max, maxStderr: nil)?.result
+    }
+
+    public func runCapturingStderr(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: Duration,
+        maxStdout: Int,
+        maxStderr: Int
+    ) -> CapturedResult? {
+        execute(executable, arguments, environment, timeout: timeout, maxStdout: maxStdout, maxStderr: maxStderr)
+    }
+
+    /// Without `maxStderr` stderr goes to /dev/null.
+    private func execute(
+        _ executable: String,
+        _ arguments: [String],
+        _ environment: [String: String],
+        timeout: Duration,
+        maxStdout: Int,
+        maxStderr: Int?
+    ) -> CapturedResult? {
         let deadline = SocketSupport.deadline(after: timeout)
-        var pipeFDs: [Int32] = [0, 0]
-        guard pipe(&pipeFDs) == 0 else { return nil }
-        let readFD = pipeFDs[0]
-        let writeFD = pipeFDs[1]
-        defer { close(readFD) }
-
-        guard let pid = spawn(executable, arguments, environment, stdoutFD: writeFD) else {
-            close(writeFD)
-            return nil
+        guard let stdoutPipe = makePipe() else { return nil }
+        var stderrPipe: (read: Int32, write: Int32)?
+        if maxStderr != nil {
+            guard let created = makePipe() else {
+                close(stdoutPipe.read)
+                close(stdoutPipe.write)
+                return nil
+            }
+            stderrPipe = created
         }
-        close(writeFD)
-        _ = fcntl(readFD, F_SETFL, fcntl(readFD, F_GETFL) | O_NONBLOCK)
+        defer {
+            close(stdoutPipe.read)
+            if let stderrPipe { close(stderrPipe.read) }
+        }
 
-        guard let output = collect(pid: pid, readFD: readFD, deadline: deadline) else {
+        let pid = spawn(executable, arguments, environment, stdoutFD: stdoutPipe.write, stderrFD: stderrPipe?.write)
+        close(stdoutPipe.write)
+        if let stderrPipe { close(stderrPipe.write) }
+        guard let pid else { return nil }
+
+        var streams = [OutputStream(fd: stdoutPipe.read, cap: maxStdout)]
+        if let stderrPipe, let maxStderr { streams.append(OutputStream(fd: stderrPipe.read, cap: maxStderr)) }
+        for stream in streams {
+            _ = fcntl(stream.fd, F_SETFL, fcntl(stream.fd, F_GETFL) | O_NONBLOCK)
+        }
+
+        guard collect(pid: pid, streams: &streams, deadline: deadline) else {
             killpg(pid, SIGKILL)
             kill(pid, SIGKILL)
             var status: Int32 = 0
@@ -52,14 +131,25 @@ public struct SpawnCommandRunner: CommandRunning {
         while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
         let terminationSignal = status & 0x7f
         guard terminationSignal == 0 else { return nil }
-        return CommandResult(exitStatus: (status >> 8) & 0xff, stdout: output)
+        return CapturedResult(
+            result: CommandResult(exitStatus: (status >> 8) & 0xff, stdout: streams[0].data),
+            stderr: streams.count > 1 ? streams[1].data : Data(),
+            stdoutTruncated: streams[0].truncated
+        )
+    }
+
+    private func makePipe() -> (read: Int32, write: Int32)? {
+        var fds: [Int32] = [0, 0]
+        guard pipe(&fds) == 0 else { return nil }
+        return (fds[0], fds[1])
     }
 
     private func spawn(
         _ executable: String,
         _ arguments: [String],
         _ environment: [String: String],
-        stdoutFD: Int32
+        stdoutFD: Int32,
+        stderrFD: Int32?
     ) -> pid_t? {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
@@ -71,7 +161,11 @@ public struct SpawnCommandRunner: CommandRunning {
         }
         posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_adddup2(&actions, stdoutFD, STDOUT_FILENO)
-        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
+        if let stderrFD {
+            posix_spawn_file_actions_adddup2(&actions, stderrFD, STDERR_FILENO)
+        } else {
+            posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
+        }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
 
         let argv = ([executable] + arguments).map { strdup($0) } + [nil]
@@ -85,61 +179,75 @@ public struct SpawnCommandRunner: CommandRunning {
         return pid
     }
 
-    /// Reads stdout until EOF and waits for the exit, both within the deadline.
-    private func collect(pid: pid_t, readFD: Int32, deadline: UInt64) -> Data? {
+    private struct OutputStream {
+        let fd: Int32
+        let cap: Int
+        var data = Data()
+        var truncated = false
+        var reachedEOF = false
+
+        init(fd: Int32, cap: Int) {
+            self.fd = fd
+            self.cap = cap
+        }
+    }
+
+    /// Reads every stream until EOF and waits for the exit, both within the deadline; false on timeout.
+    private func collect(pid: pid_t, streams: inout [OutputStream], deadline: UInt64) -> Bool {
         let queue = kqueue()
-        guard queue >= 0 else { return nil }
+        guard queue >= 0 else { return false }
         defer { close(queue) }
 
-        var changes = [
-            kevent(ident: UInt(readFD), filter: Int16(EVFILT_READ), flags: UInt16(EV_ADD), fflags: 0, data: 0, udata: nil),
-            kevent(ident: UInt(pid), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT),
-                   fflags: NOTE_EXIT, data: 0, udata: nil),
-        ]
-        var exited = false
-        var reachedEOF = false
-        for index in changes.indices {
-            var change = changes[index]
-            if kevent(queue, &change, 1, nil, 0, nil) < 0 {
-                if index == 1 && errno == ESRCH { exited = true } else { return nil }
-            }
+        for stream in streams {
+            var change = kevent(ident: UInt(stream.fd), filter: Int16(EVFILT_READ), flags: UInt16(EV_ADD), fflags: 0,
+                                data: 0, udata: nil)
+            if kevent(queue, &change, 1, nil, 0, nil) < 0 { return false }
         }
-        changes.removeAll()
+        var exited = false
+        var processChange = kevent(ident: UInt(pid), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT),
+                                   fflags: NOTE_EXIT, data: 0, udata: nil)
+        if kevent(queue, &processChange, 1, nil, 0, nil) < 0 {
+            if errno == ESRCH { exited = true } else { return false }
+        }
 
-        var output = Data()
         var buffer = [UInt8](repeating: 0, count: 16 * 1024)
-        while !(exited && reachedEOF) {
-            if !reachedEOF {
-                while true {
-                    let count = buffer.withUnsafeMutableBytes { read(readFD, $0.baseAddress, $0.count) }
-                    if count > 0 {
-                        output.append(contentsOf: buffer[0..<count])
-                    } else if count == 0 {
-                        reachedEOF = true
-                        break
-                    } else if errno == EINTR {
-                        continue
-                    } else {
-                        if errno != EAGAIN { reachedEOF = true }
-                        break
-                    }
-                }
-                if reachedEOF {
-                    var remove = kevent(ident: UInt(readFD), filter: Int16(EVFILT_READ), flags: UInt16(EV_DELETE),
-                                        fflags: 0, data: 0, udata: nil)
+        while true {
+            for index in streams.indices where !streams[index].reachedEOF {
+                drain(&streams[index], buffer: &buffer)
+                if streams[index].reachedEOF {
+                    var remove = kevent(ident: UInt(streams[index].fd), filter: Int16(EVFILT_READ),
+                                        flags: UInt16(EV_DELETE), fflags: 0, data: 0, udata: nil)
                     _ = kevent(queue, &remove, 1, nil, 0, nil)
                 }
-                if exited && reachedEOF { break }
             }
+            if exited && streams.allSatisfy(\.reachedEOF) { return true }
             let current = SocketSupport.now()
-            guard current < deadline else { return nil }
+            guard current < deadline else { return false }
             let remaining = deadline - current
             var timeout = timespec(tv_sec: Int(remaining / 1_000_000_000), tv_nsec: Int(remaining % 1_000_000_000))
             var event = kevent()
             let count = kevent(queue, nil, 0, &event, 1, &timeout)
-            if count < 0 && errno != EINTR { return nil }
+            if count < 0 && errno != EINTR { return false }
             if count > 0 && event.filter == Int16(EVFILT_PROC) { exited = true }
         }
-        return output
+    }
+
+    private func drain(_ stream: inout OutputStream, buffer: inout [UInt8]) {
+        while true {
+            let count = buffer.withUnsafeMutableBytes { read(stream.fd, $0.baseAddress, $0.count) }
+            if count > 0 {
+                let room = max(0, stream.cap - stream.data.count)
+                if count > room { stream.truncated = true }
+                if room > 0 { stream.data.append(contentsOf: buffer[0..<min(count, room)]) }
+            } else if count == 0 {
+                stream.reachedEOF = true
+                return
+            } else if errno == EINTR {
+                continue
+            } else {
+                if errno != EAGAIN { stream.reachedEOF = true }
+                return
+            }
+        }
     }
 }

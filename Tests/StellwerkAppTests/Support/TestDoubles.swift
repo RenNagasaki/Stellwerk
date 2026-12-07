@@ -317,8 +317,46 @@ final class FakeAppActivity: AppActivity {
 @MainActor
 final class FakeURLOpener: URLOpening {
     private(set) var opened: [URL] = []
+    private(set) var openedInTextEditor: [URL] = []
+    private(set) var revealed: [URL] = []
 
     func open(_ url: URL) {
         opened.append(url)
     }
+
+    func openInTextEditor(_ url: URL) {
+        openedInTextEditor.append(url)
+    }
+
+    func revealInFinder(_ url: URL) {
+        revealed.append(url)
+    }
+}
+
+/// A session archive in memory that counts its saves.
+final class RecordingArchiveStore: SessionArchiveStore {
+    private let state: Mutex<(stored: SessionArchive, saves: Int)>
+
+    init(_ initial: SessionArchive = SessionArchive()) {
+        state = Mutex((initial, 0))
+    }
+
+    var isReadOnly: Bool { false }
+
+    var stored: SessionArchive { state.withLock { $0.stored } }
+
+    var saveCount: Int { state.withLock { $0.saves } }
+
+    func load() -> SessionArchive {
+        stored
+    }
+
+    func save(_ archive: SessionArchive) throws {
+        state.withLock {
+            $0.stored = archive
+            $0.saves += 1
+        }
+    }
+
+    func close() {}
 }

@@ -43,6 +43,12 @@ struct RootView: View {
                     NewProjectSheet(model: newProject)
                 }
             case .independent: IndependentSheet(model: model)
+            case .restoreSelection: RestoreSelectionSheet(model: model)
+            case let .changes(token): ChangesSheet(model: model, token: token)
+            case .worktree:
+                if let move = model.worktreeMove {
+                    WorktreeSheet(app: model, model: move)
+                }
             }
         }
     }

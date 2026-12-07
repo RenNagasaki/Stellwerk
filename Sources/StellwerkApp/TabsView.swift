@@ -17,6 +17,7 @@ struct TabsView: View {
             TimelineView(.everyMinute) { context in
                 LimitNoticeBar(model: model, token: session.token, now: context.date)
             }
+            SessionNoticeBars(model: model, token: session.token)
             TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
             if let terminalView = session.terminalView {
                 TerminalHost(
@@ -73,6 +74,8 @@ private struct SessionHeader: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            ChangesButton(model: model, token: session.token)
 
             if let action = SessionLifecycle.of(session) {
                 Button {

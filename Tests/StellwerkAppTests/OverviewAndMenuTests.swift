@@ -88,7 +88,7 @@ struct OverviewAndMenuTests {
 
     // MARK: Menus
 
-    @Test("session menu: rename, move to group (groups, then Ungrouped), open beside, restart, stop, close")
+    @Test("session menu: rename, move to group (groups, then Ungrouped), open beside, changes and worktree off outside git, restart, stop, close")
     func sessionMenu() async throws {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
@@ -99,6 +99,8 @@ struct OverviewAndMenuTests {
                 .rename,
                 .moveToGroup(choices: [.group(shop), .group(tools), .ungrouped], current: .group(tools)),
                 .openBeside,
+                .viewChanges(enabled: false),
+                .moveToWorktree(.unavailable),
                 .divider,
                 .lifecycle(.restart),
                 .stop(enabled: false),

@@ -20,8 +20,79 @@ final class RecordingRunner: CommandRunning {
     }
 }
 
-/// One `AppModel` with its own temp folder, socket, store, clock and probe sleep. Only with `live` is a
-/// `claude` (the stub) on the PATH, so only then do sessions start processes.
+/// Answers `git --version` with a supported version and every other git call with "not a repository", so no
+/// test runs the real git unless it opts in and every session folder counts as outside git.
+final class NotARepositoryGitRunner: ErrorReportingCommandRunning {
+    private let count = Mutex(0)
+
+    var calls: Int { count.withLock { $0 } }
+
+    func run(executable: String, arguments: [String], environment: [String: String], timeout: Duration) -> CommandResult? {
+        runCapturingStderr(
+            executable: executable, arguments: arguments, environment: environment, timeout: timeout,
+            maxStdout: CapturedResult.defaultMaxStdout, maxStderr: CapturedResult.defaultMaxStderr
+        )?.result
+    }
+
+    func runCapturingStderr(
+        executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: Duration,
+        maxStdout: Int,
+        maxStderr: Int
+    ) -> CapturedResult? {
+        count.withLock { $0 += 1 }
+        if arguments == ["--version"] {
+            return CapturedResult(
+                result: CommandResult(exitStatus: 0, stdout: Data("git version 2.54.0\n".utf8)),
+                stderr: Data(), stdoutTruncated: false
+            )
+        }
+        return CapturedResult(
+            result: CommandResult(exitStatus: 128, stdout: Data()),
+            stderr: Data("fatal: not a git repository (or any of the parent directories): .git\n".utf8),
+            stdoutTruncated: false
+        )
+    }
+}
+
+/// Holds the login environment back until `open()`; open from the start unless a test closes it.
+final class EnvironmentGate: Sendable {
+    private struct State {
+        var isOpen: Bool
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state: Mutex<State>
+
+    init(open: Bool = true) {
+        state = Mutex(State(isOpen: open))
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let resumeNow = state.withLock { state -> Bool in
+                if state.isOpen { return true }
+                state.waiters.append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.isOpen = true
+            defer { state.waiters = [] }
+            return state.waiters
+        }
+        for waiter in waiters { waiter.resume() }
+    }
+}
+
+/// One `AppModel` with its own temp folder, socket, stores, clock and sleeps. Only with `live` is a `claude` (the
+/// stub) on the PATH. The archive is transient unless given; snapshots stay below the temp folder.
 @MainActor
 final class AppHarness {
     /// The real helper SwiftPM builds next to the test bundle.
@@ -55,10 +126,28 @@ final class AppHarness {
     let agentsFile: URL
     let files: SessionFiles
     let probeRunner: CommandRunning
+    /// Drives the session archive's save delay.
+    let archiveSleeper = ManualSleeper()
+    let snapshotsRoot: URL
+    let gitRunner: ErrorReportingCommandRunning
+    /// Drives the 3 s debounce of the changes totals.
+    let changesSleeper = ManualSleeper()
+    /// Drives the 2 s launch gate of sessions in git folders; never fired unless a test does.
+    let gateSleeper = ManualSleeper()
+    let environmentGate: EnvironmentGate
+    /// The archive store the next `makeModel()` uses.
+    var archiveStore: SessionArchiveStore
     private(set) var model: AppModel
     private var lastStamp: UInt64 = 0
 
-    init(live: Bool = false, store: WorkspaceStore = MemoryWorkspaceStore(), lister: FolderListing = FolderLister()) throws {
+    init(
+        live: Bool = false,
+        store: WorkspaceStore = MemoryWorkspaceStore(),
+        lister: FolderListing = FolderLister(),
+        archiveStore: SessionArchiveStore = TransientSessionArchiveStore(),
+        environmentGate: EnvironmentGate = EnvironmentGate(),
+        gitRunner: ErrorReportingCommandRunning = NotARepositoryGitRunner()
+    ) throws {
         // Short folder name: the socket path must stay below the 104 byte limit.
         let name = "stw-" + String(UUID().uuidString.prefix(8))
         root = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
@@ -83,24 +172,38 @@ final class AppHarness {
         ]
         self.store = store
         self.lister = lister
+        self.archiveStore = archiveStore
+        self.environmentGate = environmentGate
+        self.gitRunner = gitRunner
+        snapshotsRoot = root.appendingPathComponent("snapshots", isDirectory: true)
         files = SessionFiles(directory: root.appendingPathComponent("s").path)
         probeRunner = live ? SpawnCommandRunner() : RecordingRunner()
         model = Self.makeModel(
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
             runner: probeRunner, clock: clock, environment: environment,
-            sleepers: (sleeper, attentionSleeper, pauseSleeper),
-            attention: (notifier, badge, activity, urlOpener)
+            sleepers: (sleeper, attentionSleeper, pauseSleeper, changesSleeper, gateSleeper),
+            attention: (notifier, badge, activity, urlOpener),
+            archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
+            environmentGate: environmentGate
         )
     }
 
-    /// A new model on the same store and folders, as after an app restart.
+    /// A new model on the same stores and folders, as after an app restart.
     func makeModel() -> AppModel {
         Self.makeModel(
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
             runner: probeRunner, clock: clock, environment: environment,
-            sleepers: (sleeper, attentionSleeper, pauseSleeper),
-            attention: (notifier, badge, activity, urlOpener)
+            sleepers: (sleeper, attentionSleeper, pauseSleeper, changesSleeper, gateSleeper),
+            attention: (notifier, badge, activity, urlOpener),
+            archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
+            environmentGate: environmentGate
         )
+    }
+
+    /// Replaces the model without shutting the old one down (a crash); the caller has frozen the old archive.
+    func replaceModel() -> AppModel {
+        model = makeModel()
+        return model
     }
 
     private static func makeModel(
@@ -114,8 +217,11 @@ final class AppHarness {
         runner: CommandRunning,
         clock: TestClock,
         environment: [String: String],
-        sleepers: (probe: ManualSleeper, attention: ManualSleeper, pause: ManualSleeper),
-        attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: FakeAppActivity, opener: FakeURLOpener)
+        sleepers: (probe: ManualSleeper, attention: ManualSleeper, pause: ManualSleeper, changes: ManualSleeper,
+                   gate: ManualSleeper),
+        attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: FakeAppActivity, opener: FakeURLOpener),
+        archive: (store: SessionArchiveStore, sleeper: ManualSleeper, snapshotsRoot: URL, git: ErrorReportingCommandRunning),
+        environmentGate: EnvironmentGate
     ) -> AppModel {
         AppModel(
             files: files,
@@ -128,10 +234,19 @@ final class AppHarness {
             folderScanner: scanner,
             folderLister: lister,
             timeZone: timeZone,
-            loadEnvironment: { environment },
+            archiveStore: archive.store,
+            snapshotsRoot: archive.snapshotsRoot,
+            gitRunner: archive.git,
+            loadEnvironment: {
+                await environmentGate.wait()
+                return environment
+            },
             probeSleep: sleepers.probe.sleep,
             attentionSleep: sleepers.attention.sleep,
             pauseSleep: sleepers.pause.sleep,
+            archiveSleep: archive.sleeper.sleep,
+            changesSleep: sleepers.changes.sleep,
+            launchGateSleep: sleepers.gate.sleep,
             notifier: attention.notifier,
             dockBadge: attention.badge,
             appActivity: attention.activity,
@@ -264,7 +379,12 @@ final class AppHarness {
     }
 
     func writeAgents(_ entries: [(pid: Int32, status: String)]) throws {
-        let objects = entries.map { ["pid": Int($0.pid), "sessionId": "stub", "status": $0.status] as [String: Any] }
+        try writeAgents(entries.map { (pid: $0.pid, sessionID: "stub", status: $0.status) })
+    }
+
+    /// The agents list `claude agents --json` answers, with the Claude session id of each process.
+    func writeAgents(_ entries: [(pid: Int32, sessionID: String, status: String)]) throws {
+        let objects = entries.map { ["pid": Int($0.pid), "sessionId": $0.sessionID, "status": $0.status] as [String: Any] }
         let data = try JSONSerialization.data(withJSONObject: objects)
         try data.write(to: agentsFile, options: .atomic)
     }
@@ -312,9 +432,13 @@ func withHarness(
     live: Bool = false,
     store: WorkspaceStore = MemoryWorkspaceStore(),
     lister: FolderListing = FolderLister(),
+    archiveStore: SessionArchiveStore = TransientSessionArchiveStore(),
+    gitRunner: ErrorReportingCommandRunning = NotARepositoryGitRunner(),
     _ body: (AppHarness) async throws -> Void
 ) async throws {
-    let harness = try AppHarness(live: live, store: store, lister: lister)
+    let harness = try AppHarness(
+        live: live, store: store, lister: lister, archiveStore: archiveStore, gitRunner: gitRunner
+    )
     do {
         try await harness.start()
         try await body(harness)

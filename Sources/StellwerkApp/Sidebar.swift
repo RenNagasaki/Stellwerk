@@ -1,7 +1,8 @@
 import StellwerkCore
 import SwiftUI
 
-/// Left sidebar: open count, account limits, New session, search, sort, sections of session rows, New group.
+/// Left sidebar: open count, account limits, New session, search, sort, sections of session rows, New group,
+/// History.
 struct SessionSidebar: View {
     let model: AppModel
     @FocusState private var searchFocused: Bool
@@ -65,6 +66,23 @@ struct SessionSidebar: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 8)
+
+            Button {
+                model.showMainScreen(.history)
+            } label: {
+                Label(L10n.string("sidebar.history"), systemImage: "clock.arrow.circlepath")
+                    .font(.system(size: 13))
+                    .foregroundStyle(model.mainScreen == .history ? Theme.text : Theme.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .padding(.leading, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(model.mainScreen == .history ? Theme.selectedRow : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(model.mainScreen == .history ? .isSelected : [])
         }
         .padding(.horizontal, 8)
         .padding(.top, 12)

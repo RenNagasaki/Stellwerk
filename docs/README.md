@@ -35,6 +35,9 @@ mode/model switcher drawn inside it are not built. A per-model weekly limit is n
 sessions. Open sessions keep running where they are." instead of the design's "existing sessions and groups stay
 unchanged", because Save can rescan folder groups and switches the usage display at once. Notifications and the "Waiting for
 you" list offer only "Open" (no allow, deny or answer buttons): Claude Code's terminal stays the only place to answer.
+The changes view is read-only: it offers "Open in editor" but not the design's "Let Claude commit" (it would type into
+the terminal) or "Reset file" (it would write into the project). It shows all changes of the session's working tree,
+not only the session's own edits, and says so.
 
 ## System overview
 
@@ -47,6 +50,7 @@ flowchart LR
     Wrapper -->|Unix socket| App
     Wrapper -->|exec| UserStatus[user's own status line]
     App -->|claude agents --json| CLI
+    App -->|git: snapshot, diff, worktree add| Repo[user's git repos]
 ```
 
 ## Units
@@ -57,7 +61,10 @@ the status model (`Status/`), the bridge between helper and app (`Bridge/`), lau
 (`Launch/`), the attention rules (`Attention/`: waiting list order, limit reset and auto resume planner,
 notification policy), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
 sections, layouts, selection rules, settings, known projects and the store (`Workspace/`), and the read-only file
-system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`).
+system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`),
+the session archive and history rules (`History/`: session records, `sessions.json` store with its lock, day
+sections and filters) and git access (`Changes/`: git resolution, locating, snapshots in a private object folder,
+diffs and their parsers, own worktree planning and creation).
 
 **Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One window with a left sidebar (or rail), a main
 area in three arrangements (Tabs, Side by side, Overview) and a right group panel (or rail). `AppModel` owns the
@@ -67,7 +74,9 @@ persists groups, layouts, UI state, settings and known projects; `ActivityProbeS
 activity probe; `SessionController` owns one session and its current launch (launch token, terminal view, tracker); pause, resume,
 restart and relaunch end and start processes. `AttentionCenter` turns status changes into notifications, the Dock
 badge and auto resume after a limit; `Notifications.swift` holds the notifier (`UNUserNotificationCenter` only in an
-`.app` bundle), Dock badge and app activity behind protocols.
+`.app` bundle), Dock badge and app activity behind protocols. `SessionArchiveModel` keeps `sessions.json` up to date;
+the history screen (`HistoryScreen`) shows the history and the restore offer. `ChangesService` takes and compares
+snapshots for the changes sheet and the header totals; the worktree sheet moves a session into its own worktree.
 
 **stellwerk-bridge** (`Sources/StellwerkBridge/`): the helper in `Contents/Helpers/`. `hook` forwards a reduced hook
 payload to the app and always exits 0 silently; `statusline` forwards the status line JSON, then execs the user's own
@@ -109,6 +118,24 @@ binary) and the `en`/`de` string files.
 8. `AttentionCenter` applies `NotificationPolicy` to every status change: notifications only while the app is not
    active and per the settings switches, one shared limit notification; the Dock badge and the waiting list count
    the waiting sessions. A click on a notification reveals the session.
+9. `SessionArchiveModel` keeps `~/Library/Application Support/Stellwerk/sessions.json` (version 1, its own file; one
+   app instance holds `sessions.lock`, a second runs on a transient archive): the history (closed sessions, at most
+   500), the current run (rebuilt on every session event, saved 0.5 s after the last change and at the latest 2 s
+   after the first) and the restore offer (earlier runs, at most 50). Closing a session records it; at start the
+   current run of the last run becomes the offer and the history screen shows "Restore all / Select... / Discard".
+   History Resume and Restore start a new row whose first launch is `claude --resume <id> --settings <file>` through
+   the same `prepareLaunch` as every launch; an id that `claude agents --json` shows running outside Stellwerk is not
+   started.
+10. For a session in a git folder `ChangesService` locates the repo and takes a baseline before the PTY starts (at
+    most 2 s): `git add -A` and `write-tree` on a copy of the repo's index with the objects in
+    `Application Support/Stellwerk/snapshots/<id>` (repo objects as alternate; the repo's attributes, filters, lazy
+    fetch and split index switched off), so nothing in the project changes. The header totals and the changes sheet
+    compare a fresh snapshot with the baseline or with `HEAD` (`git diff --raw --numstat -z`, one file at a time for
+    the unified diff), debounced after write tools and `Stop`, only for sessions on screen.
+11. Two live sessions in the same working root that both called a write tool show a warning bar
+    (`WriteConflicts`). "Create own worktree" runs `git worktree add -b stellwerk/<name>
+    <parent>/<repo>.worktrees/<name> HEAD` (the repo's own hooks run as with a manual call), then relaunches the
+    session with `--resume` in the new folder and takes a new baseline. Folder scans skip `*.worktrees` folders.
 
 ## Where is what in the code
 
@@ -138,6 +165,11 @@ binary) and the `en`/`de` string files.
 | Context menus, dialogs, drag | `Sources/StellwerkApp/ContextMenus.swift`, `Sources/StellwerkApp/Dialogs.swift`, `Sources/StellwerkApp/SessionDrag.swift` |
 | Plus menu, new project dialog, settings, start screen, folder services | `Sources/StellwerkApp/PlusMenu.swift`, `Sources/StellwerkApp/NewProjectModel.swift`, `Sources/StellwerkApp/NewProjectSheet.swift`, `Sources/StellwerkApp/SettingsSheet.swift`, `Sources/StellwerkApp/StartScreen.swift`, `Sources/StellwerkApp/FolderServices.swift` |
 | Session, launches (pause, resume, restart), terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
+| Session records, archive and store, history sections and filters | `Sources/StellwerkCore/History/`, `Sources/StellwerkCore/Persistence/StoredFile.swift` (broken-file rename shared with the workspace store) |
+| Git resolution, locating, snapshots, diffs and parsers, worktree planning | `Sources/StellwerkCore/Changes/`, `Sources/StellwerkCore/Launch/CommandRunner.swift` (`ErrorReportingCommandRunning`) |
+| Write tools, same-folder conflicts | `Sources/StellwerkCore/Status/WriteTools.swift`, `Sources/StellwerkCore/Workspace/WriteConflicts.swift` |
+| Archive model, history screen, restore | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift` |
+| Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script and Info.plist | `tools/make-app.sh`, `Support/Info.plist` |
 | Tests | `Tests/StellwerkCoreTests/` (core), `Tests/StellwerkAppTests/` (app model and end to end with a stub `claude`) |

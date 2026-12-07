@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import StellwerkCore
 
-/// App-wide state: bridge server, login environment, the sessions in start order, selection, group membership
-/// and the persisted workspace. Bridge messages reach their session by launch token only, through `launchIndex`.
+/// App-wide state: bridge, login environment, sessions in start order, selection, membership, workspace and
+/// session archive. Bridge messages reach their session by launch token only, through `launchIndex`.
 @MainActor
 @Observable
 final class AppModel {
@@ -28,8 +28,27 @@ final class AppModel {
     /// A sidebar row or group header has keyboard focus; a newly shown terminal then leaves the focus there.
     var sidebarHoldsFocus = false
     var overviewOnlyWaiting = false
+    private(set) var mainScreen: MainScreen = .sessions
+    var historyFilter = HistoryFilter()
+    /// Record id -> pid of the process outside Stellwerk that runs its Claude session, from the last check.
+    private(set) var runningElsewhere: [String: Int32] = [:]
+    /// Same-folder warnings the user closed, per pair of session tokens.
+    private(set) var dismissedConflicts: Set<ConflictPair> = []
+    /// Sessions that were in a same-folder conflict at some point.
+    private(set) var everConflicted: Set<String> = []
+    /// The worktree sheet's state while it is open.
+    private(set) var worktreeMove: WorktreeMoveModel?
+    /// Sessions whose `git worktree add` runs now.
+    private(set) var creatingWorktree: Set<String> = []
+    /// Moves into a worktree that are pending or under way, by session token.
+    private(set) var moves: [String: WorktreeMoveInfo] = [:]
+    /// Notes under a session header after a cancelled move.
+    private(set) var moveNotices: [String: WorktreeMoveInfo] = [:]
 
     let workspace: WorkspaceModel
+    let archive: SessionArchiveModel
+    /// Where changes baselines keep their objects; never a project folder.
+    let snapshotsRoot: URL
     let split: SplitModel
     let homeDirectory: URL
     let folderLister: FolderListing
@@ -50,7 +69,11 @@ final class AppModel {
     @ObservationIgnored private let loadEnvironment: @Sendable () async -> [String: String]
     @ObservationIgnored private let probeSleep: ActivityProbeService.Sleep
     @ObservationIgnored private let pauseSleep: ActivityProbeService.Sleep
-    @ObservationIgnored private let urlOpener: URLOpening
+    @ObservationIgnored let urlOpener: URLOpening
+    @ObservationIgnored private let launchGateSleep: ActivityProbeService.Sleep
+    /// Set once at the end of `init`; its closures need `self`.
+    @ObservationIgnored private(set) var changes: ChangesService!
+    @ObservationIgnored let gitRunner: ErrorReportingCommandRunning
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var attention: AttentionCenter!
     @ObservationIgnored private var probe: ActivityProbeService?
@@ -73,10 +96,16 @@ final class AppModel {
         folderScanner: FolderScanning,
         folderLister: FolderListing,
         timeZone: TimeZone,
+        archiveStore: SessionArchiveStore,
+        snapshotsRoot: URL,
+        gitRunner: ErrorReportingCommandRunning,
         loadEnvironment: @escaping @Sendable () async -> [String: String] = { await LoginEnvironment.load() },
         probeSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         attentionSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         pauseSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        archiveSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        changesSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        launchGateSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         notifier: Notifying = Notifiers.forCurrentProcess(),
         dockBadge: DockBadging = DockBadge(),
         appActivity: AppActivity = ApplicationActivity(),
@@ -95,6 +124,10 @@ final class AppModel {
         self.probeSleep = probeSleep
         self.pauseSleep = pauseSleep
         self.urlOpener = urlOpener
+        self.snapshotsRoot = snapshotsRoot
+        self.gitRunner = gitRunner
+        self.launchGateSleep = launchGateSleep
+        archive = SessionArchiveModel(store: archiveStore, clock: clock, sleep: archiveSleep)
         let workspace = WorkspaceModel(store: workspaceStore)
         self.workspace = workspace
         split = SplitModel(workspace: workspace)
@@ -111,6 +144,13 @@ final class AppModel {
             resume: { [weak self] token in self?.autoResume(token) },
             reveal: { [weak self] token in self?.reveal(token) }
         ))
+        changes = ChangesService(
+            runner: gitRunner,
+            sleep: changesSleep,
+            snapshotsRoot: snapshotsRoot,
+            isVisible: { [weak self] token in self?.changesVisible(token) ?? false },
+            target: { [weak self] token in self?.changesTarget(token) }
+        )
     }
 
     // MARK: Lifecycle
@@ -118,6 +158,10 @@ final class AppModel {
     func start() {
         guard !started else { return }
         started = true
+        archive.update { $0.beginRun() }
+        if !archive.archive.restoreOffer.isEmpty {
+            mainScreen = .history
+        }
         startBridge()
         let probe = ActivityProbeService(
             runner: probeRunner,
@@ -136,11 +180,17 @@ final class AppModel {
             loginEnvironment = await loadEnvironment()
         }
         rescanFolderGroups()
+        pruneSnapshots(removeCurrent: true)
+        watchVisibility()
     }
 
-    /// Closes every session before the socket and settings files are removed, so no relaunch starts.
+    /// Writes the open sessions as the current run, then closes every session before the socket and settings
+    /// files are removed, so no relaunch starts. The archive is frozen, so late exits cannot overwrite it.
     func shutdown() {
         workspace.flush()
+        refreshCurrentRun()
+        archive.flush()
+        archive.freeze()
         probe?.stop()
         attention.shutdown()
         for session in sessions {
@@ -184,6 +234,7 @@ final class AppModel {
         guard controllers[token] != nil else { return }
         split.focus(token, shown: splitTokens)
         selectedToken = token
+        mainScreen = .sessions
     }
 
     func selectNext() {
@@ -220,9 +271,11 @@ final class AppModel {
         }
     }
 
-    /// Stops a live session and removes it; the next session in sidebar order is selected, else the previous.
+    /// Records the session in the history, then stops and removes it; the next session in sidebar order is
+    /// selected, else the previous.
     func close(_ token: String) {
         guard let session = controllers[token] else { return }
+        let record = record(of: session)
         let shown = split.anchorOrder(summaries: summaries, membership: membership)
         if selectedToken == token {
             selectedToken = WorkspaceSelection.afterClose(selected: token, order: visibleOrder)
@@ -233,6 +286,22 @@ final class AppModel {
         launchIndex = launchIndex.filter { $0.value != token }
         split.removeSession(token, membership: &membership, userNames: &userNames, shown: shown)
         attention.closed(token)
+        changes.forget(token)
+        dropConflicts(of: token)
+        everConflicted.remove(token)
+        moves[token] = nil
+        moveNotices[token] = nil
+        if sheet == .changes(token) || sheet == .worktree(token) {
+            sheet = nil
+            worktreeMove = nil
+        }
+        archive.update { archive in
+            if let record {
+                archive.close(record)
+            }
+        }
+        refreshCurrentRun()
+        pruneSnapshots()
     }
 
     enum OpenAs {
@@ -240,15 +309,17 @@ final class AppModel {
         case columnBeside
     }
 
-    /// Launches `claude` in `folder` in `group` as given. A new session must be on screen so its terminal gets a
-    /// window and its PTY starts.
+    /// Launches `claude` in `folder` in `group` as given; with `resume` the first launch continues that Claude
+    /// session. A new session must be on screen so its terminal gets a window and its PTY starts.
     @discardableResult
     func startSession(
         in folder: URL,
         group: GroupID?,
         userName: String? = nil,
         isIndependent: Bool = false,
-        openAs: OpenAs = .tab
+        openAs: OpenAs = .tab,
+        resume: ResumeRequest? = nil,
+        baseline: ChangesBaseline? = nil
     ) -> String? {
         guard let environment = loginEnvironment else { return nil }
         let token = UUID().uuidString.lowercased()
@@ -262,9 +333,15 @@ final class AppModel {
             bridge: { [weak self] in self?.bridgeAvailability ?? .unavailable("") },
             clock: clock,
             pauseSleep: pauseSleep,
+            changes: changes,
+            gateSleep: launchGateSleep,
+            initialResume: resume,
+            baseline: baseline,
             onEvent: { [weak self] event in self?.handle(event) }
         )
         let anchor = focusedPane
+        mainScreen = .sessions
+        defer { refreshCurrentRun() }
         controllers[token] = session
         launchIndex[token] = token
         sessions.append(session)
@@ -396,6 +473,22 @@ final class AppModel {
             launchIndex[launchToken] = sessionToken
         }
         attention.handle(event)
+        switch event {
+        case let .toolFinished(token, tool):
+            if WriteTools.names.contains(tool) {
+                changes.trigger(token)
+            }
+        case let .turnEnded(token):
+            changes.trigger(token)
+        case let .changesPrepared(token):
+            changes.reset(token)
+            pruneSnapshots()
+        case .statusChanged, .launched, .recordChanged:
+            break
+        }
+        noteConflicts()
+        settleMoves()
+        refreshCurrentRun()
     }
 
     private var bridgeAvailability: SessionController.Bridge {
@@ -556,6 +649,7 @@ final class AppModel {
     /// after the focused pane when it has none and shows its page; Overview opens it as a tab.
     func reveal(_ token: String) {
         guard controllers[token] != nil else { return }
+        mainScreen = .sessions
         switch workspace.state.arrangement {
         case .tabs:
             select(token)
@@ -728,6 +822,7 @@ final class AppModel {
         guard workspace.update({ $0.dissolveGroup(id, membership: &membership) }) else { return }
         self.membership = membership
         split.groupDissolved(id)
+        refreshCurrentRun()
     }
 
     /// Ungrouped and Independent both put the session back where its launch decided; a project session cannot
@@ -735,6 +830,7 @@ final class AppModel {
     @discardableResult
     func moveSession(_ token: String, to bucket: SessionBucket) -> Bool {
         guard let session = controllers[token] else { return false }
+        defer { refreshCurrentRun() }
         return workspace.state.moveSession(
             token, isIndependent: session.isIndependent, to: bucket, membership: &membership
         )
@@ -867,6 +963,7 @@ final class AppModel {
             userNames[token] = SessionNaming.userName(
                 current: userNames[token], renamedTo: name, shown: displayName(of: session)
             )
+            refreshCurrentRun()
         case let .group(id):
             guard workspace.update({ $0.renameGroup(id, to: name) }) else { return false }
         }
@@ -924,6 +1021,9 @@ final class AppModel {
         case settings
         case newProject
         case independent
+        case restoreSelection
+        case changes(String)
+        case worktree(String)
 
         var id: Self { self }
     }
@@ -948,8 +1048,231 @@ final class AppModel {
     /// A folder panel on top of the sheet keeps it open.
     func closeSheet() {
         guard !isPickingFolder else { return }
+        if case .worktree? = sheet, worktreeMove?.isCreating == true { return }
         sheet = nil
         newProject = nil
+        worktreeMove = nil
+        changes.closeSheet()
+    }
+
+    // MARK: History and restore
+
+    enum MainScreen: Hashable {
+        case sessions
+        case history
+    }
+
+    func showMainScreen(_ screen: MainScreen) {
+        mainScreen = screen
+    }
+
+    /// The session as the archive keeps it now; nil for a session that never got a prompt.
+    private func record(of session: SessionController) -> SessionRecord? {
+        session.record(
+            name: displayName(of: session),
+            groupID: groupID(of: session.token),
+            userName: userNames[session.token],
+            now: clock()
+        )
+    }
+
+    /// The archive's current run follows the open sessions in start order.
+    private func refreshCurrentRun() {
+        let records = sessions.compactMap(record(of:))
+        archive.update { $0.currentRun = records }
+    }
+
+    var history: [SessionRecord] { archive.archive.history }
+
+    var restoreOffer: [SessionRecord] { archive.archive.restoreOffer }
+
+    /// Day sections of the filtered history in the app's time zone.
+    var historySections: [HistorySection] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        calendar.locale = .current
+        return HistorySections.make(records: history, filter: historyFilter, now: clock(), calendar: calendar)
+    }
+
+    /// Why a record cannot be started now; nil when Resume or Start new applies.
+    func historyBlock(of record: SessionRecord) -> HistoryBlock? {
+        if !folderLister.exists(URL(fileURLWithPath: record.folder, isDirectory: true)) {
+            return .folderMissing
+        }
+        if let pid = runningElsewhere[record.id] {
+            return .runningElsewhere(pid: pid)
+        }
+        return nil
+    }
+
+    func historyAction(of record: SessionRecord) -> HistoryRowAction {
+        if let block = historyBlock(of: record) {
+            return .blocked(block)
+        }
+        return record.resumeSessionID == nil ? .startNew : .resume
+    }
+
+    /// Labels of the history's project folders, unique among them.
+    var historyProjectLabels: [String: String] {
+        ProjectLabels.make(history.filter { !$0.isIndependent }.map(\.folder))
+    }
+
+    /// The project filter's choices: the history's project folders by label.
+    var historyProjects: [(path: String, label: String)] {
+        historyProjectLabels.map { path, label in (path: path, label: label) }
+            .sorted { lhs, rhs in
+                switch lhs.label.localizedStandardCompare(rhs.label) {
+                case .orderedAscending: true
+                case .orderedDescending: false
+                case .orderedSame: lhs.path < rhs.path
+                }
+            }
+    }
+
+    /// The open session whose current Claude session id is `id`.
+    func openSession(forClaudeSession id: String?) -> String? {
+        guard let id else { return nil }
+        return sessions.first { $0.tracker?.currentSessionID == id }?.token
+    }
+
+    /// Resume of a history entry: an id open in a row only reveals that row; an id that runs outside Stellwerk is
+    /// not started. Otherwise a new row continues the Claude session and the entry leaves the history.
+    func resumeFromHistory(_ id: String) async {
+        guard canStartSession, let record = history.first(where: { $0.id == id }) else { return }
+        if let open = openSession(forClaudeSession: record.resumeSessionID) {
+            reveal(open)
+            return
+        }
+        guard record.resumeSessionID != nil, historyBlock(of: record) != .folderMissing else { return }
+        isStarting = true
+        defer { isStarting = false }
+        let elsewhere = await checkRunningElsewhere([record])
+        guard elsewhere[record.id] == nil, let token = start(record, resume: true) else { return }
+        archive.update { _ = $0.takeFromHistory(id: id) }
+        reveal(token)
+        pruneSnapshots()
+    }
+
+    /// A plain launch in the entry's folder, for an entry without a resumable id; the entry leaves the history.
+    func startNewFromHistory(_ id: String) {
+        guard canStartSession, let record = history.first(where: { $0.id == id }),
+              historyBlock(of: record) != .folderMissing,
+              let token = start(record, resume: false)
+        else { return }
+        archive.update { _ = $0.takeFromHistory(id: id) }
+        reveal(token)
+        pruneSnapshots()
+    }
+
+    func removeFromHistory(_ id: String) {
+        archive.update { $0.removeFromHistory(id: id) }
+        runningElsewhere[id] = nil
+        pruneSnapshots()
+    }
+
+    func restoreAll() async {
+        await restore(ids: Set(restoreOffer.map(\.id)))
+    }
+
+    /// Starts the chosen offer records in order like a history Resume and selects the first. Missing folders and
+    /// records not chosen move to the history; records running elsewhere or not started stay in the offer.
+    func restore(ids: Set<String>) async {
+        guard canStartSession else { return }
+        isStarting = true
+        defer { isStarting = false }
+        let chosen = restoreOffer.filter { ids.contains($0.id) }
+        let elsewhere = await checkRunningElsewhere(chosen)
+        var started: Set<String> = []
+        var kept: Set<String> = []
+        var first: String?
+        for record in chosen {
+            if historyBlock(of: record) == .folderMissing {
+                continue
+            }
+            if elsewhere[record.id] != nil {
+                kept.insert(record.id)
+                continue
+            }
+            if let open = openSession(forClaudeSession: record.resumeSessionID) {
+                started.insert(record.id)
+                first = first ?? open
+                continue
+            }
+            guard let token = start(record, resume: true) else {
+                kept.insert(record.id)
+                continue
+            }
+            started.insert(record.id)
+            first = first ?? token
+        }
+        archive.update { archive in
+            archive.restored(ids: started)
+            archive.discardOffer(keeping: kept)
+        }
+        for id in started {
+            runningElsewhere[id] = nil
+        }
+        if let first {
+            reveal(first)
+        }
+        pruneSnapshots()
+    }
+
+    /// Moves every offer record to the history.
+    func discardOffer() {
+        guard canStartSession else { return }
+        archive.update { $0.discardOffer() }
+        pruneSnapshots()
+    }
+
+    func openRestoreSelection() {
+        guard canStartSession, !isModalActive, !restoreOffer.isEmpty else { return }
+        sheet = .restoreSelection
+    }
+
+    /// The restore sheet's choice: the sheet closes, then the chosen records start.
+    func confirmRestoreSelection(_ ids: Set<String>) async {
+        guard sheet == .restoreSelection else { return }
+        sheet = nil
+        await restore(ids: ids)
+    }
+
+    /// Starts a record in its folder, group (gone: Ungrouped or Independent), user name and independent flag;
+    /// `resume` continues its Claude session when it has an id and keeps its baseline.
+    private func start(_ record: SessionRecord, resume: Bool) -> String? {
+        startSession(
+            in: URL(fileURLWithPath: record.folder, isDirectory: true),
+            group: record.groupID,
+            userName: record.userName,
+            isIndependent: record.isIndependent,
+            resume: resume ? record.resumeSessionID.map { ResumeRequest(sessionID: $0) } : nil,
+            baseline: resume ? record.baseline : nil
+        )
+    }
+
+    /// One `claude agents --json` before resumed starts: record id -> pid of a process outside Stellwerk that
+    /// runs the record's Claude session. When the probe fails the resume proceeds (empty result).
+    private func checkRunningElsewhere(_ records: [SessionRecord]) async -> [String: Int32] {
+        let candidates = records.filter { $0.resumeSessionID != nil }
+        guard !candidates.isEmpty, let environment = loginEnvironment,
+              let claude = LaunchCommand.resolve("claude", searchPath: environment["PATH"] ?? "")
+        else { return [:] }
+        let runner = probeRunner
+        let output = await Task.detached(priority: .userInitiated) {
+            runner.run(
+                executable: claude, arguments: ["agents", "--json"], environment: environment, timeout: AgentActivity.timeout
+            )
+        }.value
+        guard let output, output.exitStatus == 0, let entries = AgentActivity.parse(output.stdout) else { return [:] }
+        let own = Set(sessions.compactMap { $0.probeTarget?.pid })
+        var result: [String: Int32] = [:]
+        for record in candidates {
+            if let entry = entries.first(where: { $0.sessionID == record.resumeSessionID && !own.contains($0.pid) }) {
+                result[record.id] = entry.pid
+            }
+            runningElsewhere[record.id] = result[record.id]
+        }
+        return result
     }
 
     // MARK: Known projects
@@ -1072,6 +1395,12 @@ struct LimitNotice: Equatable {
     let autoResume: AutoResume?
 }
 
+/// Why a history or offer record cannot start now.
+enum HistoryBlock: Equatable {
+    case folderMissing
+    case runningElsewhere(pid: Int32)
+}
+
 /// One row of the "Waiting for you" list.
 struct WaitingRow: Equatable, Identifiable {
     let token: String
@@ -1094,4 +1423,390 @@ struct PlusMenuProject: Equatable, Identifiable {
     let isMissing: Bool
 
     var id: String { path }
+}
+
+// MARK: - Changes, same-folder conflicts and worktree moves
+
+extension AppModel {
+    // MARK: Changes
+
+    /// Whether a session's changes can be shown, and if not, why.
+    func changesAvailability(of token: String) -> ChangesAvailability {
+        guard let session = controllers[token], let located = session.gitLocation else { return .locating }
+        switch located {
+        case let .repo(location):
+            return .repo(location)
+        case .notRepository:
+            return .outsideGit
+        case .gitUnavailable:
+            return Self.hasGitEntry(above: session.folder.path) ? .unavailable(located) : .outsideGit
+        case .refused, .gitTooOld, .filtersInInfoAttributes:
+            return .unavailable(located)
+        }
+    }
+
+    /// The header button and the context menu item: hidden or disabled outside git.
+    func hasChangesView(_ token: String) -> Bool {
+        switch changesAvailability(of: token) {
+        case .repo, .unavailable: true
+        case .locating, .outsideGit: false
+        }
+    }
+
+    /// Cmd+D: the selected session, while no sheet is open.
+    var canViewSelectedChanges: Bool {
+        guard let selectedToken, mainScreen == .sessions, !isModalActive else { return false }
+        return hasChangesView(selectedToken)
+    }
+
+    func viewSelectedChanges() {
+        guard canViewSelectedChanges, let selectedToken else { return }
+        openChanges(selectedToken)
+    }
+
+    /// The changes sheet starts with "Since session start" when the session has a baseline.
+    func openChanges(_ token: String) {
+        guard !isModalActive, hasChangesView(token), let session = controllers[token] else { return }
+        sheet = .changes(token)
+        changes.openSheet(token, base: session.baseline == nil ? .lastCommit : .sessionStart)
+    }
+
+    /// Opens a changed file with the plain text app; folders and bundles are revealed in Finder. A deleted file
+    /// has nothing to open.
+    func openInEditor(_ change: FileChange, of token: String) {
+        guard change.change != .deleted, let location = controllers[token]?.repoLocation else { return }
+        let url = URL(fileURLWithPath: location.toplevel, isDirectory: true).appendingPathComponent(change.path)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return }
+        if isDirectory.boolValue {
+            urlOpener.revealInFinder(url)
+        } else {
+            urlOpener.openInTextEditor(url)
+        }
+    }
+
+    /// Sessions whose terminal is on screen: the selected tab, or the shown side-by-side page.
+    var sessionsOnScreen: Set<String> {
+        guard mainScreen == .sessions, loginEnvironment != nil else { return [] }
+        switch workspace.state.arrangement {
+        case .tabs:
+            return selectedToken.map { [$0] } ?? []
+        case .sideBySide:
+            let pages = splitPages
+            return pages.isEmpty ? [] : Set(pages[splitPageIndex])
+        case .overview:
+            return []
+        }
+    }
+
+    func changesVisible(_ token: String) -> Bool {
+        sessionsOnScreen.contains(token)
+    }
+
+    func changesTarget(_ token: String) -> ChangesService.Target? {
+        guard let session = controllers[token], case let .repo(location)? = session.gitLocation,
+              let environment = loginEnvironment
+        else { return nil }
+        return ChangesService.Target(
+            location: location, baseline: session.baseline, baselineFailed: session.baselineFailed,
+            environment: environment, hasSignals: session.signalsHint == nil
+        )
+    }
+
+    /// Tells the changes service whenever the sessions on screen change.
+    func watchVisibility() {
+        withObservationTracking {
+            _ = sessionsOnScreen
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                changes.visibilityChanged(onScreen: sessionsOnScreen)
+                watchVisibility()
+            }
+        }
+    }
+
+    /// Keeps snapshot folders of open sessions, of the archive and of snapshots in progress.
+    func pruneSnapshots(removeCurrent: Bool = false) {
+        let changes = changes!
+        Task { [weak self] in
+            await changes.prune(keep: { [weak self] in self?.snapshotIDsInUse }, removeCurrent: removeCurrent)
+        }
+    }
+
+    var snapshotIDsInUse: Set<String> {
+        Set(sessions.compactMap(\.baseline?.snapshotID)).union(archive.archive.snapshotIDsInUse)
+    }
+
+    private static func hasGitEntry(above folder: String) -> Bool {
+        var current = ProjectPath.standardize(folder)
+        while true {
+            if FileManager.default.fileExists(atPath: (current as NSString).appendingPathComponent(".git")) {
+                return true
+            }
+            let parent = (current as NSString).deletingLastPathComponent
+            if parent == current || parent.isEmpty { return false }
+            current = parent
+        }
+    }
+
+    // MARK: Same-folder conflicts
+
+    /// Live sessions with signals that wrote in the same working root; token -> the others in start order.
+    var conflicts: [String: [String]] {
+        WriteConflicts.detect(sessions.filter { $0.signalsHint == nil }.map { session in
+            ConflictInput(
+                token: session.token,
+                workingRoot: session.workingRoot,
+                isLive: session.processRunning,
+                hadWriteCall: session.tracker?.hadWriteCall ?? false
+            )
+        })
+    }
+
+    /// The conflicts of a session the user has not closed.
+    func shownConflicts(of token: String) -> [String] {
+        (conflicts[token] ?? []).filter { !dismissedConflicts.contains(ConflictPair(token, $0)) }
+    }
+
+    /// The sidebar row's warning mark: shown while the session's bar shows a conflict.
+    func showsConflictMark(_ token: String) -> Bool {
+        !shownConflicts(of: token).isEmpty
+    }
+
+    /// Hides the bar for every pair it shows now, until one of the two closes or moves.
+    func dismissConflicts(of token: String) {
+        for other in shownConflicts(of: token) {
+            dismissedConflicts.insert(ConflictPair(token, other))
+        }
+    }
+
+    /// What the bar of a session says: the other sessions' names and "project, branch".
+    func conflictNotice(of token: String) -> ConflictNotice? {
+        let others = shownConflicts(of: token).compactMap { controllers[$0] }
+        guard !others.isEmpty, let session = controllers[token] else { return nil }
+        var place = [projectLabel(of: summary(of: session), labels: projectLabels)]
+        if let location = session.repoLocation {
+            place.append(location.branch ?? L10n.string("conflict.detached"))
+        }
+        return ConflictNotice(names: others.map(displayName(of:)), place: place.joined(separator: ", "))
+    }
+
+    fileprivate func dropConflicts(of token: String) {
+        dismissedConflicts = dismissedConflicts.filter { !$0.contains(token) }
+    }
+
+    fileprivate func noteConflicts() {
+        let current = Set(conflicts.keys)
+        if !current.isSubset(of: everConflicted) {
+            everConflicted.formUnion(current)
+        }
+    }
+
+    // MARK: Own worktree
+
+    /// Whether "Move into own worktree" applies now: a git folder with a commit whose repo root is neither home
+    /// nor `/`, an idle or ended process, no pending pause or move.
+    func worktreeAvailability(of token: String) -> WorktreeAvailability {
+        guard let session = controllers[token], !session.isClosed, let location = session.repoLocation,
+              location.hasCommit,
+              location.repoRoot != "/", location.repoRoot != ProjectPath.standardize(homeDirectory.path)
+        else { return .unavailable }
+        if session.pausePending || session.movingTo != nil || creatingWorktree.contains(token) {
+            return .busy
+        }
+        guard session.processRunning else { return .available }
+        if session.signalsHint != nil { return .busy }
+        switch session.status {
+        case .waiting: return .waiting
+        case .running: return .busy
+        case .done, .paused, .error, .limit: return .available
+        }
+    }
+
+    func openMoveToWorktree(_ token: String) {
+        guard !isModalActive, worktreeAvailability(of: token) == .available, let session = controllers[token] else {
+            return
+        }
+        worktreeMove = WorktreeMoveModel(app: self, token: token, name: WorktreePlanner.slug(displayName(of: session)))
+        sheet = .worktree(token)
+    }
+
+    /// Path and branch the worktree would get for `name`.
+    func planWorktree(_ token: String, name: String?) async -> Result<WorktreePlan, WorktreeMoveFailure> {
+        guard let session = controllers[token], let location = session.repoLocation else {
+            return .failure(.notAvailable)
+        }
+        let tool: GitTool
+        switch await gitTool() {
+        case let .success(found): tool = found
+        case let .failure(failure): return .failure(failure)
+        }
+        let sessionName = displayName(of: session)
+        let home = homeDirectory.path
+        return await Task.detached(priority: .userInitiated) {
+            WorktreePlanner.plan(
+                sessionName: sessionName, requested: name, location: location, home: home,
+                pathExists: { FileManager.default.fileExists(atPath: $0) },
+                branchExists: { WorktreeCreator(git: tool).branchExists($0, location: location) }
+            ).mapError(WorktreeMoveFailure.plan)
+        }.value
+    }
+
+    /// Creates the worktree, then moves the session: an idle or ended one relaunches there at once, one that
+    /// became busy meanwhile at the end of its turn. On failure the session is untouched.
+    @discardableResult
+    func moveToWorktree(_ token: String, name: String?) async -> Result<URL, WorktreeMoveFailure> {
+        guard worktreeAvailability(of: token) == .available, let location = controllers[token]?.repoLocation else {
+            return .failure(.notAvailable)
+        }
+        creatingWorktree.insert(token)
+        defer { creatingWorktree.remove(token) }
+        let plan: WorktreePlan
+        switch await planWorktree(token, name: name) {
+        case let .success(planned): plan = planned
+        case let .failure(failure): return .failure(failure)
+        }
+        let tool: GitTool
+        switch await gitTool() {
+        case let .success(found): tool = found
+        case let .failure(failure): return .failure(failure)
+        }
+        let created = await Task.detached(priority: .userInitiated) {
+            WorktreeCreator(git: tool).create(plan: plan, location: location)
+        }.value
+        let folder: URL
+        switch created {
+        case let .success(path): folder = URL(fileURLWithPath: path, isDirectory: true)
+        case let .failure(failure): return .failure(.create(failure))
+        }
+        guard let session = controllers[token], !session.isClosed else {
+            return .failure(.sessionClosed(plan))
+        }
+        dropConflicts(of: token)
+        moveNotices[token] = nil
+        moves[token] = WorktreeMoveInfo(path: plan.path, branch: plan.branch, folder: ProjectPath.standardize(folder.path))
+        if session.pausePending {
+            session.cancelPause()
+        }
+        let turnRuns: Bool = switch session.status {
+        case .running, .waiting: true
+        case .done, .paused, .error, .limit: false
+        }
+        if session.processRunning, turnRuns {
+            session.relaunchAfterTurn(folder: folder)
+        } else {
+            session.relaunch(folder: folder)
+        }
+        if sheet == .worktree(token) {
+            sheet = nil
+            worktreeMove = nil
+        }
+        settleMoves()
+        return .success(folder)
+    }
+
+    /// Cancel of "Moving after this turn": the session stays, the worktree and its branch are kept.
+    func cancelPendingMove(_ token: String) {
+        controllers[token]?.cancelPendingMove()
+        settleMoves()
+    }
+
+    func dismissMoveNotice(_ token: String) {
+        moveNotices[token] = nil
+    }
+
+    /// A move is done once the session runs in its new folder; a move that waits for nothing any more was
+    /// cancelled and leaves a note.
+    fileprivate func settleMoves() {
+        for (token, move) in moves {
+            guard let session = controllers[token] else {
+                moves[token] = nil
+                continue
+            }
+            if ProjectPath.standardize(session.folder.path) == move.folder {
+                moves[token] = nil
+                dropConflicts(of: token)
+            } else if session.movingTo == nil {
+                moves[token] = nil
+                moveNotices[token] = move
+            }
+        }
+    }
+
+    private func gitTool() async -> Result<GitTool, WorktreeMoveFailure> {
+        guard let environment = loginEnvironment else { return .failure(.notAvailable) }
+        switch await changes.git(environment: environment) {
+        case let .ready(tool): return .success(tool)
+        case .unavailable: return .failure(.gitUnavailable)
+        case let .tooOld(version): return .failure(.gitTooOld(version))
+        }
+    }
+}
+
+struct ConflictNotice: Equatable {
+    let names: [String]
+    /// "project, branch" ("detached" without a branch); only the project outside git.
+    let place: String
+
+    /// Three or more sessions name all others.
+    @MainActor
+    var text: String {
+        if names.count == 1 {
+            return L10n.format("conflict.one", names[0], place)
+        }
+        let quoted = names.map { L10n.format("conflict.quoted", $0) }.joined(separator: ", ")
+        return L10n.format("conflict.many", L10n.plural("conflict.others", names.count), place, quoted)
+    }
+}
+
+/// Two session tokens in a fixed order.
+struct ConflictPair: Hashable {
+    let first: String
+    let second: String
+
+    init(_ one: String, _ other: String) {
+        (first, second) = one < other ? (one, other) : (other, one)
+    }
+
+    func contains(_ token: String) -> Bool {
+        first == token || second == token
+    }
+}
+
+enum ChangesAvailability: Equatable {
+    case locating
+    case outsideGit
+    case repo(GitLocation)
+    /// A git folder whose changes cannot be computed: git refused it, is too old or missing, or the repo
+    /// configures filters in `info/attributes`.
+    case unavailable(GitLocateResult)
+}
+
+enum WorktreeAvailability: Equatable {
+    case available
+    /// Claude Code waits for an answer; the hint says to answer first.
+    case waiting
+    /// A turn runs, or a pause or move is pending.
+    case busy
+    /// No git folder with a commit, or the repo root is home or `/`.
+    case unavailable
+}
+
+enum WorktreeMoveFailure: Error, Equatable {
+    case notAvailable
+    case gitUnavailable
+    case gitTooOld(String)
+    case plan(WorktreePlanError)
+    case create(WorktreeCreateFailure)
+    /// The session closed while the worktree was created; the worktree stays.
+    case sessionClosed(WorktreePlan)
+}
+
+/// A worktree a session moves or moved into.
+struct WorktreeMoveInfo: Equatable {
+    let path: String
+    let branch: String
+    /// The folder the session continues in (standardized).
+    let folder: String
 }

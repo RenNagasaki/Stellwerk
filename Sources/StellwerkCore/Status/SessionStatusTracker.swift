@@ -38,6 +38,14 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public private(set) var endedBy: EndCause?
     /// The turn ended by a usage limit instead of a `Stop` hook, so continuing it makes sense after the reset.
     public private(set) var limitInterruptedTurn = false
+    /// A write tool was called or asked for in this launch.
+    public private(set) var hadWriteCall = false
+    /// The last non-question tool of the current turn; kept when the turn is cut, cleared by `Stop` and a prompt.
+    public private(set) var lastTool: SessionActivity?
+    /// First non-empty line of the last `Stop` answer; kept until the next `Stop`.
+    public private(set) var lastAnswer: String?
+    /// The process ended by a requested stop while a turn was running or waiting.
+    public private(set) var stoppedDuringTurn = false
 
     public var pauseDue: Bool {
         guard pausePending, processRunning else { return false }
@@ -121,6 +129,10 @@ public struct SessionStatusTracker: Equatable, Sendable {
         clearTurn()
         clearLimitInterruption()
         if stopRequested {
+            switch status {
+            case .running, .waiting: stoppedDuringTurn = true
+            case .done, .limit, .error, .paused: break
+            }
             endedBy = .stop
             status = .done
             lastActivity = nil
@@ -158,6 +170,13 @@ public struct SessionStatusTracker: Equatable, Sendable {
         if case .sessionStart = event.kind {
             sawSessionStart = true
         }
+        // A write that arrives out of order still happened.
+        switch event.kind {
+        case let .preToolUse(tool, _), let .permissionRequest(tool, _):
+            if WriteTools.names.contains(tool) { hadWriteCall = true }
+        default:
+            break
+        }
         if let lastStamp, stamp < lastStamp { return }
         lastStamp = stamp
 
@@ -171,6 +190,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
             turnStartedAt = now
             status = .running
             lastActivity = nil
+            lastTool = nil
         case let .preToolUse(tool, summary):
             if let id = event.toolUseID {
                 openCalls.append(OpenCall(id: id, tool: tool))
@@ -179,6 +199,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
                 addWait(key: event.toolUseID ?? tool, reason: .question, summary: summary)
             } else {
                 turnLastTool = .tool(name: tool, summary: summary)
+                lastTool = turnLastTool
             }
             settleAfterToolEvent()
         case let .permissionRequest(tool, summary):
@@ -213,7 +234,9 @@ public struct SessionStatusTracker: Equatable, Sendable {
             clearTurn()
             clearLimitInterruption()
             status = .done
-            lastActivity = message.flatMap(Self.answer(from:)).map(SessionActivity.answer)
+            lastAnswer = message.flatMap(Self.answer(from:))
+            lastActivity = lastAnswer.map(SessionActivity.answer)
+            lastTool = nil
         case let .stopFailure(reason, details, message):
             clearTurn()
             limitInterruptedTurn = reason == .rateLimit || turnExhaustedReset != nil

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 import UserNotifications
 
 enum NotificationAuthorization: Equatable, Sendable {
@@ -187,11 +188,26 @@ final class ApplicationActivity: AppActivity {
 @MainActor
 protocol URLOpening: AnyObject {
     func open(_ url: URL)
+    /// Opens a file with the default app for plain text.
+    func openInTextEditor(_ url: URL)
+    func revealInFinder(_ url: URL)
 }
 
 @MainActor
 final class WorkspaceURLOpener: URLOpening {
     func open(_ url: URL) {
         NSWorkspace.shared.open(url)
+    }
+
+    func openInTextEditor(_ url: URL) {
+        guard let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText) else {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func revealInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 }

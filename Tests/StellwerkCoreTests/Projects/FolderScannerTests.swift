@@ -108,6 +108,20 @@ struct FolderScannerTests {
         #expect(scanner.scan(mainFolder: tree.url("main"), home: tree.url("home")) == .scanned([], complete: true))
     }
 
+    @Test func worktreesFoldersAreNeverGroups() throws {
+        let tree = try TempTree()
+        defer { tree.remove() }
+        try tree.repo("main/app")
+        try tree.file("main/app.worktrees/fix/.git", "gitdir: ../../app/.git/worktrees/fix\n")
+        try tree.file("main/app.worktrees/other/.git", "gitdir: ../../app/.git/worktrees/other\n")
+        try tree.repo("main/nested/lib.worktrees/x/r")
+        try tree.repo("main/work/alpha")
+
+        let result = scanner.scan(mainFolder: tree.url("main"), home: tree.url("home"))
+
+        #expect(result == .scanned(groups(tree, [("main/work", 1)]), complete: true))
+    }
+
     @Test func symlinkedMainFolderReturnsStandardizedPaths() throws {
         let tree = try TempTree()
         defer { tree.remove() }

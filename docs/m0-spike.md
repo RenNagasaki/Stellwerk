@@ -44,6 +44,12 @@ Only documented mechanisms are used: hooks, the status line command, CLI flags.
 
 - Resume (M4): `claude --resume <Claude session id> --settings <new json> [-- <prompt>]`, a new launch token per
   launch; never with `--session-id` (refused).
+- History and restore (M5): a new row whose first launch is `claude --resume <id> --settings <new json>` (same launch
+  path); not started when `claude agents --json` shows the id running elsewhere (a second process is allowed).
+- Changes (M5): baseline and fresh snapshots as git trees in Stellwerk's own object folder (repo objects as
+  alternate, a copy of the repo's index, attributes, filters, lazy fetch and split index off); nothing in the
+  project changes in content. Own worktree: `git worktree add -b stellwerk/<name> <parent>/<repo>.worktrees/<name>
+  HEAD`, then `--resume` from the new folder.
 - Launch: `claude --session-id <uuid> --settings <generated json>` in the session's cwd, inside an embedded
   terminal view (SwiftTerm), with the user's login environment. The generated settings add report-only hooks (exec
   form) and the status line wrapper. Without a working bridge (no helper or socket) `claude` starts without
@@ -128,6 +134,27 @@ logged through a `--settings` file; `claude agents --json` polled every ~0.27 s;
 | Notifications for an ad hoc signed bundle (`UNUserNotificationCenter`) | Inside a temp folder (`$TMPDIR`): refused at once without a prompt ("Notifications are not allowed for this application"). The same bundle in a normal folder: the system asks, after "Allow" the banner shows; after re-signing a rebuild whose source change was only a comment the permission stayed (`authorized`, no new prompt). Whether a rebuild with a changed binary keeps it is not confirmed. | probe app log, developer confirmed prompt and banner |
 | Usage limit (`StopFailure` `rate_limit`, status line during a turn that hits the limit) | **Not checkable** without hitting a limit (M6 task). | - |
 | Dialog before a resume prompt of a very long session | **Not checkable** cheaply (needs a session above the context threshold); the auto resume launch shows any such dialog in the terminal and the user answers it. | - |
+
+## M5 T0 (2026-12-07)
+
+Claude Code 2.1.337 (model haiku) driven in a PTY from a temp folder, hooks logged through a `--settings` file;
+git 2.54.0 (Apple, Command Line Tools) and 2.55.0. Snapshot = the Shared design of the M5 plan: temporary copy of the
+repo's index, `GIT_OBJECT_DIRECTORY` in a private folder with the repo's objects as alternate, `add -A` and
+`write-tree` with `GIT_ATTR_SOURCE=<empty tree>`, `GIT_ATTR_NOSYSTEM=1`, `GIT_NO_LAZY_FETCH=1`, `GIT_OPTIONAL_LOCKS=0`
+and `core.fsmonitor/untrackedCache/splitIndex/autocrlf/safecrlf` off.
+
+| Question | Result | Evidence |
+|---|---|---|
+| `--resume <id>` from a new sibling worktree (`git worktree add -b stellwerk/probe ../proj.worktrees/probe HEAD`) | Works: no trust dialog (the worktree of an already trusted repo), `SessionStart` `source=resume`, same `session_id`, hooks carry the worktree folder as `cwd`, the model knows the earlier turns. A later `--resume <id>` from the original folder works too. | event log, answer text |
+| SIGTERM during a running Bash tool, then `--resume` | Exit 143, `SessionEnd`, no `Stop`; the resumed conversation contains the cut tool call as not finished (exit 137). | event log, answer text |
+| SIGKILL of the process that owns `claude`'s PTY (an app crash) | `claude` ends within 4 s; no orphan keeps the session. | `ps` after the kill |
+| `--resume <id>` while that id runs in another process | **Allowed**: both processes run (`SessionStart` `resume` twice); the second only shows a Remote Control notice. Stellwerk checks `claude agents --json` before a history resume or restore and does not start an id that runs elsewhere (developer decision 2026-12-07). | event log, screen text, `claude agents --json` |
+| Tool names of file writes | `Write` (new and overwritten files), `Edit`, `NotebookEdit` as `PreToolUse` `tool_name`. `MultiEdit` does not exist in 2.1.337 (kept in the write list, harmless). A `Write` of a second new file asked for permission even in `acceptEdits`. | event log |
+| Snapshot and diff on a repo with packs, linked worktree, `--shared` clone, split index, sha256 | No file inside the project folder or the git directory is created, deleted or changed in content; no `*.lock`. Freshening changes modification times of existing loose objects, the pack and `sharedindex.*` (accepted). sha256 works with the empty tree id from `git hash-object -t tree /dev/null`. | checksums and mtimes of every file before and after |
+| Clean filter in `.gitattributes` / in `.git/info/attributes` | `.gitattributes` filter: not run (marker file not written). `info/attributes` filter: **runs** on `add -A` (marker written), so such repos get no snapshot. | marker file |
+| Since start / since last commit | Untracked files at the start are part of the baseline; a file committed during the session shows since start, not since the last commit; ignored files never; `--numstat` marks binaries with `-`; a rename pairs only with both paths after `--` (new path alone shows as added). | numstat, name-status |
+| Times | Snapshot of this repo (189 tracked files, 0.7 GB ignored `.build`): 0.04 s; repo with 60,000 tracked files: 0.14 s; its numstat diff 0.02 s; snapshot folder after five snapshots of small edits: 120 KB. `git worktree add`: 0.06 s here, 3 s for 60,000 files. | `time` |
+| git messages | Localized by the user's locale (German here); Stellwerk shows stderr as is and never decides by message text, only by exit status and plumbing output. | `worktree add` failure output |
 
 ## Recorded payloads (M2)
 
@@ -269,3 +296,18 @@ Bundled app (`tools/make-app.sh`), run by the developer. The rest is covered by 
 | No keystroke typed by Stellwerk | ok |
 | Usage limit | not checkable without a real limit (M6 task); covered by app tests with status line fixtures |
 | Notification permission after a rebuild with a changed binary | not run (accepted); re-check with the signed build (M6) |
+
+## M5 manual checks (2026-12-07)
+
+Bundled app (`tools/make-app.sh`), run by the developer with Claude Code 2.1.337 and git 2.55.0. The rest is covered
+by `StellwerkCoreTests` and `StellwerkAppTests`.
+
+| Check | Result |
+|---|---|
+| Close a real session with a prompt; it shows in the history with its last line; Resume continues the conversation | ok |
+| Quit with three sessions (one in a group with a user name), restart, Restore all: group and name kept | ok |
+| Restore offer: Select... and Discard; sessions not taken go to the history | ok |
+| Force quit (crash) with open sessions, restart: the sessions are offered | ok |
+| Changes of a real session in a repo: header totals, Cmd+D, since session start and since last commit, Open in editor | ok |
+| Two real sessions writing in one repo: the warning bar in both and the sidebar mark only after both wrote; dismiss hides it | ok (throwaway repo) |
+| Create own worktree: `<repo>.worktrees/<name>` on `stellwerk/<name>`, the session continues there with its conversation, new baseline, warning gone | ok (no trust dialog) |

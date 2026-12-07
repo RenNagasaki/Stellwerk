@@ -4,8 +4,9 @@ import Foundation
 /// arguments, exits at once with the code in `./exit-early` when that file exists, else sets the M2 T0 titles,
 /// runs the `--settings` hooks with recorded payloads: `SessionStart` (`source` `resume` for `--resume <id>`,
 /// whose id becomes the `session_id`), the events in `./events`, `UserPromptSubmit` and `Stop` for a prompt
-/// after `--`, then the events of each line typed into it. SIGUSR1 makes it exit with code 0, SIGUSR2 ends the
-/// turn with a `Stop` hook.
+/// after `--`, then the events of each line typed into it. The pseudo event `WriteFile` writes `written.txt`
+/// (three lines) into its working folder. SIGUSR1 makes it exit with code 0, SIGUSR2 ends the turn with a
+/// `Stop` hook.
 enum StubClaude {
     static let pidFileName = "stub.pid"
     /// Every pid of every start in the folder, one per line.
@@ -16,6 +17,10 @@ enum StubClaude {
     static let titleFileName = "title"
     static let eventsFileName = "events"
     static let agentsVariable = "STUB_AGENTS"
+    static let writtenFileName = "written.txt"
+    /// Every file the stub itself writes into its working folder.
+    static let ownFiles = [argvFileName, pidsFileName, pidFileName, "stub.pid.tmp", exitEarlyFileName, titleFileName,
+                           eventsFileName]
 
     /// The recorded starts in `folder`, oldest first.
     static func starts(in folder: URL) -> [[String]] {
@@ -80,12 +85,18 @@ enum StubClaude {
                 printf '{"session_id":"%s","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"%s","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"tool_use_id":"toolu_00000004"}' "$sid" "$PWD" ;;
             PermissionRequest)
                 printf '{"session_id":"%s","transcript_path":"/Users/example/.claude/projects/-Users-example-demo/00000007-0000-4000-8000-000000000007.jsonl","cwd":"%s","scratchpad_dir":"/tmp/example-scratchpad","prompt_id":"00000008-0000-4000-8000-000000000008","permission_mode":"default","effort":{"level":"medium"},"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch marker.txt","description":"Create empty marker.txt in the current directory"},"permission_suggestions":[{"type":"addDirectories","directories":["/Users/example/demo"],"destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}' "$sid" "$PWD" ;;
+            PostToolUse)
+                printf '{"session_id":"%s","cwd":"%s","permission_mode":"auto","effort":{"level":"medium"},"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"mkdir -p out && touch out/marker.txt","description":"Create out directory and marker.txt file"},"tool_response":{"stdout":"","stderr":"","interrupted":false},"tool_use_id":"toolu_00000004","duration_ms":180}' "$sid" "$PWD" ;;
             Stop)
                 printf '{"session_id":"%s","cwd":"%s","permission_mode":"default","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"14 files generated, build green","background_tasks":[],"session_crons":[]}' "$sid" "$PWD" ;;
         esac
     }
 
     emit() {
+        if [ "$1" = "WriteFile" ]; then
+            printf 'one\ntwo\nthree\n' > written.txt
+            return
+        fi
         [ -n "$settings" ] || return
         local base="hooks.$1.0.hooks.0"
         local command count i

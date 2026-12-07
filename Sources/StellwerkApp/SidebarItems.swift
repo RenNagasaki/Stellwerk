@@ -176,11 +176,20 @@ struct SessionRow: View {
         HStack(spacing: 10) {
             StatusDot(category: category)
             VStack(alignment: .leading, spacing: 1) {
-                Text(summary.name)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                HStack(spacing: 4) {
+                    Text(summary.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if model.showsConflictMark(summary.token) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.waiting)
+                            .help(L10n.string("conflict.mark"))
+                            .accessibilityLabel(L10n.string("conflict.mark"))
+                    }
+                }
                 Text(projectLabel)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)

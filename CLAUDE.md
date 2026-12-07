@@ -7,7 +7,8 @@ As of: 2026-12-07
 - **Stack:** Swift 6 / SwiftPM, macOS 15+, SwiftUI app with an embedded SwiftTerm terminal.
 - **System boundary:** launches only the installed official `claude` CLI; observes it through documented hooks
   and the status line command, plus `claude agents --json` as activity probe ([docs/m0-spike.md](docs/m0-spike.md)).
-  No other external system.
+  Also runs the user's `git` (>= 2.45): read-only towards repos (snapshot objects only in Application Support) and
+  `git worktree add` when the user creates an own worktree (the repo's hooks then run). No other external system.
 
 ## Units
 
@@ -76,6 +77,14 @@ As of: 2026-12-07
   terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
 - A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.
 - Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text.
+- Session records (history, current run, restore offer) live in `sessions.json` (version 1, own store and rules,
+  next to `workspace.json`); one app instance holds `sessions.lock`. History resume and restore are a new row whose
+  first launch carries a `ResumeRequest` through `prepareLaunch` (no second launch path); check `claude agents
+  --json` first. App tests never touch the real archive or snapshot folders (`AppModel` takes them by init).
+  A record's `startedAt` is the start of the last launch (`launchStartedAt`); the header "since" keeps the row
+  start. `ChangesBaseline.takenAt` dates the changes subtitle.
+- Project folders are written only by `git worktree add`. Every other git call goes through `Changes/` with the
+  attribute, filter, fetch and split index overrides; decide by exit status, never by git's (localized) messages.
 - Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in
   `~/Library/Application Support/Stellwerk/workspace.json`; membership, user names and tool summaries stay in
   memory. Counted strings go in `Localizable.stringsdict`.

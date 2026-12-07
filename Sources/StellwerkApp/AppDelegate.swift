@@ -17,7 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
         folderScanner: FolderScanner(),
         folderLister: FolderLister(),
-        timeZone: .current
+        timeZone: .current,
+        archiveStore: AppDelegate.makeArchiveStore(),
+        snapshotsRoot: AppDelegate.snapshotsRoot,
+        gitRunner: SpawnCommandRunner()
     )
     private var window: NSWindow?
     private var quitConfirmed = false
@@ -77,10 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func confirmEndingSessions() -> Bool {
         let live = model.liveCount
         guard live > 0 else { return true }
+        let texts = QuitAlert.texts(live: live)
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L10n.plural("quit.title", live)
-        alert.informativeText = L10n.plural("quit.message", live)
+        alert.messageText = texts.title
+        alert.informativeText = texts.message
         alert.addButton(withTitle: L10n.string("quit.confirm"))
         alert.addButton(withTitle: L10n.string("common.cancel"))
         let confirmed = alert.runModal() == .alertFirstButtonReturn
@@ -108,6 +112,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return TransientWorkspaceStore()
         }
         return FileWorkspaceStore(directory: directory)
+    }
+
+    /// sessions.json next to workspace.json; without that folder the archive lives in memory only.
+    private static func makeArchiveStore() -> SessionArchiveStore {
+        guard let directory = try? FileWorkspaceStore.defaultDirectory() else {
+            return TransientSessionArchiveStore()
+        }
+        return FileSessionArchiveStore(directory: directory)
+    }
+
+    private static var snapshotsRoot: URL {
+        let base = (try? FileWorkspaceStore.defaultDirectory())
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("Stellwerk", isDirectory: true)
+        return base.appendingPathComponent("snapshots", isDirectory: true)
+    }
+}
+
+/// Texts of the confirmation before quitting with live sessions.
+enum QuitAlert {
+    static func texts(live: Int) -> (title: String, message: String) {
+        (
+            L10n.plural("quit.title", live),
+            L10n.plural("quit.message", live) + "\n\n" + L10n.string("quit.restoreHint")
+        )
     }
 }
 

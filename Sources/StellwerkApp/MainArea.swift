@@ -5,7 +5,9 @@ struct MainArea: View {
     let model: AppModel
 
     var body: some View {
-        if model.loginEnvironment == nil {
+        if model.mainScreen == .history {
+            HistoryScreen(model: model)
+        } else if model.loginEnvironment == nil {
             LoadingView()
         } else if model.sessions.isEmpty {
             StartScreen(model: model)

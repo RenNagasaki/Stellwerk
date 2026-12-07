@@ -9,6 +9,15 @@ enum SessionEvent: Equatable {
     case statusChanged(SessionStatusChange)
     /// A next launch replaced `previous`; its messages are dropped from now on.
     case launched(sessionToken: String, launchToken: String, previous: String)
+    /// Something a session record holds changed: a routed hook, the title, a launch, the git location or the
+    /// changes baseline.
+    case recordChanged(String)
+    /// `PostToolUse` or `PostToolUseFailure` of the current launch.
+    case toolFinished(token: String, tool: String)
+    /// `Stop` of the current launch.
+    case turnEnded(String)
+    /// The folder was located in git and, for a repo, the baseline was taken or failed (at start and after a move).
+    case changesPrepared(String)
 }
 
 /// One session (one row) with its launches one after another: each launch is one `claude` process with its own
@@ -42,13 +51,37 @@ final class SessionController {
 
     /// A pause whose turn ended without an idle probe result ends the process this long after the last hook.
     static let pauseFallback: Duration = .seconds(15)
+    /// A session in a git folder starts its PTY at the latest this long after the launch, baseline or not.
+    static let launchGateTimeout: Duration = .seconds(2)
 
     /// The session token: identity of the row, layouts, membership and user name; the first launch token.
     let token: String
-    let folder: URL
+    /// Changes only by a move into a worktree, from the next launch on.
+    private(set) var folder: URL
     /// Fixed at launch: started as an independent session, not derived from the folder.
     let isIndependent: Bool
+    /// The row's start; the header's "since" counts from it.
     let startedAt: Date
+    /// The start of the current or last launch; the record's run starts here.
+    private(set) var launchStartedAt: Date
+    /// The changes baseline of the session's working tree; kept across launches, replaced by a move.
+    private(set) var baseline: ChangesBaseline?
+    /// The snapshot at the start (or the move) failed, so "Since session start" is unavailable.
+    private(set) var baselineFailed = false
+    /// Where the folder lives in git; nil while it is located.
+    private(set) var gitLocation: GitLocateResult?
+    /// The folder the session moves to once the current turn is over.
+    private(set) var pendingMoveFolder: URL?
+    /// The folder the next launch runs in, set by a move until that launch starts.
+    private(set) var nextLaunchFolder: URL?
+
+    /// A move into this folder is pending or under way.
+    var movingTo: URL? { pendingMoveFolder ?? nextLaunchFolder }
+
+    /// The view is ready for the current launch, but the PTY waits for the launch gate.
+    var waitsForLaunchGate: Bool {
+        ptyReadyGeneration == launchGeneration && !launchGateOpen && !processStarted
+    }
     private(set) var launchToken: String
     /// 0 for the first launch; hosts are keyed by it so every launch gets a fresh terminal host.
     private(set) var launchGeneration = 0
@@ -74,6 +107,13 @@ final class SessionController {
     @ObservationIgnored private var pauseImmediately = false
     @ObservationIgnored private var idleAfterLastHook = false
     @ObservationIgnored private var pauseFallbackTask: Task<Void, Never>?
+    /// The PTY waits for it: the baseline is ready, the folder is no git repo, or the gate timed out.
+    @ObservationIgnored private var launchGateOpen = false
+    @ObservationIgnored private var ptyReadyGeneration: Int?
+    @ObservationIgnored private var preparation = 0
+    @ObservationIgnored private var gateTimeoutTask: Task<Void, Never>?
+    @ObservationIgnored private let changes: ChangesPreparing
+    @ObservationIgnored private let gateSleep: Sleep
     @ObservationIgnored private let environment: [String: String]
     @ObservationIgnored private let files: SessionFiles
     @ObservationIgnored private let helperPath: String
@@ -82,7 +122,8 @@ final class SessionController {
     @ObservationIgnored private let pauseSleep: Sleep
     @ObservationIgnored private let onEvent: @MainActor (SessionEvent) -> Void
 
-    /// `bridge` is asked at every launch, so a later launch uses the bridge as it is then.
+    /// `bridge` is asked at every launch, so a later launch uses the bridge as it is then. With `initialResume`
+    /// the first launch continues that Claude session (history, restore); its id counts as prompted.
     init(
         token: String,
         folder: URL,
@@ -93,6 +134,10 @@ final class SessionController {
         bridge: @escaping @MainActor () -> Bridge,
         clock: @escaping @MainActor () -> Date,
         pauseSleep: @escaping Sleep = ActivityProbeService.taskSleep,
+        changes: ChangesPreparing,
+        gateSleep: @escaping Sleep = ActivityProbeService.taskSleep,
+        initialResume: ResumeRequest? = nil,
+        baseline: ChangesBaseline? = nil,
         onEvent: @escaping @MainActor (SessionEvent) -> Void = { _ in }
     ) {
         self.token = token
@@ -105,18 +150,27 @@ final class SessionController {
         self.clock = clock
         self.pauseSleep = pauseSleep
         self.onEvent = onEvent
+        self.changes = changes
+        self.gateSleep = gateSleep
+        self.baseline = baseline
         launchToken = token
         startedAt = clock()
-        router.register(token: token, now: startedAt)
+        launchStartedAt = startedAt
+        router.register(token: token, resumedSessionID: initialResume?.sessionID, now: startedAt)
+        resumedSessionID = initialResume?.sessionID
+        if let resumed = initialResume?.sessionID {
+            promptedSessionIDs = [resumed]
+        }
         let hint = currentSignalsHint()
         signalsHint = hint
-        switch prepareLaunch(token: token, resume: nil) {
+        switch prepareLaunch(token: token, resume: initialResume) {
         case let .success(command):
             launch = command
             terminalView = makeTerminalView(generation: launchGeneration)
         case let .failure(problem):
             launchProblem = problem
         }
+        prepareChanges()
     }
 
     var tracker: SessionStatusTracker? { router[launchToken] }
@@ -134,7 +188,25 @@ final class SessionController {
 
     /// Without signals Stellwerk cannot tell an idle prompt from a fresh turn, so it cannot pause.
     var canPause: Bool {
-        processRunning && signalsHint == nil && !isClosed && !pausePending
+        processRunning && signalsHint == nil && !isClosed && !pausePending && pendingMoveFolder == nil
+    }
+
+    /// The git toplevel of the folder, else the standardized folder; nil while the folder is located.
+    var workingRoot: String? {
+        guard let gitLocation else { return nil }
+        return Self.location(of: gitLocation)?.toplevel ?? ProjectPath.standardize(folder.path)
+    }
+
+    /// The location of a repo folder, also of one whose `info/attributes` stops snapshots.
+    var repoLocation: GitLocation? {
+        gitLocation.flatMap(Self.location(of:))
+    }
+
+    private static func location(of result: GitLocateResult) -> GitLocation? {
+        switch result {
+        case let .repo(location), let .filtersInInfoAttributes(location): location
+        case .notRepository, .refused, .gitUnavailable, .gitTooOld: nil
+        }
     }
 
     /// Resume or Restart for an ended open session; nil while the process runs.
@@ -199,6 +271,29 @@ final class SessionController {
         }
         settlePause()
         emitChange(from: before, endedBy: nil)
+        guard case let .hook(event, _) = message.input else { return }
+        if Self.changesRecord(event.kind) {
+            onEvent(.recordChanged(token))
+        }
+        switch event.kind {
+        case let .postToolUse(tool), let .postToolUseFailure(tool, _, _):
+            onEvent(.toolFinished(token: token, tool: tool))
+        case .stop:
+            onEvent(.turnEnded(token))
+        default:
+            break
+        }
+    }
+
+    /// Hooks that can change the session record: ids, prompts, tools and answers.
+    private static func changesRecord(_ kind: HookEvent.Kind) -> Bool {
+        switch kind {
+        case .sessionStart, .userPromptSubmit, .preToolUse, .postToolUse, .postToolUseFailure, .stop, .stopFailure:
+            true
+        case .permissionRequest, .permissionDenied, .preCompact, .postCompact, .elicitation, .notification, .sessionEnd,
+             .other:
+            false
+        }
     }
 
     // MARK: Stop, pause, relaunch
@@ -215,6 +310,7 @@ final class SessionController {
     func shutdown() {
         isClosed = true
         cancelPauseFallback()
+        gateTimeoutTask?.cancel()
         stop()
         files.removeSettings(token: launchToken)
     }
@@ -236,8 +332,13 @@ final class SessionController {
 
     /// Ends the running process and starts the next launch from its exit, or starts it at once when no process
     /// runs (also when the PTY has not started yet). The prompt is passed only when the next launch resumes.
-    func relaunch(prompt: String? = nil) {
+    /// With `folder` the next launch runs there and takes a new changes baseline.
+    func relaunch(prompt: String? = nil, folder: URL? = nil) {
         guard !isClosed else { return }
+        if let folder {
+            nextLaunchFolder = folder
+        }
+        pendingMoveFolder = nil
         if processRunning, processStarted {
             relaunchPrompt = prompt
             pauseImmediately = false
@@ -253,11 +354,7 @@ final class SessionController {
     /// or a raw idle probe result arrived after the last hook. A blocked `Stop` hook continues the turn without
     /// any hook while the probe still reports busy (M4 T0), so a `Stop` alone is not enough.
     private func settlePause() {
-        guard let tracker, tracker.pausePending, processRunning, !isClosed else {
-            cancelPauseFallback()
-            return
-        }
-        guard tracker.pauseDue, tracker.sawSessionStart else {
+        guard pendingTermination != nil, processRunning, !isClosed, terminationDue else {
             cancelPauseFallback()
             return
         }
@@ -268,11 +365,59 @@ final class SessionController {
         }
     }
 
+    /// Moves the session into `folder` once the current turn is over, by the same rule as a pause; the exit
+    /// starts the next launch there. Pause is disabled meanwhile.
+    func relaunchAfterTurn(folder: URL) {
+        guard !isClosed, processRunning, !pausePending else { return }
+        pendingMoveFolder = folder
+        settlePause()
+    }
+
+    /// The session stays in its folder.
+    func cancelPendingMove() {
+        pendingMoveFolder = nil
+        cancelPauseFallback()
+    }
+
+    /// What ends the process once the turn is over.
+    private enum Termination {
+        case pause
+        case move(URL)
+    }
+
+    private var pendingTermination: Termination? {
+        guard let tracker else { return nil }
+        if tracker.pausePending { return .pause }
+        return pendingMoveFolder.map(Termination.move)
+    }
+
+    /// The turn is over while the process still runs; for a pause the tracker decides.
+    private var terminationDue: Bool {
+        guard let tracker, tracker.sawSessionStart, let termination = pendingTermination else { return false }
+        switch termination {
+        case .pause:
+            return tracker.pauseDue
+        case .move:
+            guard tracker.processRunning else { return false }
+            switch tracker.status {
+            case .done, .limit, .error: return true
+            case .running, .waiting, .paused: return false
+            }
+        }
+    }
+
     private func terminateForPause() {
         cancelPauseFallback()
         pauseImmediately = false
-        router.pauseTerminationSent(token: launchToken)
-        terminalView?.terminate()
+        switch pendingTermination {
+        case .pause?:
+            router.pauseTerminationSent(token: launchToken)
+            terminalView?.terminate()
+        case let .move(folder)?:
+            relaunch(folder: folder)
+        case nil:
+            break
+        }
     }
 
     private func schedulePauseFallback() {
@@ -292,7 +437,7 @@ final class SessionController {
 
     /// Time left until the fallback after the last hook; nil when the pause no longer waits for it.
     private func pauseFallbackRemaining() -> Duration? {
-        guard let tracker, tracker.pauseDue, tracker.sawSessionStart, !isClosed else { return nil }
+        guard let tracker, terminationDue, !isClosed else { return nil }
         let lastHook = tracker.lastHookAt ?? clock()
         let elapsed = clock().timeIntervalSince(lastHook)
         return Self.pauseFallback - .milliseconds(Int64((elapsed * 1000).rounded()))
@@ -300,7 +445,7 @@ final class SessionController {
 
     private func pauseFallbackElapsed() {
         pauseFallbackTask = nil
-        guard let tracker, tracker.pauseDue, processRunning, !isClosed else { return }
+        guard terminationDue, processRunning, !isClosed else { return }
         terminateForPause()
     }
 
@@ -348,6 +493,12 @@ final class SessionController {
     /// A failed build keeps the ended launch, its tracker and status; the header shows the problem.
     private func startNextLaunch(prompt: String?) {
         guard !isClosed, let ended = tracker else { return }
+        if let next = nextLaunchFolder {
+            nextLaunchFolder = nil
+            folder = next
+            baseline = nil
+            prepareChanges()
+        }
         promptedSessionIDs.formUnion(ended.promptedSessionIDs)
         let resume = canResume ? ResumeRequest(sessionID: ended.currentSessionID, prompt: prompt) : nil
         let next = UUID().uuidString.lowercased()
@@ -363,7 +514,9 @@ final class SessionController {
         let previous = launchToken
         router.remove(token: previous)
         files.removeSettings(token: previous)
-        router.register(token: next, resumedSessionID: resume?.sessionID, now: clock())
+        let now = clock()
+        router.register(token: next, resumedSessionID: resume?.sessionID, now: now)
+        launchStartedAt = now
         launchToken = next
         launch = command
         resumedSessionID = resume?.sessionID
@@ -377,6 +530,7 @@ final class SessionController {
         terminalView = makeTerminalView(generation: launchGeneration)
         onEvent(.launched(sessionToken: token, launchToken: next, previous: previous))
         emitChange(from: before, endedBy: nil)
+        onEvent(.recordChanged(token))
     }
 
     private func makeTerminalView(generation: Int) -> SessionTerminalView {
@@ -385,8 +539,16 @@ final class SessionController {
         }
     }
 
+    /// The view is ready; the PTY starts once the launch gate is open as well.
     private func startProcess(generation: Int) {
-        guard generation == launchGeneration, !isClosed, let launch, let terminalView, !processStarted else { return }
+        ptyReadyGeneration = generation
+        startProcessIfGateOpen()
+    }
+
+    private func startProcessIfGateOpen() {
+        guard launchGateOpen, let generation = ptyReadyGeneration, generation == launchGeneration, !isClosed,
+              let launch, let terminalView, !processStarted
+        else { return }
         processStarted = true
         terminalView.startProcess(
             executable: launch.executable,
@@ -403,6 +565,7 @@ final class SessionController {
         router.processExited(token: launchToken, exit, now: clock())
         files.removeSettings(token: launchToken)
         cancelPauseFallback()
+        pendingMoveFolder = nil
         guard let tracker else { return }
         if let resumed = resumedSessionID, signalsHint == nil, tracker.endedBy == .process, exit != .exited(0),
            !tracker.sawSessionStart {
@@ -417,6 +580,111 @@ final class SessionController {
     func titleChanged(_ raw: String) {
         guard let title = TerminalTitle.parse(raw), title != claudeTitle else { return }
         claudeTitle = title
+        onEvent(.recordChanged(token))
+    }
+
+    // MARK: Changes
+
+    /// Locates the folder in git and, for a repo without a baseline, takes one. The launch gate opens when the
+    /// baseline is ready, when the folder is no repo, or `launchGateTimeout` after the launch.
+    private func prepareChanges() {
+        preparation += 1
+        let current = preparation
+        launchGateOpen = false
+        gitLocation = nil
+        baselineFailed = false
+        gateTimeoutTask?.cancel()
+        let sleep = gateSleep
+        gateTimeoutTask = Task { [weak self] in
+            await sleep(Self.launchGateTimeout)
+            guard !Task.isCancelled else { return }
+            self?.openLaunchGate(current)
+        }
+        let folder = folder
+        let environment = environment
+        let changes = changes
+        Task { [weak self] in
+            let located = await changes.locate(folder: folder, environment: environment)
+            guard let self, current == preparation, !isClosed else { return }
+            gitLocation = located
+            onEvent(.recordChanged(token))
+            guard case let .repo(location) = located, baseline == nil else {
+                openLaunchGate(current)
+                onEvent(.changesPrepared(token))
+                return
+            }
+            let taken = await changes.snapshot(location: location, environment: environment, takenAt: clock())
+            guard current == preparation, !isClosed else { return }
+            baseline = taken
+            baselineFailed = taken == nil
+            openLaunchGate(current)
+            onEvent(.recordChanged(token))
+            onEvent(.changesPrepared(token))
+        }
+    }
+
+    private func openLaunchGate(_ forPreparation: Int) {
+        guard forPreparation == preparation, !launchGateOpen else { return }
+        launchGateOpen = true
+        gateTimeoutTask?.cancel()
+        gateTimeoutTask = nil
+        startProcessIfGateOpen()
+    }
+
+    // MARK: Recording
+
+    /// The session as the archive keeps it; nil when signals are available and no launch ever had a prompt.
+    /// A live session is recorded as if it ended now.
+    func record(name: String, groupID: GroupID?, userName: String?, now: Date) -> SessionRecord? {
+        guard let tracker else { return nil }
+        let prompted = promptedSessionIDs.union(tracker.promptedSessionIDs)
+        guard signalsHint != nil || !prompted.isEmpty else { return nil }
+        let outcome = recordedOutcome(tracker)
+        return SessionRecord(
+            id: token,
+            resumeSessionID: canResume ? tracker.currentSessionID : nil,
+            folder: ProjectPath.standardize(folder.path),
+            workingRoot: workingRoot ?? ProjectPath.standardize(folder.path),
+            isIndependent: isIndependent,
+            groupID: groupID,
+            userName: userName,
+            name: name,
+            lastActivity: recordedActivity(tracker, outcome: outcome),
+            outcome: outcome,
+            startedAt: launchStartedAt,
+            endedAt: now,
+            baseline: baseline
+        )
+    }
+
+    /// "Stopped" only for a turn that was cut: a live session mid-turn, or a stop that ended one.
+    private func recordedOutcome(_ tracker: SessionStatusTracker) -> SessionOutcome {
+        switch tracker.status {
+        case .running, .waiting: .stopped
+        case .paused: .paused
+        case .error: .error
+        case .limit: .limit
+        case .done: !processRunning && tracker.stoppedDuringTurn ? .stopped : .done
+        }
+    }
+
+    private func recordedActivity(_ tracker: SessionStatusTracker, outcome: SessionOutcome) -> RecordedActivity? {
+        switch outcome {
+        case .done:
+            return tracker.lastAnswer.map(RecordedActivity.answer)
+        case .stopped, .limit:
+            return RecordedActivity(tracker.lastTool)
+        case .error:
+            if case .failure = tracker.lastActivity {
+                return RecordedActivity(tracker.lastActivity)
+            }
+            if case let .error(failure) = tracker.status {
+                return .failure(RecordedFailure(failure), text: nil)
+            }
+            return nil
+        case .paused:
+            return nil
+        }
     }
 
     private func emitChange(from before: SessionStatus, endedBy: EndCause?) {

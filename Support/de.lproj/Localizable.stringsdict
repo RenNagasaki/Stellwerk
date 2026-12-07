@@ -306,5 +306,53 @@
 			<string>Limit erreicht · %ld Sessions</string>
 		</dict>
 	</dict>
+	<key>history.offer.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Beim letzten Beenden war %ld Session offen.</string>
+			<key>other</key>
+			<string>Beim letzten Beenden waren %ld Sessions offen.</string>
+		</dict>
+	</dict>
+	<key>changes.files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld Datei</string>
+			<key>other</key>
+			<string>%ld Dateien</string>
+		</dict>
+	</dict>
+	<key>conflict.others</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld andere Session</string>
+			<key>other</key>
+			<string>%ld andere Sessions</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -41,6 +41,15 @@ struct SessionRail: View {
             }
             .scrollIndicators(.never)
 
+            Button {
+                model.showMainScreen(.history)
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+            }
+            .buttonStyle(IconButtonStyle(selected: model.mainScreen == .history))
+            .help(L10n.string("sidebar.history"))
+            .accessibilityLabel(L10n.string("sidebar.history"))
+
             if let limits = model.accountLimits {
                 CompactLimitIndicator(snapshot: limits)
             }

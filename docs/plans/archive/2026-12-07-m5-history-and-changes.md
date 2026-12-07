@@ -1,6 +1,6 @@
 ---
 title: "M5: history and changes (history with resume, restore after restart, changes view, same-folder warning and own worktree)"
-status: active
+status: done
 roadmap: History of ended sessions with resume
 roadmap_reason: 
 claims: [Sources/**, Tests/**, Support/**, docs/README.md, docs/m0-spike.md]

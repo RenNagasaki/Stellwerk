@@ -126,7 +126,34 @@ private let recordedV1 = """
 }
 """
 
+/// A workspace.json as M3 and M4 (version 2) write it, keys in another order.
+private let recordedV2 = """
+{"version":2,"arrangement":"tabs","sortMode":"groups","overviewGrouping":"groups",
+ "leftCollapsed":false,"rightCollapsed":false,"activeLayoutID":"10000000-0000-4000-8000-000000000001",
+ "groups":[{"id":"00000000-0000-4000-8000-000000000001","name":"Shop","color":"green",
+            "origin":{"kind":"folder","path":"/work/clients/shop","repoCount":3,"customName":true}}],
+ "layouts":[{"id":"10000000-0000-4000-8000-000000000001","name":"Shop","columns":2,"rows":1,"equalWidths":true,
+             "source":{"kind":"group","group":"00000000-0000-4000-8000-000000000001"}}],
+ "settings":{"mainFolder":"/work","groupMode":"fromFolders","groupNameMode":"folderName","showTokens":true,
+             "showCost":false,"notifications":{"waiting":true,"done":true,"error":true,"limit":true,"sound":false,
+                                               "autoResume":true}},
+ "knownProjects":[{"path":"/work/clients/shop/api","lastUsed":821692900,
+                   "group":{"kind":"group","group":"00000000-0000-4000-8000-000000000001"}}],
+ "lastFolder":"/work/clients"}
+"""
+
 @Suite struct WorkspaceStoreTests {
+    @Test func recordedV2FileRoundTripsToEqualJSON() throws {
+        #expect(WorkspaceState.currentVersion == 2)
+        let dir = try TempDirectory()
+        try dir.write(recordedV2)
+        let s = store(dir)
+        try s.save(s.load())
+        let written = try #require(JSONSerialization.jsonObject(with: Data(try dir.read().utf8)) as? NSDictionary)
+        let recorded = try #require(JSONSerialization.jsonObject(with: Data(recordedV2.utf8)) as? NSDictionary)
+        #expect(written == recorded)
+    }
+
     @Test func roundTrip() throws {
         let dir = try TempDirectory()
         try store(dir).save(sampleState())

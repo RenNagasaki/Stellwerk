@@ -35,10 +35,10 @@
 - [x] Pause (stop after the current turn) and resume via `--resume`
 
 ## M5: History and changes
-- [ ] History of ended sessions with resume
-- [ ] Restore open sessions after an app restart
-- [ ] Changes view (diff since session start and since last commit)
-- [ ] Warning when two sessions write in the same working directory, create own worktree
+- [x] History of ended sessions with resume
+- [x] Restore open sessions after an app restart
+- [x] Changes view (diff since session start and since last commit)
+- [x] Warning when two sessions write in the same working directory, create own worktree
 
 ## M6: Release readiness
 - [ ] German and English localization

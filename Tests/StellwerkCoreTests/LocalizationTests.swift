@@ -122,6 +122,7 @@ struct LocalizationTests {
         let used = try Self.usedKeys("plural")
         let defined = Set(try Self.plurals("en").keys)
         #expect(used.contains("quit.title"))
+        #expect(used.contains("history.offer.title"))
         #expect(used.subtracting(defined).sorted() == [])
         #expect(defined.subtracting(used).sorted() == [])
     }

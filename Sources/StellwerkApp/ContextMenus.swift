@@ -66,6 +66,8 @@ enum ContextMenuItem: Equatable {
     /// Groups in order, then the session's own home bucket (Ungrouped, or Independent for independent sessions).
     case moveToGroup(choices: [SessionBucket], current: SessionBucket)
     case openBeside
+    case viewChanges(enabled: Bool)
+    case moveToWorktree(WorktreeAvailability)
     case stop(enabled: Bool)
     case close
     case colour(current: GroupColor)
@@ -90,6 +92,8 @@ enum ContextMenuItem: Equatable {
                 current: model.bucket(of: token)
             ),
             .openBeside,
+            .viewChanges(enabled: model.hasChangesView(token)),
+            .moveToWorktree(model.worktreeAvailability(of: token)),
             .divider,
         ] + (lifecycle.map { [.lifecycle($0)] } ?? []) + [
             .stop(enabled: model.isLive(token)),
@@ -153,6 +157,19 @@ struct SessionContextMenu: View {
                 .pickerStyle(.menu)
             case .openBeside:
                 Button(L10n.string("menu.openBeside")) { model.openAsColumnBeside(token) }
+            case let .viewChanges(enabled):
+                Button(L10n.string("menu.viewChanges")) { model.openChanges(token) }
+                    .disabled(!enabled)
+            case let .moveToWorktree(availability):
+                Button {
+                    model.openMoveToWorktree(token)
+                } label: {
+                    Text(L10n.string("menu.moveToWorktree"))
+                    if availability == .waiting {
+                        Text(L10n.string("worktree.answerFirst"))
+                    }
+                }
+                .disabled(availability != .available)
             case let .lifecycle(action):
                 Button(action.title) { action.perform(token, in: model) }
                     .disabled(!action.isEnabled)
@@ -160,7 +177,12 @@ struct SessionContextMenu: View {
                 Button(L10n.string("menu.stop")) { model.requestStop(token) }
                     .disabled(!enabled)
             case .close:
-                Button(L10n.string("menu.close")) { model.requestClose(token) }
+                Button {
+                    model.requestClose(token)
+                } label: {
+                    Text(L10n.string("menu.close"))
+                    Text(L10n.string("menu.closeHint"))
+                }
             case .divider:
                 Divider()
             case .colour, .moveUp, .moveDown, .allSideBySide, .stopAll, .pauseAll, .resumeAll, .dissolve:
@@ -204,7 +226,7 @@ struct GroupContextMenu: View {
                 Button(L10n.string("menu.dissolve")) { model.dissolveGroup(group.id) }
             case .divider:
                 Divider()
-            case .moveToGroup, .openBeside, .stop, .close, .lifecycle:
+            case .moveToGroup, .openBeside, .viewChanges, .moveToWorktree, .stop, .close, .lifecycle:
                 EmptyView()
             }
         }

@@ -174,6 +174,7 @@ private struct SplitPane: View {
                         LimitNoticeBar(model: model, token: token, now: context.date)
                     }
                 }
+                SessionNoticeBars(model: model, token: token)
                 if session.terminalView != nil, let problem = session.launchProblem {
                     NoticeBar(text: problem.text)
                 }
@@ -234,6 +235,7 @@ private struct PaneHeader: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            ChangesButton(model: model, token: session.token, compact: true)
             if let action = SessionLifecycle.of(session) {
                 Button {
                     action.perform(session.token, in: model)

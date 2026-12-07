@@ -1095,3 +1095,170 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         #expect(s.tracker.limitInterruptedTurn)
     }
 }
+
+@Suite struct TrackerRecordFieldsTests {
+    @Test func readOnlyToolsAreNoWriteCall() {
+        var s = Session()
+        #expect(!s.tracker.hadWriteCall)
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read"), id: "toolu_1")
+        s.hook(.preToolUse(tool: "Grep"), id: "toolu_2")
+        s.hook(.permissionRequest(tool: "Read"))
+        #expect(!s.tracker.hadWriteCall)
+    }
+
+    @Test(arguments: ["Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"])
+    func eachWriteToolIsAWriteCall(tool: String) {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: tool), id: "toolu_1")
+        #expect(s.tracker.hadWriteCall)
+    }
+
+    @Test func permissionRequestOfAWriteToolIsAWriteCall() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Write"))
+        #expect(s.tracker.hadWriteCall)
+    }
+
+    @Test func writeCallStaysAfterStopAndLaterTurns() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Edit"), id: "toolu_1")
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read"), id: "toolu_2")
+        s.hook(.stop(lastAssistantMessage: nil))
+        #expect(s.tracker.hadWriteCall)
+    }
+
+    @Test func writeCallWithAnOlderStampStillCounts() {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 10)
+        s.hook(.preToolUse(tool: "Write"), stamp: 5)
+        #expect(s.tracker.hadWriteCall)
+        #expect(s.tracker.lastTool == nil)
+    }
+
+    @Test func writeCallAfterExitIsIgnored() {
+        var s = Session()
+        s.tracker.processExited(.exited(0))
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(!s.tracker.hadWriteCall)
+    }
+
+    @Test func lastToolAfterAStopExitDuringABashCallIsThatCall() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read", summary: "a.swift"), id: "toolu_1")
+        s.hook(.postToolUse(tool: "Read"), id: "toolu_1")
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_2")
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(s.tracker.lastTool == .tool(name: "Bash", summary: "make"))
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func lastToolAfterARateLimitStopFailureIsTheEdit() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Edit", summary: "main.swift"), id: "toolu_1")
+        s.hook(.postToolUse(tool: "Edit"), id: "toolu_1")
+        s.hook(.stopFailure(.rateLimit, details: "429"))
+        #expect(s.tracker.lastTool == .tool(name: "Edit", summary: "main.swift"))
+        #expect(s.tracker.lastActivity == nil)
+        s.tracker.processExited(.exited(0))
+        #expect(s.tracker.lastTool == .tool(name: "Edit", summary: "main.swift"))
+    }
+
+    @Test func lastToolIsKeptWhenTheProbeEndsACutTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.activity(.idle, secondsLater: 4)
+        #expect(s.status == .done)
+        #expect(s.tracker.lastTool == .tool(name: "Bash", summary: "make"))
+    }
+
+    @Test func lastToolIsNilAfterStop() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.stop(lastAssistantMessage: "Built."))
+        #expect(s.tracker.lastTool == nil)
+    }
+
+    @Test func promptResetsTheLastTool() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Edit", summary: "a.swift"), id: "toolu_1")
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.lastTool == nil)
+    }
+
+    @Test func questionDoesNotSetTheLastTool() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Grep", summary: "TODO"), id: "toolu_1")
+        s.hook(.preToolUse(tool: "AskUserQuestion", summary: "Which one?"), id: "toolu_2")
+        #expect(s.tracker.lastTool == .tool(name: "Grep", summary: "TODO"))
+    }
+
+    @Test func lastAnswerIsKeptThroughAStopExitAtIdleAndReplacedByTheNextStop() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "\nFirst answer.\nMore."))
+        #expect(s.tracker.lastAnswer == "First answer.")
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.lastAnswer == "First answer.")
+        s.hook(.stop(lastAssistantMessage: "Second answer."))
+        #expect(s.tracker.lastAnswer == "Second answer.")
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(s.tracker.lastAnswer == "Second answer.")
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func lastAnswerIsNilBeforeAnyStop() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.lastAnswer == nil)
+    }
+
+    @Test func stopWhileRunningIsStoppedDuringTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(s.tracker.stoppedDuringTurn)
+    }
+
+    @Test func stopWhileWaitingIsStoppedDuringTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.tracker.requestStop()
+        s.tracker.processExited(.signaled(15))
+        #expect(s.tracker.stoppedDuringTurn)
+    }
+
+    @Test func stopAtIdleIsNotStoppedDuringTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(!s.tracker.stoppedDuringTurn)
+        #expect(s.status == .done)
+    }
+
+    @Test func exitWhileRunningWithoutAStopRequestIsNotStoppedDuringTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.processExited(.exited(143))
+        #expect(!s.tracker.stoppedDuringTurn)
+    }
+}

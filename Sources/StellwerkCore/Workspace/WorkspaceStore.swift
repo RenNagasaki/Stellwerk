@@ -46,7 +46,7 @@ public final class FileWorkspaceStore: WorkspaceStore {
             return WorkspaceState()
         }
         let decoder = JSONDecoder()
-        guard let header = try? decoder.decode(VersionHeader.self, from: data) else {
+        guard let header = try? decoder.decode(StoredVersionHeader.self, from: data) else {
             moveAsideBrokenFile()
             return WorkspaceState()
         }
@@ -71,33 +71,8 @@ public final class FileWorkspaceStore: WorkspaceStore {
     }
 
     private func moveAsideBrokenFile() {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let base = "\(Self.fileName).broken-\(formatter.string(from: now()))"
-        let fileManager = FileManager.default
-        var target = directory.appendingPathComponent(base)
-        var suffix = 2
-        while fileManager.fileExists(atPath: target.path) {
-            target = directory.appendingPathComponent("\(base)-\(suffix)")
-            suffix += 1
-        }
-        if (try? fileManager.moveItem(at: fileURL, to: target)) == nil {
+        if !StoredFile.moveAsideBroken(fileURL, timeZone: timeZone, now: now()) {
             readOnly.withLock { $0 = true }
         }
-    }
-}
-
-private struct VersionHeader: Decodable {
-    let version: Int?
-
-    private enum CodingKeys: String, CodingKey {
-        case version
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        version = try? c.decodeIfPresent(Int.self, forKey: .version)
     }
 }

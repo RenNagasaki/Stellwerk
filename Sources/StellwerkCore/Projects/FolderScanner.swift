@@ -1,8 +1,10 @@
 import Foundation
 
 /// Finds folder groups below a main folder: non-repo folders that directly contain git repos. Read only.
+/// Folders named `*.worktrees` hold Stellwerk's own worktrees and are skipped.
 public struct FolderScanner: Sendable {
     public static let protectedFolderNames = ["Desktop", "Documents", "Downloads"]
+    public static let worktreesSuffix = ".worktrees"
 
     public init() {}
 
@@ -33,7 +35,7 @@ public struct FolderScanner: Sendable {
                 continue
             }
             let candidates = subfolders
-                .filter { !protected.contains($0.path) }
+                .filter { !protected.contains($0.path) && !$0.lastPathComponent.hasSuffix(Self.worktreesSuffix) }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
             if depth >= maxDepth {
                 if !candidates.isEmpty { complete = false }

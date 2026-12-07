@@ -20,6 +20,8 @@ enum Theme {
     static let errorBorder = Color(hex: 0x5A3431)
     static let warningBackground = Color(hex: 0x1B1810)
     static let warningBorder = Color(hex: 0x5A4A1E)
+    static let infoBackground = Color(hex: 0x14202F)
+    static let infoBorder = Color(hex: 0x2F4A6B)
 
     static let backgroundNS = NSColor(hex: 0x0F1115)
     static let textNS = NSColor(hex: 0xE6E8EC)
