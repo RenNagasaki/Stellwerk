@@ -12,7 +12,8 @@ public enum GroupNameMode: String, CaseIterable, Codable, Sendable {
     case wholePath
 }
 
-/// Stored only; delivery comes with M4.
+/// Which notifications the app delivers (M4), with or without sound, and whether a session interrupted by a
+/// usage limit resumes on its own.
 public struct NotificationSettings: Equatable, Sendable {
     public var waiting: Bool
     public var done: Bool

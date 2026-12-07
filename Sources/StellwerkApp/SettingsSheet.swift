@@ -253,6 +253,13 @@ struct SettingsSheet: View {
             Toggle(L10n.string("settings.notifySound"), isOn: $draft.notifications.sound)
             Toggle(L10n.string("settings.notifyAutoResume"), isOn: $draft.notifications.autoResume)
             SettingsHint(text: L10n.string("settings.notificationsHint"))
+            if model.notificationAuthorization == .denied {
+                HStack(spacing: 8) {
+                    SettingsHint(text: L10n.string("settings.notificationsDenied"), color: Theme.waiting)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(L10n.string("settings.openSystemSettings"), action: model.openNotificationSettings)
+                }
+            }
         }
         .toggleStyle(.switch)
     }

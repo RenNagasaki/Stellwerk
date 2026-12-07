@@ -195,7 +195,9 @@ struct ProjectsAndSettingsTests {
             try await waitUntil("independent stub started") {
                 FileManager.default.fileExists(atPath: folder.appendingPathComponent(StubClaude.pidFileName).path)
             }
-            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [.allSideBySide, .stopAll(enabled: true)])
+            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [
+                .allSideBySide, .pauseAll(enabled: true), .resumeAll(enabled: false), .stopAll(enabled: true),
+            ])
             h.model.requestStopAll(h.model.liveTokens(in: .ungrouped))
             guard case let .stopAll(tokens) = h.model.confirmation else {
                 Issue.record("Stop all did not ask first")

@@ -229,7 +229,7 @@ private struct OverviewCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(L10n.format(
                     "overview.statusFor",
-                    StatusPresentation.shortLabel(category),
+                    StatusPresentation.shortLabel(summary),
                     StatusPresentation.duration(from: summary.statusSince, to: now)
                 ))
                 .fontWeight(.semibold)

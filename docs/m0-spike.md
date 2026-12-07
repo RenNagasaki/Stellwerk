@@ -36,12 +36,14 @@ Only documented mechanisms are used: hooks, the status line command, CLI flags.
 - A new folder shows Claude Code's trust dialog first; the default answer is "No, exit". The user answers it in the
   terminal; Stellwerk must not press keys for the user.
 - Pressing Enter blindly at an unknown prompt can trigger setup dialogs of Claude Code (seen: auto mode setup).
-  Stellwerk never sends keystrokes the user did not type, except the documented pause/resume flow.
+  Stellwerk never sends keystrokes the user did not type (pause and resume end and start processes instead, M4).
 - Harmless read-only commands (e.g. `date`) are allowed without a prompt, so not every tool call produces a
   `PermissionRequest`.
 
 ## Resulting design
 
+- Resume (M4): `claude --resume <Claude session id> --settings <new json> [-- <prompt>]`, a new launch token per
+  launch; never with `--session-id` (refused).
 - Launch: `claude --session-id <uuid> --settings <generated json>` in the session's cwd, inside an embedded
   terminal view (SwiftTerm), with the user's login environment. The generated settings add report-only hooks (exec
   form) and the status line wrapper. Without a working bridge (no helper or socket) `claude` starts without
@@ -51,7 +53,7 @@ Only documented mechanisms are used: hooks, the status line command, CLI flags.
 - Status mapping (M1, `SessionStatusTracker`): running = `UserPromptSubmit`/`PreToolUse`/`PostToolUse`/`PreCompact`;
   waiting = `PermissionRequest`, `PreToolUse` with `AskUserQuestion`, `elicitation_dialog`; done = `Stop`, manual
   `PostCompact`, normal exit; error = `StopFailure` (not rate limit) or an exit with a nonzero code or a signal;
-  limit = `StopFailure` `rate_limit` or a window at 100 %; paused = ended by Stellwerk's pause (M4). States hooks
+  limit = `StopFailure` `rate_limit` or a window at 100 %; paused = SIGTERM by Stellwerk's pause after the turn ended (M4). States hooks
   never report (Esc, a rejected permission) come from polling `claude agents --json`.
 - Parsers for both payloads live in `StellwerkCore` (`HookEvent`, `StatusLineSnapshot`).
 
@@ -105,6 +107,27 @@ Claude Code 2.1.337, interactive `claude` driven in a PTY with a minimal environ
 | After trusting `<root>` once, does a new subfolder still ask? | **No.** Trust of a folder covers its subfolders, also ones created later. Stellwerk never answers it for the user; the settings hint tells the user to trust the independent root once. | screen text, subfolder created after trusting |
 | Pitfall for probes | Claude Code does not load `CLAUDE.md` files inside a Claude Code session scratchpad (debug: "is in a session's scratchpad"); probes must use another temp folder. | debug log |
 | macOS privacy prompts (Desktop, Documents, Downloads) for the ad hoc signed app | Appear only on a deliberate access, such as opening one of these folders in the folder browser; none on start, scan or the home listing (M3 manual checks). The scan skips these folders unless the main folder is inside one, and the home listing does not look into them. | - |
+
+## M4 T0 (2026-12-07)
+
+Claude Code 2.1.337, interactive `claude` (model haiku) driven in a PTY from a temp folder, hooks and status line
+logged through a `--settings` file; `claude agents --json` polled every ~0.27 s; macOS 27.2 for the notification probe.
+
+| Question | Result | Evidence |
+|---|---|---|
+| SIGTERM at idle, then `--resume <id> --settings <f>` | Exit 143, `SessionEnd` `other`. The resumed launch shows the history, fires `SessionStart` with `source=resume` and keeps the same `session_id` in hooks and status line. | event log, screen text |
+| SIGTERM ~0.13 s after the `Stop` hook | The last answer is in the resumed history (nothing lost). | screen text of the resume |
+| `--resume <id> --settings <f> "<prompt>"` | The prompt is submitted at once in interactive mode: `SessionStart` (`resume`), `UserPromptSubmit`, `Stop` without any input. `--resume <id> ... -- "<prompt>"` works the same. | event log |
+| `--resume` of a `--session-id` session that ended before its first prompt | "No conversation found with session ID: <id>", exit 1, only a `SessionEnd` `other` hook, no `SessionStart`. | screen text, event log |
+| `/clear`, a prompt, SIGTERM, `--resume <new id>` | Works; shows only the conversation after `/clear`. `--resume <old id>` shows only the conversation before `/clear`. | screen text |
+| `/clear` without a prompt, SIGTERM, `--resume <new id>` | Starts (`SessionStart` `resume`), no error. | event log |
+| `--resume` together with `--session-id` | Refused: "Error: --session-id with --continue or --resume also needs --fork-session.", exit 1, no hook. | screen text |
+| SIGTERM while a permission dialog is open | Exit 143, `SessionEnd` `other`, the tool did not run; `--resume` works. | event log, file check |
+| Status line of a resumed launch | `rate_limits` is missing until the first API response of that launch, then present as before. | status line log |
+| A `Stop` hook that returns `{"decision":"block"}` once | Two `Stop` events per turn (`stop_hook_active` false, then true); the continuation is text only and fires **no hook** in between; the second `Stop` came 1.5-1.8 s after the first. `claude agents --json` reports `busy` through the whole continuation and `idle` only after the second `Stop`. So a pause must not end the process on the first `Stop` plus a fixed delay: it waits for an `idle` probe result that arrives after the last hook. | event log, probe samples |
+| Notifications for an ad hoc signed bundle (`UNUserNotificationCenter`) | Inside a temp folder (`$TMPDIR`): refused at once without a prompt ("Notifications are not allowed for this application"). The same bundle in a normal folder: the system asks, after "Allow" the banner shows; after re-signing a rebuild whose source change was only a comment the permission stayed (`authorized`, no new prompt). Whether a rebuild with a changed binary keeps it is not confirmed. | probe app log, developer confirmed prompt and banner |
+| Usage limit (`StopFailure` `rate_limit`, status line during a turn that hits the limit) | **Not checkable** without hitting a limit (M6 task). | - |
+| Dialog before a resume prompt of a very long session | **Not checkable** cheaply (needs a session above the context threshold); the auto resume launch shows any such dialog in the terminal and the user answers it. | - |
 
 ## Recorded payloads (M2)
 
@@ -229,3 +252,20 @@ Bundled app (`tools/make-app.sh`), run by the developer. The rest is covered by 
 | Folder groups: rename yes, dissolve no; manual groups still dissolvable | ok |
 | Restart keeps settings, main folder, known projects and groups | ok |
 | macOS privacy prompts | only on a deliberate access to a protected folder, never on start or scan |
+
+## M4 manual checks (2026-12-07)
+
+Bundled app (`tools/make-app.sh`), run by the developer. The rest is covered by `StellwerkCoreTests` and
+`StellwerkAppTests`.
+
+| Check | Result |
+|---|---|
+| Notification permission | The permission belongs to the bundle id, not the bundle path: the system prompt was shown for a bundle launched by an agent's 5 s start check (`.build/t3-app`) and vanished unanswered when that bundle was killed; from then on every Stellwerk bundle was "denied" and asked no more. The system log showed waiting and done notifications delivered with `authorizationStatus: Denied`, `alertStyle: none`. After turning notifications on in System Settings: ok. Do not start bundles for smoke checks while a notification prompt matters; the settings hint ("turned off in System Settings") is the user's way back. |
+| Dock badge | Needs the badge permission (macOS 14+): empty until `.badge` was requested and "Badges" was on; then counts waiting sessions and clears: ok |
+| Waiting list: two sessions in different groups, oldest first, reason, Open, "Open in terminal", rail count, zero state | ok |
+| Notifications in the background: waits for you (removed after answering), is done with duration, click opens the session, switched-off kind silent, sound switch, nothing while active | ok |
+| Pause during a real turn ("pausing after this turn", then paused), Don't pause, pause while idle, Resume with history, Pause all / Resume all | ok |
+| Resume after `/exit` and after a killed process; `/clear` without prompt then `/exit` -> Restart | ok |
+| No keystroke typed by Stellwerk | ok |
+| Usage limit | not checkable without a real limit (M6 task); covered by app tests with status line fixtures |
+| Notification permission after a rebuild with a changed binary | not run (accepted); re-check with the signed build (M6) |

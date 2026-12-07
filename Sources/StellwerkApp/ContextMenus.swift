@@ -2,6 +2,64 @@ import AppKit
 import StellwerkCore
 import SwiftUI
 
+/// The one launch action a session offers next to Stop: Pause while it runs (Don't Pause while a pause is
+/// pending), Resume or Restart once it ended.
+enum SessionLifecycle: Equatable {
+    case pause(enabled: Bool)
+    case dontPause
+    case resume
+    case restart
+
+    @MainActor
+    static func of(_ session: SessionController) -> SessionLifecycle? {
+        if session.pausePending { return .dontPause }
+        if session.processRunning { return .pause(enabled: session.canPause) }
+        switch session.resumeAction {
+        case .resume?: return .resume
+        case .restart?: return .restart
+        case nil: return nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .pause: L10n.string("session.pause")
+        case .dontPause: L10n.string("session.dontPause")
+        case .resume: L10n.string("session.resume")
+        case .restart: L10n.string("session.restart")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .pause: "pause.fill"
+        case .dontPause: "play.slash"
+        case .resume: "play.fill"
+        case .restart: "arrow.clockwise"
+        }
+    }
+
+    var isEnabled: Bool {
+        if case let .pause(enabled) = self { return enabled }
+        return true
+    }
+
+    /// The help of a disabled Pause says why; the others repeat the title.
+    var help: String {
+        if case .pause(false) = self { return L10n.string("session.pauseNeedsSignals") }
+        return title
+    }
+
+    @MainActor
+    func perform(_ token: String, in model: AppModel) {
+        switch self {
+        case .pause: model.pause(token)
+        case .dontPause: model.cancelPause(token)
+        case .resume, .restart: model.resume(token)
+        }
+    }
+}
+
 /// The items of the session, group, Ungrouped and Independent menus in order, with their enabled state.
 enum ContextMenuItem: Equatable {
     case rename
@@ -15,12 +73,16 @@ enum ContextMenuItem: Equatable {
     case moveDown(enabled: Bool)
     case allSideBySide
     case stopAll(enabled: Bool)
+    case pauseAll(enabled: Bool)
+    case resumeAll(enabled: Bool)
+    case lifecycle(SessionLifecycle)
     case dissolve
     case divider
 
     @MainActor
     static func session(_ token: String, in model: AppModel) -> [ContextMenuItem] {
         let home: SessionBucket = model.session(token)?.isIndependent == true ? .independent : .ungrouped
+        let lifecycle = model.session(token).flatMap(SessionLifecycle.of)
         return [
             .rename,
             .moveToGroup(
@@ -29,6 +91,7 @@ enum ContextMenuItem: Equatable {
             ),
             .openBeside,
             .divider,
+        ] + (lifecycle.map { [.lifecycle($0)] } ?? []) + [
             .stop(enabled: model.isLive(token)),
             .close,
         ]
@@ -45,8 +108,7 @@ enum ContextMenuItem: Equatable {
             .moveDown(enabled: groups.last?.id != group.id),
             .divider,
             .allSideBySide,
-            .stopAll(enabled: !model.liveTokens(in: .group(group.id)).isEmpty),
-        ]
+        ] + bucketActions(.group(group.id), in: model)
         if !group.isFolderGroup {
             items += [.divider, .dissolve]
         }
@@ -56,7 +118,16 @@ enum ContextMenuItem: Equatable {
     /// The Ungrouped and Independent headers offer only these two items.
     @MainActor
     static func bucket(_ bucket: SessionBucket, in model: AppModel) -> [ContextMenuItem] {
-        [.allSideBySide, .stopAll(enabled: !model.liveTokens(in: bucket).isEmpty)]
+        [.allSideBySide] + bucketActions(bucket, in: model)
+    }
+
+    @MainActor
+    private static func bucketActions(_ bucket: SessionBucket, in model: AppModel) -> [ContextMenuItem] {
+        [
+            .pauseAll(enabled: !model.pausableTokens(in: bucket).isEmpty),
+            .resumeAll(enabled: !model.pausedTokens(in: bucket).isEmpty),
+            .stopAll(enabled: !model.liveTokens(in: bucket).isEmpty),
+        ]
     }
 }
 
@@ -82,6 +153,9 @@ struct SessionContextMenu: View {
                 .pickerStyle(.menu)
             case .openBeside:
                 Button(L10n.string("menu.openBeside")) { model.openAsColumnBeside(token) }
+            case let .lifecycle(action):
+                Button(action.title) { action.perform(token, in: model) }
+                    .disabled(!action.isEnabled)
             case let .stop(enabled):
                 Button(L10n.string("menu.stop")) { model.requestStop(token) }
                     .disabled(!enabled)
@@ -89,7 +163,7 @@ struct SessionContextMenu: View {
                 Button(L10n.string("menu.close")) { model.requestClose(token) }
             case .divider:
                 Divider()
-            case .colour, .moveUp, .moveDown, .allSideBySide, .stopAll, .dissolve:
+            case .colour, .moveUp, .moveDown, .allSideBySide, .stopAll, .pauseAll, .resumeAll, .dissolve:
                 EmptyView()
             }
         }
@@ -124,14 +198,13 @@ struct GroupContextMenu: View {
                     .disabled(!enabled)
             case .allSideBySide:
                 Button(L10n.string("menu.allSideBySide")) { model.showSideBySide(.group(group.id)) }
-            case let .stopAll(enabled):
-                Button(L10n.string("menu.stopAll")) { model.requestStopAll(model.liveTokens(in: .group(group.id))) }
-                    .disabled(!enabled)
+            case .pauseAll, .resumeAll, .stopAll:
+                BucketActionButton(model: model, bucket: .group(group.id), item: item)
             case .dissolve:
                 Button(L10n.string("menu.dissolve")) { model.dissolveGroup(group.id) }
             case .divider:
                 Divider()
-            case .moveToGroup, .openBeside, .stop, .close:
+            case .moveToGroup, .openBeside, .stop, .close, .lifecycle:
                 EmptyView()
             }
         }
@@ -148,12 +221,34 @@ struct BucketContextMenu: View {
             switch item {
             case .allSideBySide:
                 Button(L10n.string("menu.allSideBySide")) { model.showSideBySide(bucket) }
-            case let .stopAll(enabled):
-                Button(L10n.string("menu.stopAll")) { model.requestStopAll(model.liveTokens(in: bucket)) }
-                    .disabled(!enabled)
+            case .pauseAll, .resumeAll, .stopAll:
+                BucketActionButton(model: model, bucket: bucket, item: item)
             default:
                 EmptyView()
             }
+        }
+    }
+}
+
+/// Pause All, Resume All and Stop All of a group, Ungrouped or Independent menu.
+private struct BucketActionButton: View {
+    let model: AppModel
+    let bucket: SessionBucket
+    let item: ContextMenuItem
+
+    var body: some View {
+        switch item {
+        case let .pauseAll(enabled):
+            Button(L10n.string("menu.pauseAll")) { model.pauseAll(bucket) }
+                .disabled(!enabled)
+        case let .resumeAll(enabled):
+            Button(L10n.string("menu.resumeAll")) { model.resumeAll(bucket) }
+                .disabled(!enabled)
+        case let .stopAll(enabled):
+            Button(L10n.string("menu.stopAll")) { model.requestStopAll(model.liveTokens(in: bucket)) }
+                .disabled(!enabled)
+        default:
+            EmptyView()
         }
     }
 }

@@ -84,7 +84,6 @@
 "status.done" = "Done";
 "status.paused" = "Paused";
 "status.limit" = "Limit";
-"status.limit.until" = "Limit until %@";
 "status.error.authentication" = "Error: authentication failed";
 "status.error.billing" = "Error: billing";
 "status.error.server" = "Error: server";
@@ -271,3 +270,38 @@
 "empty.shortcutIndependent" = "⌘N independent session";
 "empty.shortcutSearch" = "⌘K search";
 "main.noSelection" = "Select a session in the sidebar.";
+
+/* M4: pause, resume and limits */
+"session.pause" = "Pause";
+"session.dontPause" = "Don't Pause";
+"session.resume" = "Resume";
+"session.restart" = "Restart";
+"session.pauseNeedsSignals" = "Pause needs Claude Code's hooks, and this session has no signals.";
+"menu.pauseAll" = "Pause All";
+"menu.resumeAll" = "Resume All";
+"status.pausing" = "%@ · pausing after this turn";
+"status.short.pausing" = "Pausing";
+"status.limit.resets" = "Limit · resets %@";
+"status.limit.resumes" = "Limit · resumes %@";
+"limit.notice" = "Usage limit reached.";
+"limit.notice.resets" = "Usage limit reached. The window resets at %@.";
+"limit.notice.resumes" = "Usage limit reached. The session resumes automatically at %@.";
+"limit.continueNow" = "Continue Now";
+"limit.dontResume" = "Don't Resume Automatically";
+"limit.resumeAutomatically" = "Resume Automatically";
+"resume.continuePrompt" = "Continue where you left off.";
+
+/* M4: waiting list and notifications */
+"notification.waiting.title" = "%@ waits for you";
+"notification.done.title" = "%@ is done";
+"notification.error.title" = "%@ stopped with an error";
+"notification.done.body" = "%1$@ · %2$@";
+"notification.done.took" = "Took %@";
+"notification.limit.resumes" = "They resume automatically at %@ when the window resets.";
+"notification.limit.manual" = "Continue them from Stellwerk once the window resets.";
+"waiting.none" = "No session needs you.";
+"waiting.since" = "waiting · %@";
+"waiting.shown" = "Open in terminal";
+"waiting.open" = "Open";
+"settings.notificationsDenied" = "Notifications are turned off for Stellwerk in System Settings.";
+"settings.openSystemSettings" = "Open System Settings";

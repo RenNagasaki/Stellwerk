@@ -15,35 +15,63 @@ struct StatusPresentation {
     let color: Color
     let dot: DotStyle
 
-    init(status: SessionStatus, now: Date) {
+    /// The limit part of a label: the automatic resume when scheduled, else the reset while it lies ahead.
+    enum LimitLabel: Equatable {
+        case resumes(Date)
+        case resets(Date)
+        case plain
+    }
+
+    /// Times are shown in `timeZone` (the app model's zone).
+    init(summary: SessionSummary, now: Date, timeZone: TimeZone) {
+        let status = summary.status
         let category = StatusCategory(status)
         color = Self.color(category)
         dot = Self.dot(category)
+        let base: String
         switch status {
         case .running:
-            label = L10n.string("status.running")
+            base = L10n.string("status.running")
             detail = nil
         case let .waiting(reason):
-            label = Self.waitingLabel(reason)
+            base = Self.waitingLabel(reason)
             detail = nil
         case .done:
-            label = L10n.string("status.done")
+            base = L10n.string("status.done")
             detail = nil
         case .paused:
-            label = L10n.string("status.paused")
+            base = L10n.string("status.paused")
             detail = nil
         case let .error(failure):
-            label = Self.failureLabel(failure)
+            base = Self.failureLabel(failure)
             detail = Self.failureDetail(failure)
-        case let .limit(resetsAt):
-            label = resetsAt.map {
-                L10n.format(
-                    "status.limit.until",
-                    HeaderMetrics.resetTime($0, now: now, locale: .current, timeZone: .current)
-                )
-            } ?? L10n.string("status.limit")
+        case .limit:
+            switch Self.limitLabel(summary, now: now) {
+            case let .resumes(date)?:
+                base = L10n.format("status.limit.resumes", Self.time(date, now: now, timeZone: timeZone))
+            case let .resets(date)?:
+                base = L10n.format("status.limit.resets", Self.time(date, now: now, timeZone: timeZone))
+            case .plain?, nil:
+                base = L10n.string("status.limit")
+            }
             detail = nil
         }
+        label = summary.pausePending && (category == .running || category == .waiting)
+            ? L10n.format("status.pausing", base)
+            : base
+    }
+
+    /// nil for any status but `limit`.
+    static func limitLabel(_ summary: SessionSummary, now: Date) -> LimitLabel? {
+        guard case .limit = summary.status else { return nil }
+        if let resumeAt = summary.autoResumeAt { return .resumes(resumeAt) }
+        if let reset = summary.limitReset, reset > now { return .resets(reset) }
+        return .plain
+    }
+
+    /// "14:05" today, else weekday and time.
+    static func time(_ date: Date, now: Date, timeZone: TimeZone) -> String {
+        HeaderMetrics.resetTime(date, now: now, locale: .current, timeZone: timeZone)
     }
 
     static func color(_ category: StatusCategory) -> Color {
@@ -63,6 +91,15 @@ struct StatusPresentation {
         case .limit, .running: .filled
         case .done, .paused: .ring
         }
+    }
+
+    /// One word for rows and cards; a pending pause reads "Pausing" while the turn still runs.
+    static func shortLabel(_ summary: SessionSummary) -> String {
+        let category = StatusCategory(summary.status)
+        if summary.pausePending, category == .running || category == .waiting {
+            return L10n.string("status.short.pausing")
+        }
+        return shortLabel(category)
     }
 
     /// One word for rows, tabs and section titles.
@@ -118,6 +155,25 @@ struct StatusPresentation {
         case let .answer(text):
             text
         }
+    }
+
+    /// What a waiting session waits for, with its command or question when known; nil when it does not wait.
+    static func waitReason(_ summary: SessionSummary) -> String? {
+        guard case let .waiting(reason) = summary.status else { return nil }
+        if let activity = summary.lastActivity, case .waiting = activity {
+            return activityText(activity)
+        }
+        return waitingLabel(reason)
+    }
+
+    /// The failure text of a session in `error`; nil in any other status.
+    static func failureText(_ summary: SessionSummary) -> String? {
+        guard case let .error(failure) = summary.status else { return nil }
+        if let activity = summary.lastActivity, case .failure = activity {
+            return activityText(activity)
+        }
+        return failureDetail(failure).map { L10n.format("activity.withDetail", failureLabel(failure), $0) }
+            ?? failureLabel(failure)
     }
 
     private static func waitingLabel(_ reason: WaitReason) -> String {

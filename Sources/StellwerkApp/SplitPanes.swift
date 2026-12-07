@@ -169,7 +169,13 @@ private struct SplitPane: View {
             let selected = model.selectedToken == token
             VStack(spacing: 0) {
                 TimelineView(.everyMinute) { context in
-                    PaneHeader(model: model, session: session, now: context.date)
+                    VStack(spacing: 0) {
+                        PaneHeader(model: model, session: session, now: context.date)
+                        LimitNoticeBar(model: model, token: token, now: context.date)
+                    }
+                }
+                if session.terminalView != nil, let problem = session.launchProblem {
+                    NoticeBar(text: problem.text)
                 }
                 if let terminalView = session.terminalView {
                     TerminalHost(
@@ -178,7 +184,7 @@ private struct SplitPane: View {
                         mayTakeFocus: !model.sidebarHoldsFocus,
                         onActivate: { model.terminalActivated(token) }
                     )
-                    .id(token)
+                    .id("\(token)-\(session.launchGeneration)")
                     .padding(.leading, 6)
                     .padding(.trailing, 4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -213,7 +219,7 @@ private struct PaneHeader: View {
 
     var body: some View {
         let summary = model.summary(of: session)
-        let presentation = StatusPresentation(status: summary.status, now: now)
+        let presentation = StatusPresentation(summary: summary, now: now, timeZone: model.zone)
         HStack(spacing: 8) {
             StatusDot(style: presentation.dot, color: presentation.color)
             VStack(alignment: .leading, spacing: 1) {
@@ -228,6 +234,17 @@ private struct PaneHeader: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let action = SessionLifecycle.of(session) {
+                Button {
+                    action.perform(session.token, in: model)
+                } label: {
+                    Image(systemName: action.systemImage).font(.system(size: 11))
+                }
+                .buttonStyle(IconButtonStyle())
+                .disabled(!action.isEnabled)
+                .help(action.help)
+                .accessibilityLabel(action.title)
+            }
             Button {
                 model.requestStop(session.token)
             } label: {

@@ -134,3 +134,42 @@ struct CompactLimitIndicator: View {
         }
     }
 }
+
+/// The notice bar of a session in `limit`: when it resumes or resets, Continue Now for an interrupted turn and
+/// the per-session switch of the automatic resume.
+struct LimitNoticeBar: View {
+    let model: AppModel
+    let token: String
+    let now: Date
+
+    var body: some View {
+        if let notice = model.limitNotice(of: token) {
+            NoticeBar(text: text(notice)) {
+                if notice.canContinueNow {
+                    Button(L10n.string("limit.continueNow")) { model.continueNow(token) }
+                        .buttonStyle(DesignButtonStyle())
+                }
+                switch notice.autoResume {
+                case .on?:
+                    Button(L10n.string("limit.dontResume")) { model.setAutoResume(token, enabled: false) }
+                        .buttonStyle(DesignButtonStyle())
+                case .optedOut?:
+                    Button(L10n.string("limit.resumeAutomatically")) { model.setAutoResume(token, enabled: true) }
+                        .buttonStyle(DesignButtonStyle())
+                case nil:
+                    EmptyView()
+                }
+            }
+        }
+    }
+
+    private func text(_ notice: LimitNotice) -> String {
+        if let resumeAt = notice.resumeAt {
+            return L10n.format("limit.notice.resumes", StatusPresentation.time(resumeAt, now: now, timeZone: model.zone))
+        }
+        if let reset = notice.reset {
+            return L10n.format("limit.notice.resets", StatusPresentation.time(reset, now: now, timeZone: model.zone))
+        }
+        return L10n.string("limit.notice")
+    }
+}

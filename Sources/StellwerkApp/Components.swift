@@ -132,8 +132,10 @@ struct StatusBadge: View {
     }
 }
 
-struct NoticeBar: View {
+/// A warning line under a session header, with optional buttons at its end.
+struct NoticeBar<Actions: View>: View {
     let text: String
+    @ViewBuilder var actions: Actions
 
     var body: some View {
         HStack(spacing: 8) {
@@ -142,6 +144,7 @@ struct NoticeBar: View {
             Text(text)
                 .font(.system(size: 13))
                 .frame(maxWidth: .infinity, alignment: .leading)
+            actions
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 6)
@@ -149,6 +152,12 @@ struct NoticeBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.warningBorder).frame(height: 1)
         }
+    }
+}
+
+extension NoticeBar where Actions == EmptyView {
+    init(text: String) {
+        self.init(text: text) { EmptyView() }
     }
 }
 

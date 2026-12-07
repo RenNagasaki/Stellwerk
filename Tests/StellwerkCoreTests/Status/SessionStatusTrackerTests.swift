@@ -280,7 +280,8 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
 
         var paused = Session()
         paused.tracker.requestPause()
-        paused.tracker.processExited(.exited(0))
+        paused.tracker.pauseTerminationSent()
+        paused.tracker.processExited(.exited(143))
         paused.activity(activity, secondsLater: 10)
         #expect(paused.status == .paused)
     }
@@ -467,13 +468,17 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         #expect(s.status == .error(.signaled(nil)))
     }
 
-    @Test func pauseRequestedThenExitIsPaused() {
+    @Test func pauseTerminationThenExitIsPaused() {
         var s = Session()
         s.hook(.userPromptSubmit)
         s.tracker.requestPause()
         #expect(s.status == .running)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.pauseTerminationSent()
         s.tracker.processExited(.exited(143))
         #expect(s.status == .paused)
+        #expect(s.tracker.endedBy == .pause)
+        #expect(s.tracker.lastActivity == .answer("Done."))
     }
 
     @Test func secondExitReportIsIgnored() {
@@ -710,5 +715,383 @@ private func forwarded(_ payload: String) throws -> HookEvent {
         s.tracker.processExited(.exited(143))
         #expect(s.status == .error(.exited(143)))
         #expect(s.tracker.lastActivity == .failure(.exited(143), text: nil))
+    }
+}
+
+private let resumedID = "00000009-0000-4000-8000-000000000009"
+private let clearedID = "00000004-0000-4000-8000-000000000004"
+
+private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+
+@Suite struct SessionLaunchLifecycleTests {
+    @Test func resumedLaunchStartsWithTheResumedSessionID() {
+        var s = Session(tracker: SessionStatusTracker(launchToken: token, resumedSessionID: resumedID, now: start))
+        #expect(s.tracker.currentSessionID == resumedID)
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == nil)
+        #expect(!s.tracker.sawSessionStart)
+        #expect(s.tracker.promptedSessionIDs.isEmpty)
+        s.hook(.userPromptSubmit, session: resumedID)
+        #expect(s.tracker.promptedSessionIDs == [resumedID])
+    }
+
+    @Test func sessionStartIsRecordedEvenWithAnOlderStamp() {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 50)
+        s.hook(.sessionStart(source: "resume"), stamp: 10)
+        #expect(s.tracker.sawSessionStart)
+        #expect(s.status == .running)
+    }
+
+    @Test func promptedIDsFollowClearOnlyAfterAPrompt() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.promptedSessionIDs == [token])
+        s.hook(try HookEvent.decode(Data(recordedSessionStartClear.utf8)))
+        #expect(s.tracker.currentSessionID == clearedID)
+        #expect(s.tracker.promptedSessionIDs == [token])
+        s.hook(.userPromptSubmit, session: clearedID)
+        #expect(s.tracker.promptedSessionIDs == [token, clearedID])
+    }
+
+    @Test func turnStartsOnPromptAndOnBusyFromDone() {
+        var s = Session()
+        #expect(s.tracker.turnStartedAt == nil)
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.turnStartedAt == start)
+        s.now = at(20)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        #expect(s.tracker.turnStartedAt == start)
+        s.activity(.busy, secondsLater: 10)
+        #expect(s.status == .running)
+        #expect(s.tracker.turnStartedAt == at(30))
+        s.now = at(40)
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.turnStartedAt == at(40))
+    }
+
+    @Test func waitingSinceIsKeptAcrossWaitingReasons() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        #expect(s.tracker.waitingSince == nil)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.now = at(5)
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.tracker.waitingSince == at(5))
+        s.now = at(8)
+        s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_2")
+        s.now = at(9)
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.status == .waiting(.question))
+        #expect(s.tracker.waitingSince == at(5))
+        s.now = at(12)
+        s.hook(.postToolUse(tool: "AskUserQuestion"), id: "toolu_2")
+        #expect(s.status == .running)
+        #expect(s.tracker.waitingSince == nil)
+        s.activity(.waiting, secondsLater: 4)
+        #expect(s.tracker.waitingSince == at(16))
+    }
+
+    @Test func waitingSinceEndsWithTheProcess() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Bash"))
+        #expect(s.tracker.waitingSince == start)
+        s.tracker.processExited(.exited(1), now: at(3))
+        #expect(s.tracker.waitingSince == nil)
+    }
+
+    @Test func pauseWhileRunningBecomesDueOnStop() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        #expect(s.tracker.pausePending)
+        #expect(!s.tracker.pauseDue)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        #expect(s.tracker.pauseDue)
+    }
+
+    @Test func pauseWhileRunningBecomesDueOnProbeIdle() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        s.activity(.idle, secondsLater: 2)
+        #expect(!s.tracker.pauseDue)
+        s.activity(.idle, secondsLater: 2)
+        #expect(s.status == .done)
+        #expect(s.tracker.pauseDue)
+    }
+
+    @Test func pauseWhileWaitingBecomesDueOnlyAfterTheAnswerAndStop() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.tracker.requestPause()
+        #expect(!s.tracker.pauseDue)
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(!s.tracker.pauseDue)
+        s.hook(.stop(lastAssistantMessage: nil))
+        #expect(s.tracker.pauseDue)
+    }
+
+    @Test func pauseIsDueAtOnceWhenIdleLimitedOrFailed() {
+        var idle = Session()
+        idle.tracker.requestPause()
+        #expect(idle.tracker.pauseDue)
+
+        var limited = Session()
+        limited.hook(.stopFailure(.rateLimit, details: nil))
+        limited.tracker.requestPause()
+        #expect(limited.tracker.pauseDue)
+
+        var failed = Session()
+        failed.hook(.stopFailure(.serverError, details: "500"))
+        failed.tracker.requestPause()
+        #expect(failed.tracker.pauseDue)
+    }
+
+    @Test func cancelledPauseIsNotDueAndAnExitIsAnError() {
+        var s = Session()
+        s.tracker.requestPause()
+        s.tracker.cancelPause()
+        #expect(!s.tracker.pausePending)
+        #expect(!s.tracker.pauseDue)
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .error(.exited(143)))
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func pauseRequestAfterExitIsIgnored() {
+        var s = Session()
+        s.tracker.processExited(.exited(0))
+        s.tracker.requestPause()
+        #expect(!s.tracker.pausePending)
+        #expect(!s.tracker.pauseDue)
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func pausedExitClearsThePendingPause() {
+        var s = Session()
+        s.tracker.requestPause()
+        s.tracker.pauseTerminationSent()
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .paused)
+        #expect(s.tracker.endedBy == .pause)
+        #expect(!s.tracker.pausePending)
+        #expect(!s.tracker.pauseDue)
+    }
+
+    @Test(arguments: [ProcessExit.exited(1), .exited(143), .signaled(9)])
+    func exitWhileAPauseIsOnlyPendingMapsAsWithoutAPause(exit: ProcessExit) {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        s.tracker.processExited(exit)
+        #expect(s.tracker.endedBy == .process)
+        #expect(!s.tracker.pausePending)
+        switch exit {
+        case let .exited(code):
+            #expect(s.status == .error(.exited(code)))
+            #expect(s.tracker.lastActivity == .failure(.exited(code), text: nil))
+        case let .signaled(signal):
+            #expect(s.status == .error(.signaled(signal)))
+        }
+    }
+
+    @Test func cleanExitWhileAPauseIsOnlyPendingIsDone() {
+        var s = Session()
+        s.tracker.requestPause()
+        s.tracker.processExited(.exited(0))
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func pauseTerminationWithoutAPendingPauseIsIgnored() {
+        var s = Session()
+        s.tracker.pauseTerminationSent()
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .error(.exited(143)))
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func relaunchClearsAPendingPauseAndBlocksANewOne() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        s.tracker.requestRelaunch()
+        #expect(!s.tracker.pausePending)
+        s.tracker.requestPause()
+        #expect(!s.tracker.pausePending)
+        #expect(!s.tracker.pauseDue)
+    }
+
+    @Test(arguments: [ProcessExit.exited(143), .exited(1), .exited(0), .signaled(15)])
+    func relaunchExitIsDoneWithoutFailure(exit: ProcessExit) {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.tracker.requestRelaunch()
+        s.tracker.processExited(exit)
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .relaunch)
+        #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "make"))
+    }
+
+    @Test func relaunchRequestAfterExitIsIgnored() {
+        var s = Session()
+        s.tracker.processExited(.exited(1))
+        s.tracker.requestRelaunch()
+        #expect(s.status == .error(.exited(1)))
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func relaunchWinsOverASentPauseTermination() {
+        var s = Session()
+        s.tracker.requestPause()
+        s.tracker.pauseTerminationSent()
+        s.tracker.requestRelaunch()
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .relaunch)
+    }
+
+    @Test func stopWinsOverRelaunchAndPause() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestPause()
+        s.tracker.pauseTerminationSent()
+        s.tracker.requestRelaunch()
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .stop)
+        #expect(s.tracker.lastActivity == nil)
+    }
+
+    @Test func stopClearsAPendingPauseAndBlocksANewOne() {
+        var s = Session()
+        s.tracker.requestPause()
+        s.tracker.requestStop()
+        #expect(!s.tracker.pausePending)
+        s.tracker.requestPause()
+        #expect(!s.tracker.pausePending)
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .done)
+        #expect(s.tracker.endedBy == .stop)
+    }
+
+    @Test func rateLimitStopFailureInterruptsTheTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        #expect(s.status == .limit(resetsAt: nil))
+        #expect(s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func rateLimitStopFailureKeepsTheResetUnknownEvenAfterAnExhaustedSnapshot() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        #expect(s.status == .limit(resetsAt: nil))
+        #expect(s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func exhaustedSnapshotThenProbeIdleIsALimitWithTheLatestResetOfTheTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 1_800), sevenDay: window(100, resetsIn: 7_200)))
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 1_800)))
+        #expect(s.status == .running)
+        #expect(!s.tracker.limitInterruptedTurn)
+        s.activity(.idle, secondsLater: 4)
+        #expect(s.status == .limit(resetsAt: at(7_200)))
+        #expect(s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func exhaustedSnapshotWhileWaitingThenProbeIdleIsALimit() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.permissionRequest(tool: "Bash"))
+        s.snapshot(snapshot(sevenDay: window(100, resetsIn: 900)))
+        #expect(s.status == .waiting(.permission(tool: "Bash")))
+        s.activity(.idle, secondsLater: 4)
+        #expect(s.status == .limit(resetsAt: at(900)))
+        #expect(s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func almostExhaustedSnapshotThenProbeIdleIsDone() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(99, resetsIn: 600)))
+        s.activity(.idle, secondsLater: 4)
+        #expect(s.status == .done)
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func exhaustedSnapshotThenStopIsNotAnInterruption() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        #expect(s.status == .done)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        #expect(s.status == .limit(resetsAt: at(600)))
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func exhaustedResetOfAStoppedTurnDoesNotCarryIntoTheNextTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        s.hook(.stop(lastAssistantMessage: nil))
+        s.hook(.userPromptSubmit)
+        s.activity(.idle, secondsLater: 4)
+        #expect(s.status == .done)
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func idleSessionFlippedToLimitByASnapshotIsNotInterrupted() {
+        var s = Session()
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        #expect(s.status == .limit(resetsAt: at(600)))
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func otherStopFailureAfterAnExhaustedSnapshotIsAnInterruptedError() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        s.hook(.stopFailure(.serverError, details: "500"))
+        #expect(s.status == .error(.stopFailure(.serverError, details: "500")))
+        #expect(s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func promptClearsTheInterruption() {
+        var s = Session()
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        s.hook(.userPromptSubmit)
+        #expect(s.status == .running)
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func exitClearsTheInterruption() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        s.tracker.processExited(.exited(0))
+        #expect(!s.tracker.limitInterruptedTurn)
+    }
+
+    @Test func laterSnapshotFillsTheResetAndKeepsTheInterruption() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stopFailure(.rateLimit, details: nil))
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 600)))
+        #expect(s.status == .limit(resetsAt: at(600)))
+        #expect(s.tracker.limitInterruptedTurn)
     }
 }

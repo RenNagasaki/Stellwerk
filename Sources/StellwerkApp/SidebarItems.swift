@@ -189,7 +189,7 @@ struct SessionRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(StatusPresentation.shortLabel(category))
+                Text(StatusPresentation.shortLabel(summary))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(color)
                     .lineLimit(1)
@@ -232,7 +232,7 @@ struct SessionRow: View {
     }
 
     private var tooltip: String {
-        let status = StatusPresentation(status: summary.status, now: Date())
+        let status = StatusPresentation(summary: summary, now: model.now, timeZone: model.zone)
         var lines = [summary.name, status.label]
         if let activity = summary.lastActivity {
             lines.append(StatusPresentation.activityText(activity))

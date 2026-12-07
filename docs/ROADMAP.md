@@ -29,10 +29,10 @@
 - [x] First start (empty state)
 
 ## M4: Attention
-- [ ] "Waiting for you" column
-- [ ] Notifications and Dock badge
-- [ ] Limit display and resume after the limit window resets
-- [ ] Pause (stop after the current turn) and resume via `--resume`
+- [x] "Waiting for you" column
+- [x] Notifications and Dock badge
+- [x] Limit display and resume after the limit window resets
+- [x] Pause (stop after the current turn) and resume via `--resume`
 
 ## M5: History and changes
 - [ ] History of ended sessions with resume
@@ -46,6 +46,7 @@
 - [ ] README with "not affiliated with Anthropic" notice, privacy statement (no telemetry, no tokens)
 - [ ] Signed and notarized build
 - [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit
+- [ ] Re-check that the notification permission survives an update of the signed build
 
 ## Backlog
 - [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest

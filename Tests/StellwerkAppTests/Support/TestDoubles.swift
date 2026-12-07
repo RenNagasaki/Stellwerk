@@ -154,58 +154,75 @@ final class TestClock {
     }
 }
 
-/// The probe's sleep: each call waits until the test fires it once. `requests` lists the asked intervals, so a
-/// new entry after a fire means the tick in between has finished.
+/// An injected sleep (probe, attention tick, pause fallback): each call waits until the test fires. `fire()`
+/// wakes every sleep waiting at that moment, or the next one when none waits. `requests` lists the asked
+/// intervals, so a new entry after a fire means the work in between has finished. A cancelled sleep returns at
+/// once and stays cancelled only for its own task.
 final class ManualSleeper: Sendable {
+    private struct Waiter {
+        let id: UInt64
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
     private struct State {
-        var waiter: CheckedContinuation<Void, Never>?
+        var waiters: [Waiter] = []
+        var nextID: UInt64 = 0
+        var cancelledIDs: Set<UInt64> = []
         var pendingFires = 0
         var requests: [Duration] = []
-        var cancelled = false
     }
 
     private let state = Mutex(State())
 
     var requests: [Duration] { state.withLock { $0.requests } }
 
+    /// Sleeps waiting for a fire right now.
+    var waiting: Int { state.withLock { $0.waiters.count } }
+
     var sleep: ActivityProbeService.Sleep {
         { [self] interval in await wait(interval) }
     }
 
     func fire() {
-        let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            guard let waiter = state.waiter else {
+        let woken = state.withLock { state -> [Waiter] in
+            guard !state.waiters.isEmpty else {
                 state.pendingFires += 1
-                return nil
+                return []
             }
-            state.waiter = nil
-            return waiter
+            defer { state.waiters = [] }
+            return state.waiters
         }
-        waiter?.resume()
+        for waiter in woken { waiter.continuation.resume() }
     }
 
     private func wait(_ interval: Duration) async {
+        let id = state.withLock { state -> UInt64 in
+            state.nextID += 1
+            return state.nextID
+        }
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let resumeNow = state.withLock { state -> Bool in
                     state.requests.append(interval)
-                    if state.cancelled { return true }
+                    if state.cancelledIDs.remove(id) != nil { return true }
                     if state.pendingFires > 0 {
                         state.pendingFires -= 1
                         return true
                     }
-                    state.waiter = continuation
+                    state.waiters.append(Waiter(id: id, continuation: continuation))
                     return false
                 }
                 if resumeNow { continuation.resume() }
             }
         } onCancel: {
-            let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
-                state.cancelled = true
-                defer { state.waiter = nil }
-                return state.waiter
+            let waiter = state.withLock { state -> Waiter? in
+                guard let index = state.waiters.firstIndex(where: { $0.id == id }) else {
+                    state.cancelledIDs.insert(id)
+                    return nil
+                }
+                return state.waiters.remove(at: index)
             }
-            waiter?.resume()
+            waiter?.continuation.resume()
         }
     }
 }
@@ -227,5 +244,81 @@ func waitUntil(
             throw WaitTimeout(description: "timed out waiting for \(what)")
         }
         try await Task.sleep(for: .milliseconds(20))
+    }
+}
+
+/// Records deliveries and removals; `shown` is what the Notification Center would show now. `respond` plays a
+/// click or action back through `responses`.
+@MainActor
+final class FakeNotifier: Notifying {
+    let responses: AsyncStream<NotificationResponse>
+    private let continuation: AsyncStream<NotificationResponse>.Continuation
+    /// Returned by both `requestAuthorization` and `authorization`.
+    var state: NotificationAuthorization = .authorized
+    private(set) var authorizationRequests = 0
+    private(set) var delivered: [AttentionNotification] = []
+    private(set) var removed: [String] = []
+    private(set) var shown: [String: AttentionNotification] = [:]
+
+    init() {
+        (responses, continuation) = AsyncStream.makeStream(of: NotificationResponse.self)
+    }
+
+    func requestAuthorization() async -> NotificationAuthorization {
+        authorizationRequests += 1
+        return state
+    }
+
+    func authorization() async -> NotificationAuthorization {
+        state
+    }
+
+    func deliver(_ notification: AttentionNotification) {
+        delivered.append(notification)
+        shown[notification.id] = notification
+    }
+
+    func remove(ids: [String]) {
+        removed += ids
+        for id in ids {
+            shown[id] = nil
+        }
+    }
+
+    func delivered(id: String) -> [AttentionNotification] {
+        delivered.filter { $0.id == id }
+    }
+
+    func respond(_ response: NotificationResponse) {
+        continuation.yield(response)
+    }
+}
+
+@MainActor
+final class FakeDockBadge: DockBadging {
+    /// nil until the first update.
+    private(set) var count: Int?
+
+    func setCount(_ count: Int) {
+        self.count = count
+    }
+}
+
+@MainActor
+final class FakeAppActivity: AppActivity {
+    var isActive = false
+    private(set) var activations = 0
+
+    func activate() {
+        activations += 1
+    }
+}
+
+@MainActor
+final class FakeURLOpener: URLOpening {
+    private(set) var opened: [URL] = []
+
+    func open(_ url: URL) {
+        opened.append(url)
     }
 }

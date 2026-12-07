@@ -121,6 +121,55 @@ private struct FakeRunner: CommandRunning {
         #expect(command.argv == [claude, "--session-id", "t-1"])
     }
 
+    @Test func explicitNoResumeIsThePlainLaunch() throws {
+        let folder = TempFolder()
+        let bin = folder.makeDirectory("bin")
+        let claude = folder.write("bin/claude", "#!/bin/sh\n", mode: 0o755)
+        let command = try LaunchCommand.make(token: "t-1", settingsPath: "/s/t-1.json", environment: ["PATH": bin],
+                                             resume: nil)
+        #expect(command.argv == [claude, "--session-id", "t-1", "--settings", "/s/t-1.json"])
+    }
+
+    @Test func resumeWithoutPromptResumesTheSessionID() throws {
+        let folder = TempFolder()
+        let bin = folder.makeDirectory("bin")
+        let claude = folder.write("bin/claude", "#!/bin/sh\n", mode: 0o755)
+        let command = try LaunchCommand.make(token: "launch-2", settingsPath: "/s/launch-2.json",
+                                             environment: ["PATH": bin],
+                                             resume: ResumeRequest(sessionID: "claude-1", prompt: nil))
+        #expect(command.argv == [claude, "--resume", "claude-1", "--settings", "/s/launch-2.json"])
+    }
+
+    @Test func resumePromptComesLastAfterADoubleDash() throws {
+        let folder = TempFolder()
+        let bin = folder.makeDirectory("bin")
+        let claude = folder.write("bin/claude", "#!/bin/sh\n", mode: 0o755)
+        let command = try LaunchCommand.make(token: "launch-2", settingsPath: "/s/launch-2.json",
+                                             environment: ["PATH": bin],
+                                             resume: ResumeRequest(sessionID: "claude-1", prompt: "Continue."))
+        #expect(command.argv == [claude, "--resume", "claude-1", "--settings", "/s/launch-2.json", "--", "Continue."])
+    }
+
+    @Test func resumeWithoutSettingsPathRunsUnobserved() throws {
+        let folder = TempFolder()
+        let bin = folder.makeDirectory("bin")
+        let claude = folder.write("bin/claude", "#!/bin/sh\n", mode: 0o755)
+        let command = try LaunchCommand.make(token: "launch-2", settingsPath: nil, environment: ["PATH": bin],
+                                             resume: ResumeRequest(sessionID: "claude-1", prompt: "-v"))
+        #expect(command.argv == [claude, "--resume", "claude-1", "--", "-v"])
+        #expect(!command.arguments.contains("--session-id"))
+        #expect(!command.arguments.contains("--fork-session"))
+    }
+
+    @Test func resumeWithoutClaudeIsATypedError() {
+        let folder = TempFolder()
+        let empty = folder.makeDirectory("empty")
+        #expect(throws: LaunchCommandError.claudeNotFound(searchPath: empty)) {
+            try LaunchCommand.make(token: "t", settingsPath: "/s", environment: ["PATH": empty],
+                                   resume: ResumeRequest(sessionID: "claude-1", prompt: nil))
+        }
+    }
+
     @Test func nonExecutableFileAndDirectoryAreSkipped() throws {
         let folder = TempFolder()
         let plain = folder.makeDirectory("plain")

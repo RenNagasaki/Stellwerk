@@ -274,5 +274,37 @@
 			<string>%ld Sessions offen</string>
 		</dict>
 	</dict>
+	<key>waiting.header</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Wartet auf dich · %ld</string>
+			<key>other</key>
+			<string>Wartet auf dich · %ld</string>
+		</dict>
+	</dict>
+	<key>notification.limit.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Limit erreicht · %ld Session</string>
+			<key>other</key>
+			<string>Limit erreicht · %ld Sessions</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

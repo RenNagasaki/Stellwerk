@@ -88,7 +88,7 @@ struct OverviewAndMenuTests {
 
     // MARK: Menus
 
-    @Test("session menu: rename, move to group (groups, then Ungrouped), open beside, stop, close")
+    @Test("session menu: rename, move to group (groups, then Ungrouped), open beside, restart, stop, close")
     func sessionMenu() async throws {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
@@ -100,6 +100,7 @@ struct OverviewAndMenuTests {
                 .moveToGroup(choices: [.group(shop), .group(tools), .ungrouped], current: .group(tools)),
                 .openBeside,
                 .divider,
+                .lifecycle(.restart),
                 .stop(enabled: false),
                 .close,
             ])
@@ -115,11 +116,13 @@ struct OverviewAndMenuTests {
             let state = h.model.workspace.state
             #expect(ContextMenuItem.group(try #require(state.group(first)), in: h.model) == [
                 .rename, .colour(current: .blue), .moveUp(enabled: false), .moveDown(enabled: true), .divider,
-                .allSideBySide, .stopAll(enabled: false), .divider, .dissolve,
+                .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
+                .divider, .dissolve,
             ])
             #expect(ContextMenuItem.group(try #require(state.group(last)), in: h.model) == [
                 .rename, .colour(current: .red), .moveUp(enabled: true), .moveDown(enabled: false), .divider,
-                .allSideBySide, .stopAll(enabled: false), .divider, .dissolve,
+                .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
+                .divider, .dissolve,
             ])
         }
     }
@@ -134,11 +137,13 @@ struct OverviewAndMenuTests {
         }
     }
 
-    @Test("Ungrouped menu: only All side by side and Stop all")
+    @Test("Ungrouped menu: only All side by side, Pause all, Resume all and Stop all")
     func ungroupedMenu() async throws {
         try await withHarness { h in
             _ = try await h.newSession("a")
-            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
+            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [
+                .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
+            ])
         }
     }
 
@@ -150,9 +155,13 @@ struct OverviewAndMenuTests {
             h.model.moveSession(a, to: .group(shop))
             _ = try await h.waitStarted("a")
             #expect(ContextMenuItem.session(a, in: h.model).contains(.stop(enabled: true)))
+            #expect(ContextMenuItem.session(a, in: h.model).contains(.lifecycle(.pause(enabled: true))))
             let group = try #require(h.model.workspace.state.group(shop))
             #expect(ContextMenuItem.group(group, in: h.model).contains(.stopAll(enabled: true)))
-            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [.allSideBySide, .stopAll(enabled: false)])
+            #expect(ContextMenuItem.group(group, in: h.model).contains(.pauseAll(enabled: true)))
+            #expect(ContextMenuItem.bucket(.ungrouped, in: h.model) == [
+                .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
+            ])
         }
     }
 }

@@ -1,6 +1,6 @@
 # Stellwerk
 <!-- developer-index: v1 -->
-As of: 2026-12-06
+As of: 2026-12-07
 
 - **Product:** native macOS app to start, watch and group many Claude Code CLI sessions (open source, AGPL-3.0).
 - **Users:** developers running many `claude` sessions in parallel across projects.
@@ -39,7 +39,8 @@ As of: 2026-12-06
   line is wrapped, the user's own one keeps running.
 - No telemetry. "Not affiliated with Anthropic" notice; no "Claude" in app name or logo.
 - No native replacement of Claude Code's TUI (no own input field or permission buttons): the terminal is the source of truth.
-- Never send keystrokes the user did not type, except the pause/resume flow.
+- Never send keystrokes the user did not type. Pause and resume end and start processes; the only text Stellwerk
+  hands to Claude Code is the continue prompt as a launch argument (auto resume, Continue now).
 
 ## Docs
 
@@ -59,8 +60,18 @@ As of: 2026-12-06
   `session_id` (`/clear` changes it).
 - Hooks are registered in exec form; the status line command is shell-quoted. The helper never blocks `claude`
   and never prints for hooks.
-- A session's terminal view lives in one `TerminalHost` at a time and every host carries `.id(token)`; the PTY starts
+- A session's terminal view lives in one `TerminalHost` at a time and every host carries `.id("<token>-<launchGeneration>")` (a new launch gets a fresh host); the PTY starts
   only once the view has a window (safety net after 1 s with 120x32). A new session is always made visible.
+- A session (session token: row, layouts, membership) has one launch at a time; each launch has its own launch token
+  (bridge routing, settings file). `AppModel.deliver` routes through `launchIndex`; the probe matches by pid and is
+  re-keyed to the current launch; callbacks of an older terminal view are ignored. Resume = `claude --resume <id>`
+  (`currentSessionID`, follows `/clear`), never together with `--session-id`.
+- Pause SIGTERMs only after an idle probe result that arrives after the last hook (a blocking `Stop` hook continues
+  the turn without hooks), and calls `pauseTerminationSent()` first, otherwise the exit maps as an error.
+- Notifications go through `Notifying`; the real `UNUserNotificationCenter` only in an `.app` bundle (an ad hoc
+  signed bundle inside a temp folder is refused by macOS without a prompt). Tests use fakes.
+  The permission belongs to the bundle id: a smoke start of any bundle can take the one system prompt; the Dock
+  badge needs `.badge` in the request.
 - Stop = `requestStop` + SIGTERM, so it ends as done, not error (exit 143). Session names come from Claude Code's
   terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
 - A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.

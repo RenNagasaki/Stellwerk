@@ -78,6 +78,43 @@ struct EndToEndTests {
         }
     }
 
+    @Test("pause during a stub turn ends the process after the turn and the idle probe; Resume runs claude --resume")
+    func pauseAndResume() async throws {
+        try await withHarness(live: true) { h in
+            let model = h.model
+            let url = try h.folder("alpha")
+            let events = url.appendingPathComponent(StubClaude.eventsFileName)
+            try "UserPromptSubmit PreToolUse".write(to: events, atomically: true, encoding: .utf8)
+            let alpha = try await h.newSession("alpha")
+            let pid = try await h.waitStarts("alpha", count: 1)
+            try await waitUntil("alpha running Bash") {
+                model.session(alpha)?.tracker?.lastActivity == .tool(name: "Bash", summary: "touch marker.txt")
+            }
+            #expect(try h.starts(in: "alpha") == [["--session-id", alpha] + h.settingsArgument(alpha)])
+
+            model.pause(alpha)
+            #expect(model.summary(of: try #require(model.session(alpha))).pausePending)
+            kill(pid, SIGUSR2)
+            try await waitUntil("alpha done by its Stop hook") { model.session(alpha)?.status == .done }
+            #expect(model.isLive(alpha))
+            try await h.probe(pid, "idle")
+            try await h.waitEnded(alpha)
+            #expect(model.session(alpha)?.status == .paused)
+            #expect(!SessionFiles.processIsAlive(pid))
+
+            try FileManager.default.removeItem(at: events)
+            model.resume(alpha)
+            let resumed = try await h.waitStarts("alpha", count: 2)
+            try await h.waitSessionStart(alpha)
+            #expect(try h.starts(in: "alpha").last == ["--resume", alpha] + h.settingsArgument(alpha))
+            #expect(model.session(alpha)?.tracker?.currentSessionID == alpha)
+            #expect(model.session(alpha)?.probeTarget?.pid == resumed)
+            #expect(model.session(alpha)?.status == .done)
+            #expect(model.sessions.map(\.token) == [alpha])
+            #expect(model.selectedToken == alpha)
+        }
+    }
+
     @Test("an independent session starts in its created folder and reports hooks under its launch token")
     func independentSession() async throws {
         try await withHarness(live: true) { h in

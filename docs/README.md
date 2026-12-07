@@ -1,5 +1,5 @@
 # Stellwerk documentation
-As of: 2026-12-06
+As of: 2026-12-07
 
 Documentation lives in the repo and is derived from the code. When code and docs disagree, the code wins and the docs are fixed.
 
@@ -33,7 +33,8 @@ sources; they do not render standalone and serve as reference for layout, wordin
 Agreed deviations: the terminal area shows Claude Code's own TUI; the native input field, permission buttons and
 mode/model switcher drawn inside it are not built. A per-model weekly limit is not shown (Claude Code does not provide it). The settings header says "Applies to new
 sessions. Open sessions keep running where they are." instead of the design's "existing sessions and groups stay
-unchanged", because Save can rescan folder groups and switches the usage display at once.
+unchanged", because Save can rescan folder groups and switches the usage display at once. Notifications and the "Waiting for
+you" list offer only "Open" (no allow, deny or answer buttons): Claude Code's terminal stays the only place to answer.
 
 ## System overview
 
@@ -53,7 +54,8 @@ flowchart LR
 **StellwerkCore** (`Sources/StellwerkCore/`): all logic without UI, tested in `Tests/StellwerkCoreTests/`.
 Parsers (`HookEvent`, `StatusLineSnapshot`), the shared input types (`Inputs.swift`), the subscribed hook events,
 the status model (`Status/`), the bridge between helper and app (`Bridge/`), launching and probing `claude`
-(`Launch/`), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
+(`Launch/`), the attention rules (`Attention/`: waiting list order, limit reset and auto resume planner,
+notification policy), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
 sections, layouts, selection rules, settings, known projects and the store (`Workspace/`), and the read-only file
 system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`).
 
@@ -62,7 +64,10 @@ area in three arrangements (Tabs, Side by side, Overview) and a right group pane
 socket server, the login environment, the sessions in start order, selection, group membership and user names
 (in memory), the open sheet (settings, new project, independent session) and the folder scans; `WorkspaceModel`
 persists groups, layouts, UI state, settings and known projects; `ActivityProbeService` runs the one shared
-activity probe; `SessionController` owns one launched session with its terminal and tracker.
+activity probe; `SessionController` owns one session and its current launch (launch token, terminal view, tracker); pause, resume,
+restart and relaunch end and start processes. `AttentionCenter` turns status changes into notifications, the Dock
+badge and auto resume after a limit; `Notifications.swift` holds the notifier (`UNUserNotificationCenter` only in an
+`.app` bundle), Dock badge and app activity behind protocols.
 
 **stellwerk-bridge** (`Sources/StellwerkBridge/`): the helper in `Contents/Helpers/`. `hook` forwards a reduced hook
 payload to the app and always exits 0 silently; `statusline` forwards the status line JSON, then execs the user's own
@@ -96,6 +101,14 @@ binary) and the `en`/`de` string files.
    `ActivityDispatch`. The PTY exit ends the session; Stop requests the stop first, so it ends as done.
 6. Claude Code's terminal title (`✳`/`◐` glyph + task title) reaches `setTerminalTitle`; `TerminalTitle.parse` turns it
    into the session name unless the user renamed the session.
+7. Each launch has its own launch token; `AppModel.deliver` routes bridge messages through `launchIndex` to the
+   session, and messages of an earlier launch are dropped. Pause waits for the end of the turn (an idle probe result
+   after the last hook), then SIGTERMs; Resume starts `claude --resume <Claude session id> --settings <file>` in the
+   same row, Restart a new `--session-id` when there is nothing to resume. A turn the usage limit interrupted is
+   relaunched 60 s after the window resets with the continue prompt as argument (setting "Resume automatically").
+8. `AttentionCenter` applies `NotificationPolicy` to every status change: notifications only while the app is not
+   active and per the settings switches, one shared limit notification; the Dock badge and the waiting list count
+   the waiting sessions. A click on a notification reveals the session.
 
 ## Where is what in the code
 
@@ -111,6 +124,8 @@ binary) and the `en`/`de` string files.
 | Login environment, launch command, activity probe, schedule and dispatch, terminal title | `Sources/StellwerkCore/Launch/` |
 | Tool summary in the hook envelope | `Sources/StellwerkCore/Bridge/ToolSummary.swift` |
 | Last activity of a session | `Sources/StellwerkCore/Status/SessionActivity.swift` |
+| Waiting list order, limit reset and auto resume planner, notification policy, status change type | `Sources/StellwerkCore/Attention/` |
+| Notifications, Dock badge, auto resume, notifier and badge protocols | `Sources/StellwerkApp/AttentionCenter.swift`, `Sources/StellwerkApp/Notifications.swift` |
 | Groups, sidebar sections, layouts, selection, workspace store, account limits | `Sources/StellwerkCore/Workspace/` |
 | Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `Sources/StellwerkCore/Workspace/KnownProject.swift`, `Sources/StellwerkCore/Workspace/FolderGroups.swift`, `Sources/StellwerkCore/Workspace/ProjectGroups.swift`, `Sources/StellwerkCore/Workspace/SessionBucket.swift`, `Sources/StellwerkCore/Workspace/UsageDisplay.swift` |
 | Folder scan, folder listing, independent folders, path standardizing | `Sources/StellwerkCore/Projects/` |
@@ -122,7 +137,7 @@ binary) and the `en`/`de` string files.
 | Tabs, side by side, overview, group panel | `Sources/StellwerkApp/TabsView.swift`, `Sources/StellwerkApp/SideBySideView.swift`, `Sources/StellwerkApp/SplitPanes.swift`, `Sources/StellwerkApp/SplitModel.swift`, `Sources/StellwerkApp/OverviewView.swift`, `Sources/StellwerkApp/GroupPanel.swift`, `Sources/StellwerkApp/MainArea.swift` |
 | Context menus, dialogs, drag | `Sources/StellwerkApp/ContextMenus.swift`, `Sources/StellwerkApp/Dialogs.swift`, `Sources/StellwerkApp/SessionDrag.swift` |
 | Plus menu, new project dialog, settings, start screen, folder services | `Sources/StellwerkApp/PlusMenu.swift`, `Sources/StellwerkApp/NewProjectModel.swift`, `Sources/StellwerkApp/NewProjectSheet.swift`, `Sources/StellwerkApp/SettingsSheet.swift`, `Sources/StellwerkApp/StartScreen.swift`, `Sources/StellwerkApp/FolderServices.swift` |
-| Session, terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
+| Session, launches (pause, resume, restart), terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script and Info.plist | `tools/make-app.sh`, `Support/Info.plist` |
 | Tests | `Tests/StellwerkCoreTests/` (core), `Tests/StellwerkAppTests/` (app model and end to end with a stub `claude`) |

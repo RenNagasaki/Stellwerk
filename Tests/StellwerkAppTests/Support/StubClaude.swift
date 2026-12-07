@@ -1,12 +1,36 @@
 import Foundation
 
-/// Bash stand-in for `claude`: answers `agents --json` from `$STUB_AGENTS`, else sets the M2 T0 titles and runs
-/// the `--settings` hooks with recorded payloads for the events in `./events` and for each line typed into it.
+/// Bash stand-in for `claude`: answers `agents --json` from `$STUB_AGENTS`. Otherwise it records its pid and
+/// arguments, exits at once with the code in `./exit-early` when that file exists, else sets the M2 T0 titles,
+/// runs the `--settings` hooks with recorded payloads: `SessionStart` (`source` `resume` for `--resume <id>`,
+/// whose id becomes the `session_id`), the events in `./events`, `UserPromptSubmit` and `Stop` for a prompt
+/// after `--`, then the events of each line typed into it. SIGUSR1 makes it exit with code 0, SIGUSR2 ends the
+/// turn with a `Stop` hook.
 enum StubClaude {
     static let pidFileName = "stub.pid"
+    /// Every pid of every start in the folder, one per line.
+    static let pidsFileName = "stub.pids"
+    /// The arguments of every start, one line per start, separated by tabs.
+    static let argvFileName = "argv.log"
+    static let exitEarlyFileName = "exit-early"
     static let titleFileName = "title"
     static let eventsFileName = "events"
     static let agentsVariable = "STUB_AGENTS"
+
+    /// The recorded starts in `folder`, oldest first.
+    static func starts(in folder: URL) -> [[String]] {
+        guard let text = try? String(contentsOf: folder.appendingPathComponent(argvFileName), encoding: .utf8) else {
+            return []
+        }
+        return text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+    }
+
+    static func pids(in folder: URL) -> [Int32] {
+        guard let text = try? String(contentsOf: folder.appendingPathComponent(pidsFileName), encoding: .utf8) else {
+            return []
+        }
+        return text.split(separator: "\n").compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+    }
 
     static func write(to directory: URL) throws -> URL {
         let url = directory.appendingPathComponent("claude")
@@ -22,20 +46,34 @@ enum StubClaude {
         exit 0
     fi
 
+    (IFS=$'\t'; printf '%s\n' "$*") >> argv.log
+    echo $$ >> stub.pids
     echo $$ > stub.pid.tmp && mv stub.pid.tmp stub.pid
 
     settings=""
     sid=""
+    source="startup"
+    prompt=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --settings) settings="$2"; shift ;;
             --session-id) sid="$2"; shift ;;
+            --resume) sid="$2"; source="resume"; shift ;;
+            --) shift; prompt="$*"; break ;;
         esac
         shift
     done
 
+    trap 'exit 0' USR1
+
+    if [ -f exit-early ]; then
+        exit "$(cat exit-early)"
+    fi
+
     payload() {
         case "$1" in
+            SessionStart)
+                printf '{"session_id":"%s","cwd":"%s","hook_event_name":"SessionStart","source":"%s"}' "$sid" "$PWD" "$source" ;;
             UserPromptSubmit)
                 printf '{"session_id":"%s","cwd":"%s","permission_mode":"default","hook_event_name":"UserPromptSubmit","prompt":"Run exactly this bash command and nothing else: mkdir -p out && touch out/marker.txt"}' "$sid" "$PWD" ;;
             PreToolUse)
@@ -62,12 +100,19 @@ enum StubClaude {
         payload "$1" | "$command" "${args[@]}"
     }
 
+    trap 'emit Stop' USR2
+
     title=$(cat title 2>/dev/null)
     printf '\033]0;Claude Code\007'
     printf '\033]0;\342\227\220 %s\007' "$title"
+    emit SessionStart
     for event in $(cat events 2>/dev/null); do
         emit "$event"
     done
+    if [ -n "$prompt" ]; then
+        emit UserPromptSubmit
+        emit Stop
+    fi
     printf '\033]0;\342\234\263 %s\007' "$title"
 
     while IFS= read -r line; do

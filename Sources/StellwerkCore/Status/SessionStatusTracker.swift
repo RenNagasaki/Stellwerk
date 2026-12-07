@@ -8,7 +8,15 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public static let maxAnswerCharacters = 200
 
     public private(set) var status: SessionStatus = .done {
-        didSet { if status != oldValue { statusSince = eventTime } }
+        didSet {
+            guard status != oldValue else { return }
+            statusSince = eventTime
+            if !status.isWaiting {
+                waitingSince = nil
+            } else if !oldValue.isWaiting {
+                waitingSince = eventTime
+            }
+        }
     }
     public private(set) var statusSince: Date
     public private(set) var lastActivity: SessionActivity?
@@ -18,11 +26,33 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public private(set) var lastStamp: Stamp?
     public private(set) var lastHookAt: Date?
     public private(set) var latestSnapshot: StatusLineSnapshot?
+    /// A `SessionStart` hook arrived in this launch.
+    public private(set) var sawSessionStart = false
+    /// Claude session ids that got a prompt in this launch, each as current at that moment.
+    public private(set) var promptedSessionIDs: Set<String> = []
+    public private(set) var turnStartedAt: Date?
+    /// When the status entered `waiting`; kept while it moves between waiting reasons.
+    public private(set) var waitingSince: Date?
+    /// The process ends once the turn is over (the controller sends the SIGTERM).
+    public private(set) var pausePending = false
+    public private(set) var endedBy: EndCause?
+    /// The turn ended by a usage limit instead of a `Stop` hook, so continuing it makes sense after the reset.
+    public private(set) var limitInterruptedTurn = false
+
+    public var pauseDue: Bool {
+        guard pausePending, processRunning else { return false }
+        switch status {
+        case .done, .limit, .error: return true
+        case .running, .waiting, .paused: return false
+        }
+    }
 
     private var latestSnapshotStamp: Stamp?
     private var eventTime: Date
-    private var pauseRequested = false
+    private var pauseTerminated = false
+    private var relaunchRequested = false
     private var stopRequested = false
+    private var turnExhaustedReset: Date?
     private var openCalls: [OpenCall] = []
     private var pendingWaits: [PendingWait] = []
     private var turnLastTool: SessionActivity?
@@ -40,8 +70,8 @@ public struct SessionStatusTracker: Equatable, Sendable {
         var activity: SessionActivity { .waiting(reason, summary: summary) }
     }
 
-    public init(launchToken: String, now: Date = Date()) {
-        currentSessionID = launchToken
+    public init(launchToken: String, resumedSessionID: String? = nil, now: Date = Date()) {
+        currentSessionID = resumedSessionID ?? launchToken
         statusSince = now
         eventTime = now
     }
@@ -56,28 +86,57 @@ public struct SessionStatusTracker: Equatable, Sendable {
     }
 
     public mutating func requestPause() {
-        pauseRequested = true
+        guard processRunning, !relaunchRequested, !stopRequested else { return }
+        pausePending = true
+    }
+
+    public mutating func cancelPause() {
+        pausePending = false
+    }
+
+    /// The controller calls this right before it sends the SIGTERM of a pause.
+    public mutating func pauseTerminationSent() {
+        guard pausePending, processRunning else { return }
+        pauseTerminated = true
+    }
+
+    /// The next process exit, with any code or signal, ends this launch for the next one.
+    public mutating func requestRelaunch() {
+        guard processRunning else { return }
+        relaunchRequested = true
+        pausePending = false
     }
 
     /// The next process exit, with any code or signal, is the end the user asked for.
     public mutating func requestStop() {
         stopRequested = true
+        pausePending = false
     }
 
     public mutating func processExited(_ exit: ProcessExit, now: Date = Date()) {
         guard processRunning else { return }
         eventTime = now
         processRunning = false
+        pausePending = false
         clearTurn()
+        clearLimitInterruption()
         if stopRequested {
+            endedBy = .stop
             status = .done
             lastActivity = nil
             return
         }
-        if pauseRequested {
+        if relaunchRequested {
+            endedBy = .relaunch
+            status = .done
+            return
+        }
+        if pauseTerminated {
+            endedBy = .pause
             status = .paused
             return
         }
+        endedBy = .process
         switch exit {
         case .exited(0):
             status = .done
@@ -96,6 +155,9 @@ public struct SessionStatusTracker: Equatable, Sendable {
             endReason = reason
         }
         guard processRunning else { return }
+        if case .sessionStart = event.kind {
+            sawSessionStart = true
+        }
         if let lastStamp, stamp < lastStamp { return }
         lastStamp = stamp
 
@@ -104,6 +166,9 @@ public struct SessionStatusTracker: Equatable, Sendable {
             currentSessionID = event.sessionID
         case .userPromptSubmit:
             clearTurn()
+            clearLimitInterruption()
+            promptedSessionIDs.insert(currentSessionID)
+            turnStartedAt = now
             status = .running
             lastActivity = nil
         case let .preToolUse(tool, summary):
@@ -146,10 +211,13 @@ public struct SessionStatusTracker: Equatable, Sendable {
             if trigger == "manual" { status = .done }
         case let .stop(message):
             clearTurn()
+            clearLimitInterruption()
             status = .done
             lastActivity = message.flatMap(Self.answer(from:)).map(SessionActivity.answer)
         case let .stopFailure(reason, details, message):
             clearTurn()
+            limitInterruptedTurn = reason == .rateLimit || turnExhaustedReset != nil
+            turnExhaustedReset = nil
             if reason == .rateLimit {
                 status = .limit(resetsAt: nil)
                 lastActivity = nil
@@ -177,7 +245,8 @@ public struct SessionStatusTracker: Equatable, Sendable {
         guard let reset = exhaustedResets.max() else { return }
         switch status {
         case .done, .error, .limit: status = .limit(resetsAt: reset)
-        case .running, .waiting, .paused: break
+        case .running, .waiting: turnExhaustedReset = max(turnExhaustedReset ?? reset, reset)
+        case .paused: break
         }
     }
 
@@ -188,8 +257,16 @@ public struct SessionStatusTracker: Equatable, Sendable {
         case (.idle, .running), (.idle, .waiting):
             lastActivity = turnLastTool
             clearTurn()
-            status = .done
+            if let reset = turnExhaustedReset {
+                turnExhaustedReset = nil
+                limitInterruptedTurn = true
+                status = .limit(resetsAt: reset)
+            } else {
+                status = .done
+            }
         case (.busy, .done):
+            turnExhaustedReset = nil
+            turnStartedAt = now
             status = .running
         case (.waiting, .running), (.waiting, .done):
             status = .waiting(.permission(tool: nil))
@@ -230,9 +307,21 @@ public struct SessionStatusTracker: Equatable, Sendable {
         }
     }
 
+    private mutating func clearLimitInterruption() {
+        limitInterruptedTurn = false
+        turnExhaustedReset = nil
+    }
+
     private mutating func clearTurn() {
         openCalls.removeAll()
         pendingWaits.removeAll()
         turnLastTool = nil
+    }
+}
+
+private extension SessionStatus {
+    var isWaiting: Bool {
+        if case .waiting = self { return true }
+        return false
     }
 }

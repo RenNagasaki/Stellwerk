@@ -62,8 +62,40 @@ private func message(_ token: String, _ kind: HookEvent.Kind, stamp: UInt64 = 1)
         var router = SessionRouter()
         router.register(token: tokenA)
         router.requestPause(token: tokenA)
+        #expect(router[tokenA]?.pausePending == true)
+        router.pauseTerminationSent(token: tokenA)
         router.processExited(token: tokenA, .exited(143))
         #expect(router[tokenA]?.status == .paused)
+        #expect(router[tokenA]?.endedBy == .pause)
+    }
+
+    @Test func registerWithAResumedIDStartsFromThatID() {
+        var router = SessionRouter()
+        router.register(token: tokenB, resumedSessionID: tokenA, now: now)
+        #expect(router[tokenB]?.currentSessionID == tokenA)
+        #expect(router[tokenB]?.statusSince == now)
+        #expect(router[tokenA] == nil)
+    }
+
+    @Test func messageOfTheEndedLaunchIsDroppedAfterTheSwitch() {
+        var router = SessionRouter()
+        router.register(token: tokenA, now: now)
+        router.requestRelaunch(token: tokenA)
+        router.processExited(token: tokenA, .exited(143), now: now)
+        #expect(router[tokenA]?.endedBy == .relaunch)
+        router.remove(token: tokenA)
+        router.register(token: tokenB, resumedSessionID: tokenA, now: now)
+        let routed = router.route(message(tokenA, .userPromptSubmit), now: now)
+        #expect(!routed)
+        #expect(router[tokenB]?.status == .done)
+    }
+
+    @Test func cancelPauseIsForwarded() {
+        var router = SessionRouter()
+        router.register(token: tokenA, now: now)
+        router.requestPause(token: tokenA)
+        router.cancelPause(token: tokenA)
+        #expect(router[tokenA]?.pausePending == false)
     }
 }
 

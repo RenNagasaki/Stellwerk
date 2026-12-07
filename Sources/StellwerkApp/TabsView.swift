@@ -14,6 +14,9 @@ struct TabsView: View {
             if let hint = session.signalsHint {
                 NoticeBar(text: hint.text)
             }
+            TimelineView(.everyMinute) { context in
+                LimitNoticeBar(model: model, token: session.token, now: context.date)
+            }
             TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
             if let terminalView = session.terminalView {
                 TerminalHost(
@@ -21,7 +24,7 @@ struct TabsView: View {
                     mayTakeFocus: !model.sidebarHoldsFocus,
                     onActivate: { model.terminalActivated(session.token) }
                 )
-                    .id(session.token)
+                    .id("\(session.token)-\(session.launchGeneration)")
                     .padding(.leading, 8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.background)
@@ -45,8 +48,8 @@ private struct SessionHeader: View {
                     Text(summary.name)
                         .font(.system(size: 17, weight: .semibold))
                         .lineLimit(1)
-                    if session.launchProblem == nil {
-                        StatusBadge(presentation: StatusPresentation(status: summary.status, now: now))
+                    if session.terminalView != nil {
+                        StatusBadge(presentation: StatusPresentation(summary: summary, now: now, timeZone: model.zone))
                             .layoutPriority(1)
                     }
                     if let activity = summary.lastActivity {
@@ -70,6 +73,17 @@ private struct SessionHeader: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let action = SessionLifecycle.of(session) {
+                Button {
+                    action.perform(session.token, in: model)
+                } label: {
+                    Label(action.title, systemImage: action.systemImage)
+                }
+                .buttonStyle(DesignButtonStyle())
+                .disabled(!action.isEnabled)
+                .help(action.help)
+            }
 
             Button {
                 model.requestStop(session.token)

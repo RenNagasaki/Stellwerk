@@ -43,12 +43,20 @@ final class AppHarness {
     let home: URL
     let clock = TestClock()
     let sleeper = ManualSleeper()
+    /// Drives the attention center's 30 s limit tick.
+    let attentionSleeper = ManualSleeper()
+    /// Drives the 15 s pause fallback of every session.
+    let pauseSleeper = ManualSleeper()
+    let notifier = FakeNotifier()
+    let badge = FakeDockBadge()
+    let activity = FakeAppActivity()
+    let urlOpener = FakeURLOpener()
     let environment: [String: String]
     let agentsFile: URL
     let files: SessionFiles
     let probeRunner: CommandRunning
     private(set) var model: AppModel
-    private var stamp: UInt64 = 0
+    private var lastStamp: UInt64 = 0
 
     init(live: Bool = false, store: WorkspaceStore = MemoryWorkspaceStore(), lister: FolderListing = FolderLister()) throws {
         // Short folder name: the socket path must stay below the 104 byte limit.
@@ -79,7 +87,9 @@ final class AppHarness {
         probeRunner = live ? SpawnCommandRunner() : RecordingRunner()
         model = Self.makeModel(
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
-            runner: probeRunner, clock: clock, environment: environment, sleeper: sleeper
+            runner: probeRunner, clock: clock, environment: environment,
+            sleepers: (sleeper, attentionSleeper, pauseSleeper),
+            attention: (notifier, badge, activity, urlOpener)
         )
     }
 
@@ -87,7 +97,9 @@ final class AppHarness {
     func makeModel() -> AppModel {
         Self.makeModel(
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
-            runner: probeRunner, clock: clock, environment: environment, sleeper: sleeper
+            runner: probeRunner, clock: clock, environment: environment,
+            sleepers: (sleeper, attentionSleeper, pauseSleeper),
+            attention: (notifier, badge, activity, urlOpener)
         )
     }
 
@@ -102,7 +114,8 @@ final class AppHarness {
         runner: CommandRunning,
         clock: TestClock,
         environment: [String: String],
-        sleeper: ManualSleeper
+        sleepers: (probe: ManualSleeper, attention: ManualSleeper, pause: ManualSleeper),
+        attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: FakeAppActivity, opener: FakeURLOpener)
     ) -> AppModel {
         AppModel(
             files: files,
@@ -116,7 +129,13 @@ final class AppHarness {
             folderLister: lister,
             timeZone: timeZone,
             loadEnvironment: { environment },
-            probeSleep: sleeper.sleep
+            probeSleep: sleepers.probe.sleep,
+            attentionSleep: sleepers.attention.sleep,
+            pauseSleep: sleepers.pause.sleep,
+            notifier: attention.notifier,
+            dockBadge: attention.badge,
+            appActivity: attention.activity,
+            urlOpener: attention.opener
         )
     }
 
@@ -168,16 +187,64 @@ final class AppHarness {
         return id
     }
 
-    /// Sets Claude Code's terminal title the way SwiftTerm reports it.
+    /// Sets Claude Code's terminal title the way SwiftTerm reports it; a session that never launched has no view.
     func setTitle(_ token: String, _ raw: String) {
-        model.session(token)?.setTerminalTitle(source: LocalProcessTerminalView(frame: .zero), title: raw)
+        guard let session = model.session(token) else { return }
+        if let view = session.terminalView {
+            session.setTerminalTitle(source: view, title: raw)
+        } else {
+            session.titleChanged(raw)
+        }
     }
 
-    /// Feeds a hook to a session the way the bridge does, with a rising stamp.
-    func route(_ token: String, _ kind: HookEvent.Kind, toolUseID: String? = nil) {
-        stamp += 1
-        let event = HookEvent(sessionID: token, cwd: nil, permissionMode: nil, kind: kind, toolUseID: toolUseID)
-        model.session(token)?.receive(RoutedMessage(token: token, input: .hook(event, Stamp(nanoseconds: stamp))))
+    /// The current launch token of a session.
+    func launchToken(of token: String) -> String {
+        model.session(token)?.launchToken ?? token
+    }
+
+    /// The bridge helper's clock, so routed messages and the stub's own hooks order the same way.
+    private func nextStamp() -> UInt64 {
+        lastStamp = max(lastStamp + 1, clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+        return lastStamp
+    }
+
+    /// Feeds a hook to a session's current launch the way the bridge does, with a rising stamp. The hook carries
+    /// the launch's current Claude session id unless `sessionID` is given.
+    func route(_ token: String, _ kind: HookEvent.Kind, toolUseID: String? = nil, sessionID: String? = nil) {
+        let stamp = nextStamp()
+        let id = sessionID ?? model.session(token)?.tracker?.currentSessionID ?? token
+        let event = HookEvent(sessionID: id, cwd: nil, permissionMode: nil, kind: kind, toolUseID: toolUseID)
+        model.deliver(RoutedMessage(token: launchToken(of: token), input: .hook(event, Stamp(nanoseconds: stamp))))
+    }
+
+    /// Feeds a status line snapshot whose five-hour window is `used` percent with its reset at `resetsAt`.
+    func routeLimits(_ token: String, used: Double, resetsAt: Date) throws {
+        let stamp = nextStamp()
+        let json = """
+        {"session_id":"\(launchToken(of: token))","rate_limits":{"five_hour":{"used_percentage":\(used),\
+        "resets_at":\(resetsAt.timeIntervalSince1970)}}}
+        """
+        let snapshot = try StatusLineSnapshot.decode(Data(json.utf8))
+        model.deliver(RoutedMessage(token: launchToken(of: token), input: .statusLine(snapshot, Stamp(nanoseconds: stamp))))
+    }
+
+    /// The recorded starts of the stub in `projects/<folderName>`, oldest first.
+    func starts(in folderName: String) throws -> [[String]] {
+        StubClaude.starts(in: try folder(folderName))
+    }
+
+    /// Waits until the stub in `folderName` has started `count` times and returns the last pid.
+    @discardableResult
+    func waitStarts(_ folderName: String, count: Int) async throws -> Int32 {
+        let url = try folder(folderName)
+        try await waitUntil("\(count) stub starts in \(folderName)") { StubClaude.pids(in: url).count >= count }
+        return try #require(StubClaude.pids(in: url).last)
+    }
+
+    /// One probe tick that reports `status` for `pid`.
+    func probe(_ pid: Int32, _ status: String) async throws {
+        try writeAgents([(pid, status)])
+        try await runProbeTick()
     }
 
     /// The pid the stub wrote for the session in `folderName` once its process started.
@@ -225,7 +292,10 @@ final class AppHarness {
                 Int32($0.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         }
-        let pids = names.compactMap { try? stubPID(in: $0) } + independent
+        let started = names.flatMap { name in
+            (try? folder(name)).map { StubClaude.pids(in: $0) } ?? []
+        }
+        let pids = names.compactMap { try? stubPID(in: $0) } + independent + started
         try? await waitUntil("stub processes ended", timeout: .seconds(5)) {
             pids.allSatisfy { !SessionFiles.processIsAlive($0) }
         }

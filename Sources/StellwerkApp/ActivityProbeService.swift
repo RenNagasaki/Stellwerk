@@ -6,9 +6,12 @@ import StellwerkCore
 @MainActor
 final class ActivityProbeService {
     struct Target {
+        /// The session token; the session re-keys results to its current launch.
         let token: String
         let pid: Int32?
         let status: SessionStatus
+        /// The session pauses once its turn is over, so the probe looks at the active interval.
+        let pausePending: Bool
         let executable: String
         let environment: [String: String]
     }
@@ -58,12 +61,16 @@ final class ActivityProbeService {
     }
 
     private func nextInterval() -> Duration {
-        ActivitySchedule.interval(for: targets().map(\.status)) ?? Self.idleRecheck
+        Self.interval(for: targets()) ?? Self.idleRecheck
+    }
+
+    private static func interval(for targets: [Target]) -> Duration? {
+        ActivitySchedule.interval(for: targets.map(\.status), pausePending: targets.contains(where: \.pausePending))
     }
 
     private func tick() async {
         let current = targets()
-        guard ActivitySchedule.interval(for: current.map(\.status)) != nil, let any = current.first else { return }
+        guard Self.interval(for: current) != nil, let any = current.first else { return }
         let statuses = await AgentActivity.probeAllAsync(
             claudePath: any.executable, environment: any.environment, runner: runner
         )

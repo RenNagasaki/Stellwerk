@@ -20,6 +20,13 @@ import Testing
         #expect(ActivitySchedule.interval(for: statuses) == nil)
     }
 
+    @Test func pendingPauseProbesAtTheActiveInterval() {
+        #expect(ActivitySchedule.interval(for: [.done, .error(.exited(1))], pausePending: true) == .seconds(2))
+        #expect(ActivitySchedule.interval(for: [.limit(resetsAt: nil)], pausePending: true) == .seconds(2))
+        #expect(ActivitySchedule.interval(for: [.done, .error(.exited(1))], pausePending: false) == .seconds(5))
+        #expect(ActivitySchedule.interval(for: [.limit(resetsAt: nil)], pausePending: false) == nil)
+    }
+
     @Test func noSessionNeedsNoProbe() {
         #expect(ActivitySchedule.interval(for: []) == nil)
     }

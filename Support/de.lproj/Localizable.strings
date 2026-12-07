@@ -84,7 +84,6 @@
 "status.done" = "fertig";
 "status.paused" = "pausiert";
 "status.limit" = "Limit";
-"status.limit.until" = "Limit bis %@";
 "status.error.authentication" = "Fehler: Anmeldung fehlgeschlagen";
 "status.error.billing" = "Fehler: Abrechnung";
 "status.error.server" = "Fehler: Server";
@@ -271,3 +270,38 @@
 "empty.shortcutIndependent" = "⌘N unabhängige Session";
 "empty.shortcutSearch" = "⌘K suchen";
 "main.noSelection" = "Wähle links eine Session aus.";
+
+/* M4: pause, resume and limits */
+"session.pause" = "Pausieren";
+"session.dontPause" = "Nicht pausieren";
+"session.resume" = "Fortsetzen";
+"session.restart" = "Neu starten";
+"session.pauseNeedsSignals" = "Pausieren braucht die Hooks von Claude Code, und diese Session hat keine Signale.";
+"menu.pauseAll" = "Alle pausieren";
+"menu.resumeAll" = "Alle fortsetzen";
+"status.pausing" = "%@ · pausiert nach dieser Antwort";
+"status.short.pausing" = "Pausiert gleich";
+"status.limit.resets" = "Limit · zurückgesetzt um %@";
+"status.limit.resumes" = "Limit · weiter um %@";
+"limit.notice" = "Nutzungslimit erreicht.";
+"limit.notice.resets" = "Nutzungslimit erreicht. Das Fenster wird um %@ zurückgesetzt.";
+"limit.notice.resumes" = "Nutzungslimit erreicht. Die Session wird um %@ automatisch fortgesetzt.";
+"limit.continueNow" = "Jetzt fortsetzen";
+"limit.dontResume" = "Nicht automatisch fortsetzen";
+"limit.resumeAutomatically" = "Automatisch fortsetzen";
+"resume.continuePrompt" = "Mach dort weiter, wo du aufgehört hast.";
+
+/* M4: waiting list and notifications */
+"notification.waiting.title" = "%@ wartet auf dich";
+"notification.done.title" = "%@ ist fertig";
+"notification.error.title" = "%@ wurde mit einem Fehler beendet";
+"notification.done.body" = "%1$@ · %2$@";
+"notification.done.took" = "Dauer: %@";
+"notification.limit.resumes" = "Sie laufen um %@ automatisch weiter, sobald sich das Fenster zurücksetzt.";
+"notification.limit.manual" = "Setze sie in Stellwerk fort, sobald sich das Fenster zurücksetzt.";
+"waiting.none" = "Keine Session braucht dich.";
+"waiting.since" = "wartet · %@";
+"waiting.shown" = "Im Terminal geöffnet";
+"waiting.open" = "Öffnen";
+"settings.notificationsDenied" = "Mitteilungen für Stellwerk sind in den Systemeinstellungen ausgeschaltet.";
+"settings.openSystemSettings" = "Systemeinstellungen öffnen";

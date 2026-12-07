@@ -3,7 +3,7 @@ import Observation
 import StellwerkCore
 
 /// App-wide state: bridge server, login environment, the sessions in start order, selection, group membership
-/// and the persisted workspace. Bridge messages reach their session by launch token only.
+/// and the persisted workspace. Bridge messages reach their session by launch token only, through `launchIndex`.
 @MainActor
 @Observable
 final class AppModel {
@@ -35,6 +35,8 @@ final class AppModel {
     let folderLister: FolderListing
 
     @ObservationIgnored private var controllers: [String: SessionController] = [:]
+    /// Launch token -> session token, for the current launch of every open session.
+    @ObservationIgnored private(set) var launchIndex: [String: String] = [:]
     @ObservationIgnored private let files: SessionFiles
     @ObservationIgnored private let helperPath: String
     @ObservationIgnored private let folderPicker: FolderPicking
@@ -47,6 +49,10 @@ final class AppModel {
     @ObservationIgnored private let clock: @MainActor () -> Date
     @ObservationIgnored private let loadEnvironment: @Sendable () async -> [String: String]
     @ObservationIgnored private let probeSleep: ActivityProbeService.Sleep
+    @ObservationIgnored private let pauseSleep: ActivityProbeService.Sleep
+    @ObservationIgnored private let urlOpener: URLOpening
+    /// Set once at the end of `init`; its closures need `self`.
+    @ObservationIgnored private(set) var attention: AttentionCenter!
     @ObservationIgnored private var probe: ActivityProbeService?
     @ObservationIgnored private var server: BridgeServer?
     @ObservationIgnored private var bridgeFailure: String?
@@ -68,7 +74,13 @@ final class AppModel {
         folderLister: FolderListing,
         timeZone: TimeZone,
         loadEnvironment: @escaping @Sendable () async -> [String: String] = { await LoginEnvironment.load() },
-        probeSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep
+        probeSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        attentionSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        pauseSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        notifier: Notifying = Notifiers.forCurrentProcess(),
+        dockBadge: DockBadging = DockBadge(),
+        appActivity: AppActivity = ApplicationActivity(),
+        urlOpener: URLOpening = WorkspaceURLOpener()
     ) {
         self.files = files
         self.helperPath = helperPath
@@ -81,9 +93,24 @@ final class AppModel {
         self.timeZone = timeZone
         self.loadEnvironment = loadEnvironment
         self.probeSleep = probeSleep
+        self.pauseSleep = pauseSleep
+        self.urlOpener = urlOpener
         let workspace = WorkspaceModel(store: workspaceStore)
         self.workspace = workspace
         split = SplitModel(workspace: workspace)
+        attention = AttentionCenter(AttentionCenter.Dependencies(
+            clock: clock,
+            sleep: attentionSleep,
+            timeZone: timeZone,
+            notifier: notifier,
+            badge: dockBadge,
+            activity: appActivity,
+            settings: { [weak self] in self?.workspace.state.settings.notifications ?? NotificationSettings() },
+            summaries: { [weak self] in self?.summaries ?? [] },
+            limitSessions: { [weak self] in self?.limitSessions() ?? [] },
+            resume: { [weak self] token in self?.autoResume(token) },
+            reveal: { [weak self] token in self?.reveal(token) }
+        ))
     }
 
     // MARK: Lifecycle
@@ -98,21 +125,24 @@ final class AppModel {
             targets: { [weak self] in self?.sessions.compactMap(\.probeTarget) ?? [] },
             deliver: { [weak self] messages in
                 for message in messages {
-                    self?.controllers[message.token]?.receive(message)
+                    self?.controllers[message.token]?.receiveActivity(message)
                 }
             }
         )
         self.probe = probe
         probe.start()
+        attention.start()
         Task {
             loginEnvironment = await loadEnvironment()
         }
         rescanFolderGroups()
     }
 
+    /// Closes every session before the socket and settings files are removed, so no relaunch starts.
     func shutdown() {
         workspace.flush()
         probe?.stop()
+        attention.shutdown()
         for session in sessions {
             session.shutdown()
         }
@@ -200,7 +230,9 @@ final class AppModel {
         session.shutdown()
         controllers[token] = nil
         sessions.removeAll { $0.token == token }
+        launchIndex = launchIndex.filter { $0.value != token }
         split.removeSession(token, membership: &membership, userNames: &userNames, shown: shown)
+        attention.closed(token)
     }
 
     enum OpenAs {
@@ -227,11 +259,14 @@ final class AppModel {
             environment: environment,
             files: files,
             helperPath: helperPath,
-            bridge: bridgeAvailability,
-            clock: clock
+            bridge: { [weak self] in self?.bridgeAvailability ?? .unavailable("") },
+            clock: clock,
+            pauseSleep: pauseSleep,
+            onEvent: { [weak self] event in self?.handle(event) }
         )
         let anchor = focusedPane
         controllers[token] = session
+        launchIndex[token] = token
         sessions.append(session)
         if let group, workspace.state.group(group) != nil {
             membership[token] = group
@@ -341,12 +376,26 @@ final class AppModel {
             self.server = server
             messageTask = Task { [weak self] in
                 for await message in server.messages {
-                    self?.controllers[message.token]?.receive(message)
+                    self?.deliver(message)
                 }
             }
         } catch {
             bridgeFailure = String(describing: error)
         }
+    }
+
+    /// A bridge message reaches the session whose current launch it belongs to; others are dropped.
+    func deliver(_ message: RoutedMessage) {
+        guard let token = launchIndex[message.token] else { return }
+        controllers[token]?.receive(message)
+    }
+
+    private func handle(_ event: SessionEvent) {
+        if case let .launched(sessionToken, launchToken, previous) = event {
+            launchIndex[previous] = nil
+            launchIndex[launchToken] = sessionToken
+        }
+        attention.handle(event)
     }
 
     private var bridgeAvailability: SessionController.Bridge {
@@ -362,12 +411,18 @@ final class AppModel {
     // MARK: Derived views of the sessions
 
     var summaries: [SessionSummary] {
-        sessions.map(summary(of:))
+        let account = accountLimits
+        return sessions.map { summary(of: $0, account: account) }
     }
 
     func summary(of session: SessionController) -> SessionSummary {
+        summary(of: session, account: accountLimits)
+    }
+
+    private func summary(of session: SessionController, account: StatusLineSnapshot?) -> SessionSummary {
         let tracker = session.tracker
         let snapshot = tracker?.latestSnapshot
+        let limit = limitSession(session, account: account)
         return SessionSummary(
             token: session.token,
             name: displayName(of: session),
@@ -379,7 +434,11 @@ final class AppModel {
             cost: snapshot?.totalCostUSD,
             statusSince: tracker?.statusSince ?? session.startedAt,
             lastActivity: tracker?.lastActivity,
-            isIndependent: session.isIndependent
+            isIndependent: session.isIndependent,
+            pausePending: session.pausePending,
+            waitingSince: tracker?.waitingSince,
+            limitReset: limit.reset,
+            autoResumeAt: attention.autoResumeAt(limit)
         )
     }
 
@@ -461,6 +520,153 @@ final class AppModel {
             }
             return (snapshot, receivedAt: receivedAt)
         })
+    }
+
+    // MARK: Waiting list and notifications
+
+    /// The "Waiting for you" rows of all buckets, longest wait first.
+    var waitingRows: [WaitingRow] {
+        let shown = workspace.state.arrangement == .overview ? nil : selectedToken
+        return WaitingList.entries(summaries).map { summary in
+            WaitingRow(
+                token: summary.token,
+                name: summary.name,
+                reason: StatusPresentation.waitReason(summary) ?? "",
+                waitingSince: summary.waitingSince ?? summary.statusSince,
+                isShown: summary.token == shown
+            )
+        }
+    }
+
+    var notificationAuthorization: NotificationAuthorization {
+        attention.authorization
+    }
+
+    static let notificationSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+    )!
+
+    func openNotificationSettings() {
+        urlOpener.open(Self.notificationSettingsURL)
+    }
+
+    // MARK: Pause, resume and limits
+
+    /// Makes a session visible without rearranging more than needed: Tabs select it; side by side inserts it
+    /// after the focused pane when it has none and shows its page; Overview opens it as a tab.
+    func reveal(_ token: String) {
+        guard controllers[token] != nil else { return }
+        switch workspace.state.arrangement {
+        case .tabs:
+            select(token)
+        case .sideBySide:
+            if !splitTokens.contains(token) {
+                split.insert(token, after: focusedPane)
+            }
+            select(token)
+            showPage(of: token)
+        case .overview:
+            open(token)
+        }
+    }
+
+    func pause(_ token: String) {
+        controllers[token]?.pause()
+    }
+
+    func cancelPause(_ token: String) {
+        controllers[token]?.cancelPause()
+    }
+
+    /// Resume or Restart of one ended session, which is then shown.
+    func resume(_ token: String) {
+        guard let session = controllers[token], session.resumeAction != nil else { return }
+        session.relaunch()
+        reveal(token)
+    }
+
+    /// The bucket's live sessions that can pause and have no pause pending yet.
+    func pausableTokens(in bucket: SessionBucket) -> [String] {
+        sessions(in: bucket).filter(\.canPause).map(\.token)
+    }
+
+    /// The bucket's paused sessions; other ended sessions are left alone by Resume all.
+    func pausedTokens(in bucket: SessionBucket) -> [String] {
+        sessions(in: bucket).filter { $0.status == .paused && $0.resumeAction != nil }.map(\.token)
+    }
+
+    func pauseAll(_ bucket: SessionBucket) {
+        for token in pausableTokens(in: bucket) {
+            controllers[token]?.pause()
+        }
+    }
+
+    /// Changes neither selection nor arrangement.
+    func resumeAll(_ bucket: SessionBucket) {
+        for token in pausedTokens(in: bucket) {
+            controllers[token]?.relaunch()
+        }
+    }
+
+    /// The limit cut the session's turn short and its process still runs.
+    func canContinueNow(_ token: String) -> Bool {
+        guard let session = controllers[token], session.processRunning, case .limit = session.status else { return false }
+        return session.tracker?.limitInterruptedTurn ?? false
+    }
+
+    /// Relaunches an interrupted limit session with the continue prompt and shows it.
+    func continueNow(_ token: String) {
+        guard canContinueNow(token) else { return }
+        controllers[token]?.relaunch(prompt: continuePrompt)
+        reveal(token)
+    }
+
+    func setAutoResume(_ token: String, enabled: Bool) {
+        guard controllers[token] != nil else { return }
+        attention.setAutoResume(token, enabled: enabled)
+    }
+
+    /// What the limit notice bar of a session in `limit` shows; nil in any other status.
+    func limitNotice(of token: String) -> LimitNotice? {
+        guard let session = controllers[token], case .limit = session.status else { return nil }
+        let limit = limitSession(session, account: accountLimits)
+        let now = clock()
+        let canContinue = canContinueNow(token)
+        let applies = workspace.state.settings.notifications.autoResume && canContinue && !limit.pausePending
+            && limit.reset != nil
+        let choice: LimitNotice.AutoResume? = applies
+            ? (attention.optedOut.contains(token) ? .optedOut : .on)
+            : nil
+        return LimitNotice(
+            reset: limit.reset.flatMap { $0 > now ? $0 : nil },
+            resumeAt: attention.autoResumeAt(limit),
+            canContinueNow: canContinue,
+            autoResume: choice
+        )
+    }
+
+    private var continuePrompt: String {
+        L10n.string("resume.continuePrompt")
+    }
+
+    private func autoResume(_ token: String) {
+        controllers[token]?.relaunch(prompt: continuePrompt)
+    }
+
+    private func limitSession(_ session: SessionController, account: StatusLineSnapshot?) -> AttentionCenter.LimitSession {
+        AttentionCenter.LimitSession(
+            token: session.token,
+            status: session.status,
+            processRunning: session.processRunning,
+            interrupted: session.tracker?.limitInterruptedTurn ?? false,
+            pausePending: session.pausePending,
+            reset: LimitTiming.reset(for: session.status, account: account, now: clock())
+        )
+    }
+
+    private func limitSessions() -> [AttentionCenter.LimitSession] {
+        let account = accountLimits
+        return sessions.map { limitSession($0, account: account) }
     }
 
     // MARK: Workspace
@@ -791,6 +997,7 @@ final class AppModel {
         var settings = draft
         settings.mainFolder = settings.mainFolder.map(ProjectPath.standardize)
         settings.independentRoot = settings.independentRoot.map(ProjectPath.standardize)
+        let previousNotifications = workspace.state.settings.notifications
         if settings.mainFolder == nil {
             settings.groupMode = .manual
         }
@@ -800,6 +1007,7 @@ final class AppModel {
                 FolderGroups.convertAllToManual(state: &state)
             }
         }
+        attention.settingsChanged(from: previousNotifications)
         rescanFolderGroups()
     }
 
@@ -845,6 +1053,35 @@ final class AppModel {
         defer { isPickingFolder = false }
         return await folderPicker.pickFolder(for: purpose)
     }
+}
+
+/// The notice bar of a session in `limit`.
+struct LimitNotice: Equatable {
+    enum AutoResume: Equatable {
+        /// Offers "Don't resume automatically".
+        case on
+        /// Offers "Resume automatically".
+        case optedOut
+    }
+
+    /// The reset of the exhausted window while it lies ahead.
+    let reset: Date?
+    let resumeAt: Date?
+    let canContinueNow: Bool
+    /// nil when automatic resume does not apply to the session.
+    let autoResume: AutoResume?
+}
+
+/// One row of the "Waiting for you" list.
+struct WaitingRow: Equatable, Identifiable {
+    let token: String
+    let name: String
+    let reason: String
+    let waitingSince: Date
+    /// The session's terminal is on screen, so the row offers no Open button.
+    let isShown: Bool
+
+    var id: String { token }
 }
 
 /// One known project in the plus menu.

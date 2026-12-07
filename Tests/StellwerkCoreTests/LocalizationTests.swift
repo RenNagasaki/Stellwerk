@@ -126,6 +126,17 @@ struct LocalizationTests {
         #expect(defined.subtracting(used).sorted() == [])
     }
 
+    /// The continue prompt is a command line argument; even behind `--` it must never look like an option.
+    @Test func continuePromptNeverStartsWithADash() throws {
+        for language in Self.languages {
+            let prompt = try #require(try Self.strings(language)["resume.continuePrompt"], "\(language)")
+            #expect(!prompt.trimmingCharacters(in: .whitespaces).hasPrefix("-"), "\(language)")
+            #expect(!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(language)")
+        }
+        #expect(try Self.strings("en")["resume.continuePrompt"] == "Continue where you left off.")
+        #expect(try Self.strings("de")["resume.continuePrompt"] == "Mach dort weiter, wo du aufgehört hast.")
+    }
+
     @Test func noKeyIsBothAStringAndAPlural() throws {
         for language in Self.languages {
             let overlap = Set(try Self.strings(language).keys).intersection(try Self.plurals(language).keys)

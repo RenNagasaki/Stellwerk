@@ -15,6 +15,12 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
     public var lastActivity: SessionActivity?
     /// Fixed at launch: started as an independent session, not derived from the path.
     public var isIndependent: Bool
+    /// The process ends once the current turn is over.
+    public var pausePending: Bool
+    public var waitingSince: Date?
+    public var limitReset: Date?
+    /// When the session resumes on its own after a usage limit.
+    public var autoResumeAt: Date?
 
     public var id: String { token }
 
@@ -29,7 +35,11 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         cost: Double? = nil,
         statusSince: Date,
         lastActivity: SessionActivity? = nil,
-        isIndependent: Bool = false
+        isIndependent: Bool = false,
+        pausePending: Bool = false,
+        waitingSince: Date? = nil,
+        limitReset: Date? = nil,
+        autoResumeAt: Date? = nil
     ) {
         self.token = token
         self.name = name
@@ -42,5 +52,9 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         self.statusSince = statusSince
         self.lastActivity = lastActivity
         self.isIndependent = isIndependent
+        self.pausePending = pausePending
+        self.waitingSince = waitingSince
+        self.limitReset = limitReset
+        self.autoResumeAt = autoResumeAt
     }
 }

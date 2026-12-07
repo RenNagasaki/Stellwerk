@@ -73,7 +73,7 @@ private struct RailSessionButton: View {
     }
 }
 
-/// The collapsed right panel: expand and the status counts of the selected session's group.
+/// The collapsed right panel: expand, the waiting count and the status counts of the selected session's group.
 struct GroupRail: View {
     let model: AppModel
 
@@ -85,6 +85,20 @@ struct GroupRail: View {
             .buttonStyle(IconButtonStyle())
             .help(L10n.string("groupPanel.expand"))
             .accessibilityLabel(L10n.string("groupPanel.expand"))
+
+            let waiting = model.waitingRows.count
+            if waiting > 0 {
+                let text = L10n.plural("waiting.header", waiting)
+                Text(String(waiting))
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Theme.background)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .padding(.horizontal, 4)
+                    .background(Capsule().fill(Theme.waiting))
+                    .frame(width: 40, height: 40)
+                    .help(text)
+                    .accessibilityLabel(text)
+            }
 
             if let context = GroupContext(model: model) {
                 RailSeparator()

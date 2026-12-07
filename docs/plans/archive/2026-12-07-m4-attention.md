@@ -1,6 +1,6 @@
 ---
 title: "M4: attention (waiting column, notifications and Dock badge, limit and auto resume, pause and resume)"
-status: active
+status: done
 roadmap: "Waiting for you" column
 roadmap_reason: 
 claims: [Sources/**, Tests/**, Support/**, docs/README.md, docs/m0-spike.md]
