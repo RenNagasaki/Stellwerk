@@ -50,3 +50,4 @@
 
 ## Backlog
 - [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest
+- [ ] Public GitHub mirror (privacy gate, `site/`, mirror CI job) that gives the AGPL source URL for README and release
