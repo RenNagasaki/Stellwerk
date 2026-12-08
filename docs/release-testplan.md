@@ -81,6 +81,7 @@ The final release build with the public source URL has not been made yet.
 | Restore open sessions after a restart | ran/ok (sessions resumed with `--resume`) |
 | History: closed session listed with its last line, Resume continues the conversation | not run (ok 2026-12-07) |
 | Restore offer after a force quit; Select... and Discard | not run (ok 2026-12-07) |
+| `/clear` after a prompt: the history shows the earlier conversation at once, Resume opens it in a new row | not run |
 | Changes view: header totals, Cmd+D, since session start and since last commit | not run (ok 2026-12-07) |
 | Same-folder warning with two sessions; create own worktree | not run (ok 2026-12-07) |
 

@@ -489,6 +489,16 @@ final class AppModel {
         case let .changesPrepared(token):
             changes.reset(token)
             pruneSnapshots()
+        case let .conversationCleared(token, recordID, cleared):
+            if let session = controllers[token] {
+                let record = session.clearedRecord(
+                    cleared, id: recordID, name: displayName(of: session), groupID: groupID(of: token),
+                    userName: userNames[token]
+                )
+                archive.update { $0.close(record) }
+            }
+        case let .clearRecordReentered(_, recordID):
+            removeFromHistory(recordID)
         case .statusChanged, .launched, .recordChanged:
             break
         }

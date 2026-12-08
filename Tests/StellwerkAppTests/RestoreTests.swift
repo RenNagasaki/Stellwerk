@@ -82,14 +82,19 @@ struct RestoreTests {
         }
     }
 
-    @Test("after a crash the last saved run is offered: /clear + prompt resumes the new id, no id starts fresh, a missing folder goes to the history")
+    @Test("after a crash the last saved run is offered: /clear + prompt resumes the new id, a cleared row without a prompt is only in the history, a missing folder goes to the history")
     func restoreAfterCrash() async throws {
         try await withFileArchive { h, directory in
             let (a, _) = try await h.startPrompted("a")
+            h.clock.advance(by: 1)
+            h.route(a, .sessionEnd(reason: "clear"))
             h.route(a, .sessionStart(source: "clear"), sessionID: "cleared-id")
             h.route(a, .userPromptSubmit)
             let (b, _) = try await h.startPrompted("b")
+            h.clock.advance(by: 1)
+            h.route(b, .sessionEnd(reason: "clear"))
             h.route(b, .sessionStart(source: "clear"), sessionID: "cleared-unprompted")
+            h.clock.advance(by: 1)
             let (gone, _) = try await h.startPrompted("gone")
             try await h.saveArchive()
 
@@ -104,19 +109,19 @@ struct RestoreTests {
             try await h.start()
 
             #expect(model.mainScreen == .history)
-            #expect(model.restoreOffer.map(\.resumeSessionID) == ["cleared-id", nil, gone])
+            #expect(model.restoreOffer.map(\.resumeSessionID) == ["cleared-id", gone])
             await model.restoreAll()
             let tokens = model.sessions.map(\.token)
-            try #require(tokens.count == 2)
+            try #require(tokens.count == 1)
             #expect(model.restoreOffer == [])
-            #expect(model.history.map(\.resumeSessionID) == [gone])
+            #expect(model.history.map(\.resumeSessionID) == [gone, b, a])
             try await h.waitStarts("a", count: 2)
-            try await h.waitStarts("b", count: 2)
             #expect(try h.starts(in: "a").last == ["--resume", "cleared-id"] + h.settingsArgument(tokens[0]))
-            #expect(try h.starts(in: "b").last == ["--session-id", tokens[1]] + h.settingsArgument(tokens[1]))
+            #expect(try h.starts(in: "b").count == 1)
             #expect(model.selectedToken == tokens[0])
         }
     }
+
 
     @Test("Select restores the chosen records and moves the rest to the history")
     func selectRestores() async throws {

@@ -47,12 +47,13 @@
 - [x] Re-check that the notification permission survives an update of the signed build
 
 ## M7: First public release (0.1.0)
-- [ ] Keep conversations ended by `/clear` in the history (resume via `claude --resume <old id>`)
+- [x] Keep conversations ended by `/clear` in the history (resume via `claude --resume <old id>`)
 - [ ] Sidebar: double click on a session that is not visible opens the view that holds it; sidebar name follows the terminal title
 - [ ] Design view: show the Claude Design artifact linked in `.claude/design.json` in an embedded web view; link it from the UI (writes `design.json` with the URL); hard limits and privacy statement amended for it
 - [ ] Signed and notarized build
 
 ## Backlog
+- [ ] Keep a prompted conversation left by an in-terminal `/resume` (`SessionEnd` `reason=resume`) in the history, like `/clear`
 - [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit (moved from M6, 2026-12-08)
 - [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest
 - [ ] Manual accessibility walk of the release build: VoiceOver over all screens (no unlabeled element, status and terminal announcements) and Full Keyboard Access (every action, Cmd+L / Cmd+Return out of and into the terminal)

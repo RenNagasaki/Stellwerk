@@ -98,8 +98,13 @@ release-check: testplan=docs/release-testplan.md
   next to `workspace.json`); one app instance holds `sessions.lock`. History resume and restore are a new row whose
   first launch carries a `ResumeRequest` through `prepareLaunch` (no second launch path); check `claude agents
   --json` first. App tests never touch the real archive or snapshot folders (`AppModel` takes them by init).
-  A record's `startedAt` is the start of the last launch (`launchStartedAt`); the header "since" keeps the row
-  start. `ChangesBaseline.takenAt` dates the changes subtitle.
+  A record's `startedAt` is the start of the current conversation (`SessionStatusTracker.conversationStartedAt`:
+  the launch, or the last `/clear`); the header "since" keeps the row start. `ChangesBaseline.takenAt` dates the
+  changes subtitle.
+- `SessionEnd` `reason=clear` of a prompted conversation becomes a clear record in the history (own record id,
+  `--resume` with the old id). The tracker keeps conversations by start stamp, so late hooks land in theirs. Ids
+  handed to the history (`archivedSessionIDs`) do not count for the row's record: a row with no other prompted id
+  has none. An in-terminal `/resume` back to such an id (`SessionStart` `resume`) takes its record out again.
 - Project folders are written only by `git worktree add`. Every other git call goes through `Changes/` with the
   attribute, filter, fetch and split index overrides; decide by exit status, never by git's (localized) messages.
 - Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in

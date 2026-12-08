@@ -1,5 +1,23 @@
 import Foundation
 
+/// A conversation that `/clear` ended inside a running launch.
+public struct ClearedConversation: Equatable, Sendable {
+    /// The `SessionEnd` hook's `session_id`: the id before the clear.
+    public let sessionID: String
+    public let startedAt: Date
+    /// The arrival of `SessionEnd`, at the latest the start of the next conversation.
+    public let endedAt: Date
+    /// First line of the last `Stop` answer of this conversation.
+    public let lastAnswer: String?
+
+    public init(sessionID: String, startedAt: Date, endedAt: Date, lastAnswer: String?) {
+        self.sessionID = sessionID
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.lastAnswer = lastAnswer
+    }
+}
+
 /// Derives the status of one launched `claude` process from its hooks, status line snapshots, activity probes
 /// and process exit. Rules and their evidence: docs/m0-spike.md and the M1 plan's "Status tracker".
 public struct SessionStatusTracker: Equatable, Sendable {
@@ -46,6 +64,11 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public private(set) var lastAnswer: String?
     /// The process ended by a requested stop while a turn was running or waiting.
     public private(set) var stoppedDuringTurn = false
+    /// Set by each `SessionEnd` `reason=clear` while the process runs.
+    public private(set) var lastClearedConversation: ClearedConversation?
+
+    /// The start of the current conversation: the launch, or the newest `SessionStart` `source=clear`.
+    public var conversationStartedAt: Date { conversations[conversations.count - 1].startedAt }
 
     public var pauseDue: Bool {
         guard pausePending, processRunning else { return false }
@@ -64,6 +87,15 @@ public struct SessionStatusTracker: Equatable, Sendable {
     private var openCalls: [OpenCall] = []
     private var pendingWaits: [PendingWait] = []
     private var turnLastTool: SessionActivity?
+    /// Ordered by start stamp; the first one starts with the launch.
+    private var conversations: [Conversation]
+
+    private struct Conversation: Equatable, Sendable {
+        /// nil for the launch's first conversation, which starts before every hook.
+        let startStamp: Stamp?
+        let startedAt: Date
+        var answer: String?
+    }
 
     private struct OpenCall: Equatable, Sendable {
         let id: String
@@ -82,6 +114,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
         currentSessionID = resumedSessionID ?? launchToken
         statusSince = now
         eventTime = now
+        conversations = [Conversation(startStamp: nil, startedAt: now, answer: nil)]
     }
 
     public mutating func apply(_ input: TrackerInput, now: Date) {
@@ -169,6 +202,17 @@ public struct SessionStatusTracker: Equatable, Sendable {
         guard processRunning else { return }
         if case .sessionStart = event.kind {
             sawSessionStart = true
+        }
+        // Conversations are kept by stamp, so a hook that arrives late still lands in its conversation.
+        switch event.kind {
+        case .sessionStart(source: "clear"):
+            startConversation(stamp: stamp, now: now)
+        case .sessionEnd(reason: "clear"):
+            endConversation(sessionID: event.sessionID, stamp: stamp, now: now)
+        case let .stop(message):
+            conversations[conversationIndex(at: stamp)].answer = message.flatMap(Self.answer(from:))
+        default:
+            break
         }
         // A write that arrives out of order still happened.
         switch event.kind {
@@ -303,6 +347,31 @@ public struct SessionStatusTracker: Equatable, Sendable {
 
     static func answer(from message: String) -> String? {
         ToolSummary.firstLine(of: message).map { String($0.prefix(maxAnswerCharacters)) }
+    }
+
+    private func conversationIndex(at stamp: Stamp) -> Int {
+        conversations.lastIndex { conversation in
+            conversation.startStamp.map { $0 < stamp } ?? true
+        } ?? 0
+    }
+
+    private mutating func startConversation(stamp: Stamp, now: Date) {
+        let index = conversationIndex(at: stamp) + 1
+        conversations.insert(Conversation(startStamp: stamp, startedAt: now, answer: nil), at: index)
+    }
+
+    /// Older conversations are dropped: their `SessionEnd` came before this one.
+    private mutating func endConversation(sessionID: String, stamp: Stamp, now: Date) {
+        let index = conversationIndex(at: stamp)
+        let ended = conversations[index]
+        let next = conversations.indices.contains(index + 1) ? conversations[index + 1].startedAt : nil
+        lastClearedConversation = ClearedConversation(
+            sessionID: sessionID,
+            startedAt: ended.startedAt,
+            endedAt: next.map { min($0, now) } ?? now,
+            lastAnswer: ended.answer
+        )
+        conversations.removeFirst(index)
     }
 
     private mutating func addWait(key: String, reason: WaitReason, summary: String?) {

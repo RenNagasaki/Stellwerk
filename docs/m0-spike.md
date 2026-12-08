@@ -156,6 +156,17 @@ and `core.fsmonitor/untrackedCache/splitIndex/autocrlf/safecrlf` off.
 | Times | Snapshot of this repo (189 tracked files, 0.7 GB ignored `.build`): 0.04 s; repo with 60,000 tracked files: 0.14 s; its numstat diff 0.02 s; snapshot folder after five snapshots of small edits: 120 KB. `git worktree add`: 0.06 s here, 3 s for 60,000 files. | `time` |
 | git messages | Localized by the user's locale (German here); Stellwerk shows stderr as is and never decides by message text, only by exit status and plumbing output. | `worktree add` failure output |
 
+## Clear history T1 (2026-12-08)
+
+Claude Code 2.1.340 driven in a PTY from a temp folder, hooks (`SessionStart`, `SessionEnd`, `UserPromptSubmit`,
+`Stop`) logged with arrival times through a `--settings` file, OSC 0/2 titles logged with times. Sequence: prompt,
+`/clear`, a prompt 0.2 s later, `/resume` of the first conversation in the picker, a prompt, `/exit`.
+
+| Question | Result | Evidence |
+|---|---|---|
+| Can a new task title arrive before `SessionEnd` `clear`? | **No.** `SessionEnd` `clear` (old id) came 0.46 s after `/clear` was sent, `SessionStart` `clear` (new id) 0.05 s later; the title went to generic `Claude Code` between them and the next prompt's title (`Two`) came 1.6 s after `SessionEnd`, after its `UserPromptSubmit`. The kept title at `SessionEnd` is the cleared conversation's. | event and title log |
+| In-TUI `/resume` after `/clear` | `SessionEnd` `reason=resume` with the current (post-clear) id, then `SessionStart` `source=resume` with the picked old id, same process; the title goes back to the old conversation's (`One`). Prompts then run under the old id. So `/resume` leaves a conversation the same way `/clear` does, with another reason. | event and title log |
+
 ## Recorded payloads (M2)
 
 Recorded 2026-12-06 with Claude Code 2.1.337, paths and ids anonymized.

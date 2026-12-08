@@ -93,7 +93,8 @@ final class AttentionCenter {
         switch event {
         case let .statusChanged(change): statusChanged(change)
         case .launched: refresh(allowNewLimit: false)
-        case .recordChanged, .toolFinished, .turnEnded, .changesPrepared: break
+        case .recordChanged, .toolFinished, .turnEnded, .changesPrepared, .conversationCleared, .clearRecordReentered:
+            break
         }
     }
 

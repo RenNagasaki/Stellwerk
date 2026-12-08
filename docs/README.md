@@ -127,6 +127,9 @@ with `spctl`, plus a record of commit and tree hash.
    500), the current run (rebuilt on every session event, saved 0.5 s after the last change and at the latest 2 s
    after the first) and the restore offer (earlier runs, at most 50). Closing a session records it; at start the
    current run of the last run becomes the offer and the history screen shows "Restore all / Select... / Discard".
+   A `/clear` after a prompt adds the ended conversation to the history at once (resume with its old id); a row whose
+   prompted conversations are all there has no record of its own until the next prompt, and an in-terminal
+   `/resume` back to one takes that entry out again. A record's start is the start of its conversation.
    History Resume and Restore start a new row whose first launch is `claude --resume <id> --settings <file>` through
    the same `prepareLaunch` as every launch; an id that `claude agents --json` shows running outside Stellwerk is not
    started.

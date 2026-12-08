@@ -18,6 +18,10 @@ enum SessionEvent: Equatable {
     case turnEnded(String)
     /// The folder was located in git and, for a repo, the baseline was taken or failed (at start and after a move).
     case changesPrepared(String)
+    /// `/clear` ended a conversation that had a prompt; the archive keeps it as the history record `recordID`.
+    case conversationCleared(token: String, recordID: String, ClearedConversation)
+    /// An in-terminal `/resume` went back to a cleared conversation, so its history record goes.
+    case clearRecordReentered(token: String, recordID: String)
 }
 
 /// One session (one row) with its launches one after another: each launch is one `claude` process with its own
@@ -62,8 +66,6 @@ final class SessionController {
     let isIndependent: Bool
     /// The row's start; the header's "since" counts from it.
     let startedAt: Date
-    /// The start of the current or last launch; the record's run starts here.
-    private(set) var launchStartedAt: Date
     /// The changes baseline of the session's working tree; kept across launches, replaced by a move.
     private(set) var baseline: ChangesBaseline?
     /// The snapshot at the start (or the move) failed, so "Since session start" is unavailable.
@@ -99,6 +101,8 @@ final class SessionController {
     private(set) var promptedSessionIDs: Set<String> = []
     /// Claude session ids whose resume failed before Claude Code started the session.
     private(set) var unresumableSessionIDs: Set<String> = []
+    /// Claude session id -> history record id, for conversations a `/clear` handed to the history.
+    private(set) var archivedSessionIDs: [String: String] = [:]
 
     @ObservationIgnored private var launch: LaunchCommand?
     @ObservationIgnored private var resumedSessionID: String?
@@ -155,7 +159,6 @@ final class SessionController {
         self.baseline = baseline
         launchToken = token
         startedAt = clock()
-        launchStartedAt = startedAt
         router.register(token: token, resumedSessionID: initialResume?.sessionID, now: startedAt)
         resumedSessionID = initialResume?.sessionID
         if let resumed = initialResume?.sessionID {
@@ -221,7 +224,7 @@ final class SessionController {
         guard launch != nil, let tracker else { return false }
         if signalsHint != nil { return true }
         let id = tracker.currentSessionID
-        return promptedSessionIDs.union(tracker.promptedSessionIDs).contains(id) && !unresumableSessionIDs.contains(id)
+        return allPromptedSessionIDs.contains(id) && !unresumableSessionIDs.contains(id)
     }
 
     /// What the shared activity probe needs; nil once the process has ended.
@@ -258,6 +261,7 @@ final class SessionController {
         let now = clock()
         let before = status
         let previousSnapshot = tracker?.latestSnapshot
+        let clearedBefore = tracker?.lastClearedConversation
         router.route(message, now: now)
         switch message.input {
         case .statusLine:
@@ -280,9 +284,25 @@ final class SessionController {
             onEvent(.toolFinished(token: token, tool: tool))
         case .stop:
             onEvent(.turnEnded(token))
+        case .sessionEnd(reason: "clear"):
+            guard let cleared = tracker?.lastClearedConversation, cleared != clearedBefore,
+                  allPromptedSessionIDs.contains(cleared.sessionID), archivedSessionIDs[cleared.sessionID] == nil
+            else { break }
+            let recordID = UUID().uuidString.lowercased()
+            archivedSessionIDs[cleared.sessionID] = recordID
+            onEvent(.conversationCleared(token: token, recordID: recordID, cleared))
+            onEvent(.recordChanged(token))
+        case .sessionStart(source: "resume"):
+            guard let recordID = archivedSessionIDs.removeValue(forKey: event.sessionID) else { break }
+            onEvent(.clearRecordReentered(token: token, recordID: recordID))
         default:
             break
         }
+    }
+
+    /// Prompted in any launch of this session, resumed ids included.
+    private var allPromptedSessionIDs: Set<String> {
+        promptedSessionIDs.union(tracker?.promptedSessionIDs ?? [])
     }
 
     /// Hooks that can change the session record: ids, prompts, tools and answers.
@@ -516,7 +536,6 @@ final class SessionController {
         files.removeSettings(token: previous)
         let now = clock()
         router.register(token: next, resumedSessionID: resume?.sessionID, now: now)
-        launchStartedAt = now
         launchToken = next
         launch = command
         resumedSessionID = resume?.sessionID
@@ -633,26 +652,67 @@ final class SessionController {
 
     // MARK: Recording
 
-    /// The session as the archive keeps it; nil when signals are available and no launch ever had a prompt.
-    /// A live session is recorded as if it ended now.
+    /// The session as the archive keeps it, a live one as if it ended now; nil when signals are available and no
+    /// prompted conversation is left outside the history.
     func record(name: String, groupID: GroupID?, userName: String?, now: Date) -> SessionRecord? {
         guard let tracker else { return nil }
-        let prompted = promptedSessionIDs.union(tracker.promptedSessionIDs)
-        guard signalsHint != nil || !prompted.isEmpty else { return nil }
+        let unarchived = allPromptedSessionIDs.subtracting(archivedSessionIDs.keys)
+        guard signalsHint != nil || !unarchived.isEmpty else { return nil }
         let outcome = recordedOutcome(tracker)
-        return SessionRecord(
+        return makeRecord(
             id: token,
             resumeSessionID: canResume ? tracker.currentSessionID : nil,
+            name: name,
+            groupID: groupID,
+            userName: userName,
+            lastActivity: recordedActivity(tracker, outcome: outcome),
+            outcome: outcome,
+            startedAt: tracker.conversationStartedAt,
+            endedAt: now
+        )
+    }
+
+    /// The history record of a conversation that `/clear` ended.
+    func clearedRecord(
+        _ cleared: ClearedConversation, id: String, name: String, groupID: GroupID?, userName: String?
+    ) -> SessionRecord {
+        makeRecord(
+            id: id,
+            resumeSessionID: cleared.sessionID,
+            name: name,
+            groupID: groupID,
+            userName: userName,
+            lastActivity: cleared.lastAnswer.map(RecordedActivity.answer),
+            outcome: .done,
+            startedAt: cleared.startedAt,
+            endedAt: cleared.endedAt
+        )
+    }
+
+    private func makeRecord(
+        id: String,
+        resumeSessionID: String?,
+        name: String,
+        groupID: GroupID?,
+        userName: String?,
+        lastActivity: RecordedActivity?,
+        outcome: SessionOutcome,
+        startedAt: Date,
+        endedAt: Date
+    ) -> SessionRecord {
+        SessionRecord(
+            id: id,
+            resumeSessionID: resumeSessionID,
             folder: ProjectPath.standardize(folder.path),
             workingRoot: workingRoot ?? ProjectPath.standardize(folder.path),
             isIndependent: isIndependent,
             groupID: groupID,
             userName: userName,
             name: name,
-            lastActivity: recordedActivity(tracker, outcome: outcome),
+            lastActivity: lastActivity,
             outcome: outcome,
-            startedAt: launchStartedAt,
-            endedAt: now,
+            startedAt: startedAt,
+            endedAt: endedAt,
             baseline: baseline
         )
     }

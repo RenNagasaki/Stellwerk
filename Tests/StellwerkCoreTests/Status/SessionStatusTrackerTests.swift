@@ -6,7 +6,7 @@ private let token = "00000000-0000-4000-8000-0000000000aa"
 private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
 private struct Session {
-    var tracker = SessionStatusTracker(launchToken: token)
+    var tracker = SessionStatusTracker(launchToken: token, now: start)
     var now = start
     var nextStamp: UInt64 = 1_000
 
@@ -25,6 +25,10 @@ private struct Session {
     mutating func hook(_ kind: HookEvent.Kind, stamp: UInt64) {
         tracker.apply(.hook(HookEvent(sessionID: token, cwd: nil, permissionMode: nil, kind: kind),
                             Stamp(nanoseconds: stamp)), now: now)
+    }
+
+    mutating func hook(_ event: HookEvent, stamp: UInt64) {
+        tracker.apply(.hook(event, Stamp(nanoseconds: stamp)), now: now)
     }
 
     mutating func activity(_ status: AgentStatus, secondsLater: TimeInterval) {
@@ -1260,5 +1264,96 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.hook(.userPromptSubmit)
         s.tracker.processExited(.exited(143))
         #expect(!s.tracker.stoppedDuringTurn)
+    }
+}
+
+private let preClearID = "00000001-0000-4000-8000-000000000001"
+
+private func recorded(_ json: String) throws -> HookEvent {
+    try HookEvent.decode(Data(json.utf8))
+}
+
+@Suite struct ClearedConversationTests {
+    @Test func clearAfterAnAnswerReportsTheEndedConversation() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.now = at(5)
+        s.hook(.stop(lastAssistantMessage: "First answer\nmore"))
+        s.now = at(20)
+        s.hook(try recorded(recordedSessionEndClear))
+        #expect(s.tracker.lastClearedConversation == ClearedConversation(
+            sessionID: preClearID, startedAt: start, endedAt: at(20), lastAnswer: "First answer"
+        ))
+        s.now = at(21)
+        s.hook(try recorded(recordedSessionStartClear))
+        #expect(s.tracker.conversationStartedAt == at(21))
+        #expect(s.tracker.lastAnswer == "First answer")
+    }
+
+    @Test func secondConversationWithoutStopHasNoAnswer() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "One"))
+        s.now = at(10)
+        s.hook(.sessionEnd(reason: "clear"))
+        s.now = at(11)
+        s.hook(.sessionStart(source: "clear"), session: clearedID)
+        s.hook(.userPromptSubmit, session: clearedID)
+        s.activity(.idle, secondsLater: 10)
+        s.now = at(40)
+        s.hook(.sessionEnd(reason: "clear"), session: clearedID)
+        #expect(s.tracker.lastClearedConversation == ClearedConversation(
+            sessionID: clearedID, startedAt: at(11), endedAt: at(40), lastAnswer: nil
+        ))
+    }
+
+    @Test func lateSessionEndsKeepTheirOwnConversations() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit, stamp: 10)
+        s.hook(.stop(lastAssistantMessage: "One"), stamp: 20)
+        s.now = at(10)
+        s.hook(.sessionStart(source: "clear"), stamp: 31)
+        s.hook(.userPromptSubmit, stamp: 40)
+        s.now = at(15)
+        s.hook(.sessionStart(source: "clear"), stamp: 51)
+        s.now = at(16)
+        s.hook(try recorded(recordedSessionEndClear), stamp: 30)
+        #expect(s.tracker.lastClearedConversation == ClearedConversation(
+            sessionID: preClearID, startedAt: start, endedAt: at(10), lastAnswer: "One"
+        ))
+        s.hook(.stop(lastAssistantMessage: "Two"), stamp: 45)
+        s.now = at(17)
+        s.hook(.sessionEnd(reason: "clear"), stamp: 50)
+        #expect(s.tracker.lastClearedConversation == ClearedConversation(
+            sessionID: token, startedAt: at(10), endedAt: at(15), lastAnswer: "Two"
+        ))
+        #expect(s.tracker.conversationStartedAt == at(15))
+    }
+
+    @Test func otherReasonsAndSourcesKeepTheConversation() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.now = at(5)
+        s.hook(.sessionStart(source: "resume"))
+        s.hook(.sessionStart(source: "compact"))
+        s.hook(.sessionEnd(reason: "resume"))
+        #expect(s.tracker.lastClearedConversation == nil)
+        #expect(s.tracker.conversationStartedAt == start)
+    }
+
+    @Test func clearAfterTheExitChangesNothing() throws {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.processExited(.exited(0), now: at(3))
+        s.now = at(4)
+        s.hook(try recorded(recordedSessionEndClear))
+        s.hook(try recorded(recordedSessionStartClear))
+        #expect(s.tracker.lastClearedConversation == nil)
+        #expect(s.tracker.conversationStartedAt == start)
+    }
+
+    @Test func resumedLaunchStartsItsConversationAtTheLaunch() {
+        let tracker = SessionStatusTracker(launchToken: token, resumedSessionID: resumedID, now: at(7))
+        #expect(tracker.conversationStartedAt == at(7))
     }
 }
