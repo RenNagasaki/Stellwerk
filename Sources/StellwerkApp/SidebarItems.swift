@@ -170,7 +170,8 @@ struct SectionMarker: View {
     }
 }
 
-/// A session in the sidebar. A click selects it and keeps the keyboard focus in the sidebar, so F2 renames it.
+/// A session in the sidebar. A click selects it and keeps the keyboard focus in the sidebar, so F2 renames it;
+/// a double click also brings its terminal on screen (`AppModel.reveal`).
 struct SessionRow: View {
     let model: AppModel
     let summary: SessionSummary
@@ -231,6 +232,7 @@ struct SessionRow: View {
         .focused(focus, equals: .session(summary.token))
         .focusEffectDisabled()
         .onTapGesture(perform: activate)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { model.reveal(summary.token) })
         .onKeyPress(keys: [.return, .space]) { _ in
             activate()
             return .handled

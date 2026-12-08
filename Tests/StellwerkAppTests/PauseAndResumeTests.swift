@@ -465,7 +465,7 @@ struct PauseAndResumeTests {
 
     // MARK: Reveal
 
-    @Test("reveal: Tabs select, side by side inserts after the focused pane and selects, Overview opens a tab")
+    @Test("reveal: Tabs select, side by side inserts after the focused pane, selects and shows its page, Overview opens a tab")
     func reveal() async throws {
         try await withHarness { h in
             let shop = try h.addGroup("Shop")
@@ -488,6 +488,13 @@ struct PauseAndResumeTests {
             #expect(h.model.selectedToken == c)
             h.model.reveal(b)
             #expect(h.model.splitTokens == [a, c, b])
+            #expect(h.model.selectedToken == b)
+
+            h.model.split.editLayout { $0.columns = 1 }
+            h.model.split.show(page: 0)
+            h.model.reveal(b)
+            #expect(h.model.splitTokens == [a, c, b])
+            #expect(h.model.splitPageIndex == 2)
             #expect(h.model.selectedToken == b)
 
             h.model.setArrangement(.overview)
