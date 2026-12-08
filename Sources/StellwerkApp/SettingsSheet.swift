@@ -343,6 +343,7 @@ private struct GroupModeCard<Tree: View>: View {
                 HStack(spacing: 8) {
                     Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                         .foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
+                        .accessibilityHidden(true)
                     Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
                 }
                 Text(hint)
@@ -355,6 +356,7 @@ private struct GroupModeCard<Tree: View>: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Theme.background))
+                    .accessibilityHidden(true)
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -369,7 +371,8 @@ private struct GroupModeCard<Tree: View>: View {
     }
 }
 
-/// Example folder names of the designed trees; sample data, not UI text.
+/// Example folder trees of the designed cards. Names that read the same in every language stay literal; the
+/// others come from L10n.
 private struct ManualTree: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -387,11 +390,13 @@ private struct DetectTree: View {
         let group = L10n.string("settings.treeGroup")
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: "~/code")
-            Text(verbatim: "\u{251C}\u{2500} arbeit")
+            Text(verbatim: "\u{251C}\u{2500} " + L10n.string("settings.tree.work"))
             TreeLine(prefix: "\u{2502}  \u{251C}\u{2500} ", name: "shop-relaunch", tag: group, accent: true)
             TreeLine(prefix: "\u{2502}  \u{2502}  \u{2514}\u{2500} ", name: "webshop-api", tag: "git", accent: false)
-            TreeLine(prefix: "\u{2502}  \u{2514}\u{2500} ", name: "kundenportal", tag: group, accent: true)
-            Text(verbatim: "\u{2514}\u{2500} private")
+            TreeLine(
+                prefix: "\u{2502}  \u{2514}\u{2500} ", name: L10n.string("settings.tree.customerPortal"), tag: group, accent: true
+            )
+            Text(verbatim: "\u{2514}\u{2500} " + L10n.string("settings.tree.private"))
             TreeLine(prefix: "   \u{2514}\u{2500} ", name: "games", tag: group, accent: true)
         }
     }

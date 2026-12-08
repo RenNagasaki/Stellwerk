@@ -213,6 +213,14 @@ private struct HistoryRow: View {
                 .foregroundStyle(StatusPresentation.color(HistoryPresentation.outcomeCategory(record.outcome)))
                 .frame(width: 90, alignment: .leading)
             action
+            Button {
+                model.removeFromHistory(record.id)
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+            }
+            .buttonStyle(IconButtonStyle())
+            .help(L10n.string("history.remove"))
+            .accessibilityLabel(L10n.string("history.remove"))
         }
         .padding(.vertical, 8)
         .padding(.leading, 16)

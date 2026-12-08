@@ -291,11 +291,12 @@ final class AttentionCenter {
             guard allowNew, settings.limit, !dependencies.activity.isActive else { return }
         }
         let body = resumeAt.map {
-            L10n.format(
+            L10n.plural(
                 "notification.limit.resumes",
+                limited.count,
                 StatusPresentation.time($0, now: dependencies.clock(), timeZone: dependencies.timeZone)
             )
-        } ?? L10n.string("notification.limit.manual")
+        } ?? L10n.plural("notification.limit.manual", limited.count)
         let notification = AttentionNotification(
             id: AttentionNotification.limitID,
             title: L10n.plural("notification.limit.title", limited.count),

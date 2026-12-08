@@ -44,7 +44,7 @@
 
 /* Account limits */
 "limits.title" = "Usage limits";
-"limits.session" = "Session";
+"limits.session" = "5 hours";
 "limits.week" = "Week";
 "limits.accessibility" = "%1$@: %2$@ used, resets %3$@";
 
@@ -66,7 +66,6 @@
 
 /* Session header */
 "header.since" = "since %@";
-"header.tokens" = "%@ Tokens";
 "header.stop" = "Stop";
 "header.noSignals" = "No signals: managed settings or disableAllHooks keep Stellwerk's hooks or status line from running. The status shown may be wrong.";
 "header.bridgeUnavailable" = "No signals: the status bridge is not available (%@). The status shown may be wrong.";
@@ -297,8 +296,6 @@
 "notification.error.title" = "%@ stopped with an error";
 "notification.done.body" = "%1$@ · %2$@";
 "notification.done.took" = "Took %@";
-"notification.limit.resumes" = "They resume automatically at %@ when the window resets.";
-"notification.limit.manual" = "Continue them from Stellwerk once the window resets.";
 "waiting.none" = "No session needs you.";
 "waiting.since" = "waiting · %@";
 "waiting.shown" = "Open in terminal";
@@ -400,3 +397,15 @@
 "worktree.leftBranch" = "The branch %@ exists now; Stellwerk does not remove it.";
 "worktree.leftFolder" = "The folder %@ exists now; Stellwerk does not remove it.";
 "worktree.sessionClosed" = "The session was closed. The worktree %@ and its branch %@ stay.";
+
+/* Accessibility */
+"accessibility.terminal" = "%@, terminal";
+"limits.value" = "%1$@ used, resets %2$@";
+"menu.focusSessionList" = "Move Focus to Session List";
+"menu.focusTerminal" = "Move Focus to Terminal";
+"menu.group" = "Group";
+"menu.noGroupTarget" = "No Group Selected";
+"worktree.checking" = "Checking the worktree name…";
+"settings.tree.work" = "work";
+"settings.tree.customerPortal" = "customer-portal";
+"settings.tree.private" = "private";

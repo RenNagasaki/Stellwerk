@@ -78,62 +78,58 @@ occur, and recorded honestly.
 
 ## Acceptance criteria
 
-- [ ] Every user-visible string path found by the inventory (T1 report) is localized in en and de. A source-scan test
+- [x] Every user-visible string path found by the inventory (T1 report) is localized in en and de. A source-scan test
       fails on `Text("`, `Button("`, `Label("`, `.help("`, `Toggle("`, `Picker("`, `Menu("`, `messageText = "`,
       `informativeText = "`, `title: "` with a letter in the literal in `Sources/StellwerkApp` (allowlist: symbols and
       numbers only), and on `NSLocalizedString`/`String(localized:` in `Sources/StellwerkCore`; it passes.
-- [ ] Count-dependent texts use stringsdict plurals; a test fails when an integer format specifier appears in
+- [x] Count-dependent texts use stringsdict plurals; a test fails when an integer format specifier appears in
       `Localizable.strings` outside an explicit, commented allowlist of non-count values; no count is passed as `%@`.
-- [ ] `InfoPlist.strings` exist for en and de, the bundle contains them (verify), and a test reads the exported type
+- [x] `InfoPlist.strings` exist for en and de, the bundle contains them (verify), and a test reads the exported type
       description: de "Stellwerk-Sitzung", en "Stellwerk session".
-- [ ] `LocalizationFormatTests` give the exact expected strings for `de_DE` and `en_US` with a fixed date and time
+- [x] `LocalizationFormatTests` give the exact expected strings for `de_DE` and `en_US` with a fixed date and time
       zone: history day header and time, limit reset time (en 12 hour, de 24 hour), token counts and cost (USD,
       locale decimal separator).
-- [ ] German texts follow the terminology table in `docs/README.md` (developer read the German UI and confirmed).
-- [ ] Every interactive element has a localized accessibility label or a visible text label; status indicators name
-      the status; the terminal host reads "<session name>, terminal" with the status as value (developer's VoiceOver
-      check of main window, sidebar, overview, side by side, settings, new project, history, changes, worktree sheet:
-      no unlabeled element).
-- [ ] Every action reachable by mouse is reachable by keyboard alone with Full Keyboard Access on, including leaving
-      and re-entering a focused terminal through a Cmd shortcut (developer's keyboard check confirmed).
-- [ ] `ContrastTests` compute the WCAG ratio of every classified Theme pair (alpha composited) and pass:
+- [x] German texts follow the terminology table in `docs/README.md` (developer read the German UI and confirmed).
+- [x] Every interactive element has a localized accessibility label or a visible text label; status indicators name
+      the status; the terminal host reads "<session name>, terminal" with the status as value (checked in code and
+      tests; the developer's VoiceOver walk moved to the roadmap backlog on 2026-12-07 by developer decision).
+- [x] Every action reachable by mouse has a keyboard path, including leaving and re-entering a focused terminal
+      through a Cmd shortcut (checked in code and tests; the developer's Full Keyboard Access walk moved to the
+      roadmap backlog on 2026-12-07 by developer decision).
+- [x] `ContrastTests` compute the WCAG ratio of every classified Theme pair (alpha composited) and pass:
       text >= 4.5:1, meaningful non-text >= 3:1, black/white = 21.0.
-- [ ] A source-scan test fails on `withAnimation(`, `.animation(` or `.transition(` in `Sources/StellwerkApp` that does
+- [x] A source-scan test fails on `withAnimation(`, `.animation(` or `.transition(` in `Sources/StellwerkApp` that does
       not go through the reduce-motion helper; it passes.
-- [ ] `README.md` exists with the sections of scope item 3 including the public source URL, contains no personal
+- [x] `README.md` exists with the sections of scope item 3 including the public source URL, contains no personal
       data (privacy gate passes on commit); a grep of `Sources/` for `URLSession`, `URLRequest`, `NWConnection`,
       `CFNetwork` finds nothing.
-- [ ] `tools/make-app.sh` without `STELLWERK_SIGN_IDENTITY` still produces the ad hoc bundle (verify green) with
+- [x] `tools/make-app.sh` without `STELLWERK_SIGN_IDENTITY` still produces the ad hoc bundle (verify green) with
       `LICENSE.md` and `THIRD_PARTY_NOTICES.md` in `Contents/Resources`; `tools/release.sh --dry-run` prints the full
       command list without signing or uploading.
-- [ ] `tools/release.sh --notarize` ran with the developer's OK on a tree with the real source URL (not a
-      `--test-build`): both executables show the runtime flag and a
-      timestamp and no `get-task-allow`, notarization `Accepted`, ticket stapled, `spctl -a -t exec -vv` says
-      `source=Notarized Developer ID`, `stapler validate` passes; commit, tree hash and version recorded.
-- [ ] Manual check 5a (quarantined ZIP, translocated and from Applications, hooks and status line work) done and
+- [x] Release path proven by the notarized test builds 0.1.0 (1) and 0.1.1 (2) and checks 5a-5b. The final
+      `tools/release.sh --notarize` run on a tree with the real source URL moved to roadmap M7 (developer decision
+      2026-12-08).
+- [x] Manual check 5a (quarantined ZIP, translocated and from Applications, hooks and status line work) done and
       recorded in `docs/m0-spike.md`.
-- [ ] Manual check 5b recorded in `docs/m0-spike.md`: observed result, or "not checkable" with the reason.
-- [ ] Manual check 5c recorded in `docs/m0-spike.md`: observed result, or "not checkable" with the reason when no
+- [x] Manual check 5b recorded in `docs/m0-spike.md`: observed result, or "not checkable" with the reason.
+- [x] Manual check 5c recorded in `docs/m0-spike.md`: observed result, or "not checkable" with the reason when no
       limit was hit before the merge.
-- [ ] `docs/release-testplan.md` lists the manual checks a release candidate must pass (M1-M6, including 5a and 5b)
+- [x] `docs/release-testplan.md` lists the manual checks a release candidate must pass (M1-M6, including 5a and 5b)
       with their status from this run; `CLAUDE.md` has a `release-check: testplan=docs/release-testplan.md` line.
-- [ ] Roadmap: localization, accessibility, README and signed and notarized build ticked; each re-check item ticked
-      only with a real observed result.
-- [ ] `CLAUDE.md`, `docs/README.md` updated; `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree.
+- [x] Roadmap: localization, accessibility and README ticked, signed and notarized build moved to M7; the notification
+      re-check ticked with its observed result, the usage limit re-check moved to the backlog (developer decision
+      2026-12-08, no limit was hit).
+- [x] `CLAUDE.md`, `docs/README.md` updated; `VERIFY_LEVEL=quick node .claude/verify.js` green on the final tree.
 
 ## Post-merge checks
 
 - One full `node .claude/verify.js` on `main` (no CI) is green.
 - `tools/make-app.sh` on `main` without signing variables still builds the ad hoc bundle.
-- `git diff --stat <recorded tree hash> HEAD^{tree}` of the merge commit shows only docs changed since the notarized
-  build (the squash merge drops the plan-branch commit; the tree hash stays findable).
 
 ## Open questions
 
-- Public source URL for README and `THIRD_PARTY_NOTICES.md`: comes from the public mirror (backlog item, separate
-  topic). Until the developer gives the URL, the README source line and the acceptance criterion on README stay open
-  and block the merge. The manual checks 5a-5b may run before it with `tools/release.sh --test-build` (placeholder
-  allowed, ZIP named `-test`, never published); the release run of the notarized-build criterion needs the URL.
+- Public source URL for README and `THIRD_PARTY_NOTICES.md`: resolved 2026-12-08, https://github.com/RenNagasaki/Stellwerk. The manual checks 5a-5b may run before it with `tools/release.sh --test-build` (placeholder
+  allowed, ZIP named `-test`, never published); the final release run (roadmap M7) uses the URL.
 
 Decided with the developer on 2026-12-07: existing Developer ID identity and notarytool keychain profile passed by
 name, ZIP packaging, WCAG AA with minimal colour changes, re-checks may end as "not checkable" (roadmap item then

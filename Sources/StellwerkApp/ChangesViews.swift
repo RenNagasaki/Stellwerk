@@ -30,6 +30,7 @@ struct ChangesButton: View {
             .disabled(model.isModalActive)
             .help(L10n.string("menu.viewChanges"))
             .accessibilityLabel(L10n.string("menu.viewChanges"))
+            .accessibilityValue(totals.map { AccessibilityText.changes(added: $0.added, deleted: $0.deleted) } ?? "")
         }
     }
 }
@@ -85,6 +86,7 @@ struct SessionNoticeBars: View {
                     Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
                 }
                 .buttonStyle(.plain)
+                .help(L10n.string("conflict.dismiss"))
                 .accessibilityLabel(L10n.string("conflict.dismiss"))
             }
         }
@@ -233,6 +235,9 @@ struct ChangesSheet: View {
                     Text("\u{2212}\(totals.deleted)").foregroundStyle(Theme.error)
                 }
                 .font(.system(size: 13, design: .monospaced))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L10n.plural("changes.files", totals.files.count))
+                .accessibilityValue(AccessibilityText.changes(added: totals.added, deleted: totals.deleted))
             }
         }
     }
@@ -302,6 +307,8 @@ private struct FileRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(([file.oldPath.map { "\($0) \u{2192} \(file.path)" } ?? file.path] + tags).joined(separator: ", "))
+        .accessibilityValue(file.isBinary ? "" : AccessibilityText.changes(added: file.added, deleted: file.deleted))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

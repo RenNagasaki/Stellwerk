@@ -125,9 +125,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld Session läuft noch</string>
+			<string>%ld Sitzung läuft noch</string>
 			<key>other</key>
-			<string>%ld Sessions laufen noch</string>
+			<string>%ld Sitzungen laufen noch</string>
 		</dict>
 	</dict>
 	<key>sidebar.openCount</key>
@@ -157,9 +157,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld Session stoppen?</string>
+			<string>%ld Sitzung stoppen?</string>
 			<key>other</key>
-			<string>%ld Sessions stoppen?</string>
+			<string>%ld Sitzungen stoppen?</string>
 		</dict>
 	</dict>
 	<key>split.title</key>
@@ -173,9 +173,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld Session nebeneinander</string>
+			<string>%ld Sitzung nebeneinander</string>
 			<key>other</key>
-			<string>%ld Sessions nebeneinander</string>
+			<string>%ld Sitzungen nebeneinander</string>
 		</dict>
 	</dict>
 	<key>overview.sessionCount</key>
@@ -189,9 +189,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld Session</string>
+			<string>%ld Sitzung</string>
 			<key>other</key>
-			<string>%ld Sessions</string>
+			<string>%ld Sitzungen</string>
 		</dict>
 	</dict>
 	<key>overview.projectCount</key>
@@ -269,9 +269,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld Session offen</string>
+			<string>%ld Sitzung offen</string>
 			<key>other</key>
-			<string>%ld Sessions offen</string>
+			<string>%ld Sitzungen offen</string>
 		</dict>
 	</dict>
 	<key>waiting.header</key>
@@ -287,7 +287,7 @@
 			<key>one</key>
 			<string>Wartet auf dich · %ld</string>
 			<key>other</key>
-			<string>Wartet auf dich · %ld</string>
+			<string>Warten auf dich · %ld</string>
 		</dict>
 	</dict>
 	<key>notification.limit.title</key>
@@ -301,9 +301,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Limit erreicht · %ld Session</string>
+			<string>Limit erreicht · %ld Sitzung</string>
 			<key>other</key>
-			<string>Limit erreicht · %ld Sessions</string>
+			<string>Limit erreicht · %ld Sitzungen</string>
 		</dict>
 	</dict>
 	<key>history.offer.title</key>
@@ -317,9 +317,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Beim letzten Beenden war %ld Session offen.</string>
+			<string>Beim letzten Beenden war %ld Sitzung offen.</string>
 			<key>other</key>
-			<string>Beim letzten Beenden waren %ld Sessions offen.</string>
+			<string>Beim letzten Beenden waren %ld Sitzungen offen.</string>
 		</dict>
 	</dict>
 	<key>changes.files</key>
@@ -349,9 +349,89 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld andere Session</string>
+			<string>%ld andere Sitzung</string>
 			<key>other</key>
-			<string>%ld andere Sessions</string>
+			<string>%ld andere Sitzungen</string>
+		</dict>
+	</dict>
+	<key>header.tokens</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%2$@ Token</string>
+			<key>other</key>
+			<string>%2$@ Tokens</string>
+		</dict>
+	</dict>
+	<key>notification.limit.resumes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Die Sitzung wird um %2$@ automatisch fortgesetzt, sobald sich das Fenster zurücksetzt.</string>
+			<key>other</key>
+			<string>Die Sitzungen werden um %2$@ automatisch fortgesetzt, sobald sich das Fenster zurücksetzt.</string>
+		</dict>
+	</dict>
+	<key>notification.limit.manual</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Setze sie in Stellwerk fort, sobald sich das Fenster zurücksetzt.</string>
+			<key>other</key>
+			<string>Setze sie in Stellwerk fort, sobald sich das Fenster zurücksetzt.</string>
+		</dict>
+	</dict>
+	<key>accessibility.linesAdded</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld Zeile hinzugefügt</string>
+			<key>other</key>
+			<string>%ld Zeilen hinzugefügt</string>
+		</dict>
+	</dict>
+	<key>accessibility.linesDeleted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld Zeile gelöscht</string>
+			<key>other</key>
+			<string>%ld Zeilen gelöscht</string>
 		</dict>
 	</dict>
 </dict>

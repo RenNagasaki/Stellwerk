@@ -179,10 +179,14 @@ private struct SplitPane: View {
                     NoticeBar(text: problem.text)
                 }
                 if let terminalView = session.terminalView {
+                    let summary = model.summary(of: session)
                     TerminalHost(
                         terminalView: terminalView,
                         isSelected: selected,
                         mayTakeFocus: !model.sidebarHoldsFocus,
+                        focusRequest: model.terminalFocusRequest,
+                        label: AccessibilityText.terminal(name: summary.name),
+                        value: StatusPresentation(summary: summary, now: model.now, timeZone: model.zone).label,
                         onActivate: { model.terminalActivated(token) }
                     )
                     .id("\(token)-\(session.launchGeneration)")
@@ -233,6 +237,7 @@ private struct PaneHeader: View {
                     .font(.system(size: 11, design: .monospaced))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .accessibilityLabel(spokenDetail(summary, status: presentation.label))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ChangesButton(model: model, token: session.token, compact: true)
@@ -273,9 +278,18 @@ private struct PaneHeader: View {
             Rectangle().fill(Theme.border).frame(height: 1)
         }
         .contentShape(Rectangle())
+        .focusable()
         .onTapGesture { model.select(session.token) }
+        .onKeyPress(keys: [.return, .space]) { _ in
+            model.select(session.token)
+            return .handled
+        }
         .contextMenu { SessionContextMenu(model: model, token: session.token) }
         .help(summary.lastActivity.map(StatusPresentation.activityText) ?? presentation.label)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(summary.name)
+        .accessibilityAddTraits(model.selectedToken == session.token ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.select(session.token) }
     }
 
     /// " · webshop-api · 184k · ≈ $2.41"
@@ -283,11 +297,24 @@ private struct PaneHeader: View {
         var parts = [model.projectLabel(of: summary, labels: model.projectLabels)]
         let usage = model.visibleUsage(of: summary)
         if let tokens = usage.tokens {
-            parts.append(HeaderMetrics.tokens(tokens))
+            parts.append(MetricsFormat.tokens(tokens, locale: .current))
         }
         if let cost = usage.cost {
-            parts.append(HeaderMetrics.cost(cost))
+            parts.append(MetricsFormat.cost(cost, locale: .current))
         }
         return parts.map { " \u{00B7} " + $0 }.joined()
+    }
+
+    /// The detail line with the token count spoken as a count: "Running, api, 1.2k tokens, $2.41".
+    private func spokenDetail(_ summary: SessionSummary, status: String) -> String {
+        var parts = [status, model.projectLabel(of: summary, labels: model.projectLabels)]
+        let usage = model.visibleUsage(of: summary)
+        if let tokens = usage.tokens {
+            parts.append(AccessibilityText.tokenCount(tokens))
+        }
+        if let cost = usage.cost {
+            parts.append(MetricsFormat.cost(cost, locale: .current))
+        }
+        return parts.joined(separator: ", ")
     }
 }

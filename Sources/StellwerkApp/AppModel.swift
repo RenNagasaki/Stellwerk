@@ -27,6 +27,12 @@ final class AppModel {
     var searchFocusRequested = false
     /// A sidebar row or group header has keyboard focus; a newly shown terminal then leaves the focus there.
     var sidebarHoldsFocus = false
+    /// Set by Move Focus to Session List; the sidebar focuses the selected row and clears the flag.
+    var sessionListFocusRequested = false
+    /// Raised by Move Focus to Terminal; the selected session's terminal takes the focus on each change.
+    private(set) var terminalFocusRequest = 0
+    /// The sidebar group header with keyboard focus; the Group menu acts on it.
+    var focusedGroup: GroupID?
     var overviewOnlyWaiting = false
     private(set) var mainScreen: MainScreen = .sessions
     var historyFilter = HistoryFilter()
@@ -779,6 +785,39 @@ final class AppModel {
 
     func toggleRightSidebar() {
         workspace.update { $0.rightCollapsed.toggle() }
+    }
+
+    /// The Cmd path out of a focused terminal (which takes every other key) into the sidebar list.
+    func focusSessionList() {
+        if workspace.state.leftCollapsed {
+            workspace.update { $0.leftCollapsed = false }
+        }
+        if sessions.isEmpty {
+            searchFocusRequested = true
+        } else {
+            sessionListFocusRequested = true
+        }
+    }
+
+    var canFocusTerminal: Bool {
+        !isModalActive && selectedSession?.terminalView != nil
+    }
+
+    /// Shows the selected session where its terminal is visible and gives that terminal the keyboard focus.
+    func focusTerminal() {
+        guard canFocusTerminal, let token = selectedToken else { return }
+        sidebarHoldsFocus = false
+        focusedGroup = nil
+        reveal(token)
+        terminalFocusRequest += 1
+    }
+
+    /// What the Group menu acts on: the focused group header, else the bucket of the selected session.
+    var menuBucket: SessionBucket? {
+        if let focusedGroup, workspace.state.group(focusedGroup) != nil {
+            return .group(focusedGroup)
+        }
+        return selectedToken.map(bucket(of:))
     }
 
     func focusSearch() {

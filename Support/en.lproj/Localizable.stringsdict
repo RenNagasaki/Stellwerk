@@ -354,5 +354,85 @@
 			<string>%ld other sessions</string>
 		</dict>
 	</dict>
+	<key>header.tokens</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%2$@ token</string>
+			<key>other</key>
+			<string>%2$@ tokens</string>
+		</dict>
+	</dict>
+	<key>notification.limit.resumes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>It resumes automatically at %2$@ when the window resets.</string>
+			<key>other</key>
+			<string>They resume automatically at %2$@ when the window resets.</string>
+		</dict>
+	</dict>
+	<key>notification.limit.manual</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>Continue it from Stellwerk once the window resets.</string>
+			<key>other</key>
+			<string>Continue them from Stellwerk once the window resets.</string>
+		</dict>
+	</dict>
+	<key>accessibility.linesAdded</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld line added</string>
+			<key>other</key>
+			<string>%ld lines added</string>
+		</dict>
+	</dict>
+	<key>accessibility.linesDeleted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld line deleted</string>
+			<key>other</key>
+			<string>%ld lines deleted</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

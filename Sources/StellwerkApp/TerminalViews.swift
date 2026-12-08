@@ -58,23 +58,35 @@ final class SessionTerminalView: LocalProcessTerminalView {
 /// One placement of a session's terminal. The terminal view lives in at most one host at a time: a host adopts it
 /// on make and update, and gives it up on dismantle only while it is still its own subview.
 /// The terminal takes the keyboard focus when placed or newly selected, unless `mayTakeFocus` is false (a sidebar
-/// row keeps it). `onActivate` reports a click into the terminal.
+/// row keeps it). `onActivate` reports a click into the terminal. A change of `focusRequest` gives the selected
+/// terminal the focus (Move Focus to Terminal). VoiceOver reads the host as `label` with the status as `value`.
 struct TerminalHost: NSViewRepresentable {
     let terminalView: SessionTerminalView
     var isSelected = true
     var mayTakeFocus = true
+    var focusRequest = 0
+    var label = ""
+    var value = ""
     var onActivate: (@MainActor () -> Void)?
 
     func makeNSView(context: Context) -> TerminalHostView {
         let host = TerminalHostView()
-        host.configure(isSelected: isSelected, mayTakeFocus: mayTakeFocus, onActivate: onActivate)
+        configure(host)
         host.attach(terminalView)
         return host
     }
 
     func updateNSView(_ host: TerminalHostView, context: Context) {
-        host.configure(isSelected: isSelected, mayTakeFocus: mayTakeFocus, onActivate: onActivate)
+        configure(host)
         host.attach(terminalView)
+    }
+
+    private func configure(_ host: TerminalHostView) {
+        host.configure(
+            isSelected: isSelected, mayTakeFocus: mayTakeFocus, focusRequest: focusRequest, onActivate: onActivate
+        )
+        host.setAccessibilityLabel(label)
+        host.setAccessibilityValue(value)
     }
 
     static func dismantleNSView(_ host: TerminalHostView, coordinator: ()) {
@@ -88,14 +100,31 @@ final class TerminalHostView: NSView {
     private var mayTakeFocus = true
     private var onActivate: (@MainActor () -> Void)?
     private var mouseMonitor: Any?
+    private var focusRequest: Int?
 
-    func configure(isSelected: Bool, mayTakeFocus: Bool, onActivate: (@MainActor () -> Void)?) {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    func configure(isSelected: Bool, mayTakeFocus: Bool, focusRequest: Int, onActivate: (@MainActor () -> Void)?) {
         let newlySelected = isSelected && !self.isSelected
+        let requested = self.focusRequest.map { $0 != focusRequest } ?? false
         self.isSelected = isSelected
         self.mayTakeFocus = mayTakeFocus
+        self.focusRequest = focusRequest
         self.onActivate = onActivate
         if newlySelected {
             focusTerminal()
+        }
+        if requested {
+            // After this update pass, so a sidebar focus cleared in the same pass cannot take it back.
+            Task { @MainActor [weak self] in self?.focusTerminal() }
         }
     }
 

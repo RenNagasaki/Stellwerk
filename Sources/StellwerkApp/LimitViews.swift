@@ -13,32 +13,41 @@ struct LimitWindows {
         var description: String {
             L10n.format("limits.accessibility", label, percentText, resetText)
         }
+
+        /// The spoken value of the meter: "42% used, resets 2:05 PM".
+        var accessibilityValue: String {
+            L10n.format("limits.value", percentText, resetText)
+        }
     }
 
     let windows: [Window]
 
-    init(snapshot: StatusLineSnapshot, now: Date) {
-        let metrics = HeaderMetrics(snapshot: snapshot, locale: .current, timeZone: .current, now: now)
-        var windows: [Window] = []
-        if let window = snapshot.fiveHour, let percent = metrics.fiveHourPercent {
-            windows.append(Window(
-                id: "fiveHour",
-                label: L10n.string("limits.session"),
-                usedPercentage: window.usedPercentage,
-                percentText: percent,
-                resetText: metrics.fiveHourReset ?? ""
-            ))
+    init(snapshot: StatusLineSnapshot, now: Date, locale: Locale = .current, timeZone: TimeZone = .current) {
+        self.init(fiveHour: snapshot.fiveHour, sevenDay: snapshot.sevenDay, now: now, locale: locale, timeZone: timeZone)
+    }
+
+    init(
+        fiveHour: RateLimitWindow?,
+        sevenDay: RateLimitWindow?,
+        now: Date,
+        locale: Locale = .current,
+        timeZone: TimeZone = .current
+    ) {
+        func window(_ id: String, _ label: String, _ limit: RateLimitWindow?) -> Window? {
+            limit.map {
+                Window(
+                    id: id,
+                    label: label,
+                    usedPercentage: $0.usedPercentage,
+                    percentText: MetricsFormat.percent($0.usedPercentage, locale: locale),
+                    resetText: MetricsFormat.resetTime($0.resetsAt, now: now, locale: locale, timeZone: timeZone)
+                )
+            }
         }
-        if let window = snapshot.sevenDay, let percent = metrics.sevenDayPercent {
-            windows.append(Window(
-                id: "sevenDay",
-                label: L10n.string("limits.week"),
-                usedPercentage: window.usedPercentage,
-                percentText: percent,
-                resetText: metrics.sevenDayReset ?? ""
-            ))
-        }
-        self.windows = windows
+        windows = [
+            window("fiveHour", L10n.string("limits.session"), fiveHour),
+            window("sevenDay", L10n.string("limits.week"), sevenDay),
+        ].compactMap { $0 }
     }
 
     static func fillColor(_ usedPercentage: Double) -> Color {
@@ -101,7 +110,8 @@ private struct LimitRow: View {
         }
         .frame(minHeight: 22)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(window.description)
+        .accessibilityLabel(window.label)
+        .accessibilityValue(window.accessibilityValue)
     }
 }
 

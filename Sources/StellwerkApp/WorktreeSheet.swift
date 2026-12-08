@@ -125,7 +125,9 @@ struct WorktreeSheet: View {
                 .foregroundStyle(Theme.error)
                 .fixedSize(horizontal: false, vertical: true)
         case nil:
-            ProgressView().controlSize(.small)
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel(L10n.string("worktree.checking"))
         }
     }
 

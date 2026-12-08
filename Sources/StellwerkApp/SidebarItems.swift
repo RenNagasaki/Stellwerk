@@ -51,7 +51,7 @@ struct SectionHeader: View {
         return header
             .overlay {
                 if focused {
-                    RoundedRectangle(cornerRadius: 8).stroke(Theme.accent.opacity(0.6), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8).stroke(Theme.focusRing, lineWidth: 1)
                 }
             }
             .focusable()
@@ -76,7 +76,6 @@ struct SectionHeader: View {
                 model.moveSession(token, to: .group(group.id))
             }
             .dropHighlight(dropTargeted)
-            .accessibilityAddTraits(.isHeader)
     }
 
     /// Arrow keys carry the numeric pad and function flags on the Mac; only the user's modifiers count.
@@ -108,6 +107,10 @@ struct SectionHeader: View {
         .frame(minHeight: 36)
         .contentShape(Rectangle())
         .help(section.counts.nonEmpty.map { StatusPresentation.count($0.count, of: $0.category) }.joined(separator: ", "))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(section.key.title(in: model.workspace.state))
+        .accessibilityValue(AccessibilityText.section(sessions: section.sessions.count, counts: section.counts))
+        .accessibilityAddTraits(.isHeader)
     }
 
     /// The counts that need attention; the rest is in the tooltip.
@@ -142,11 +145,16 @@ extension SectionKey {
 }
 
 /// Group colour, Ungrouped ring, folder or status dot in front of a section title.
+/// Hidden from VoiceOver: the section title next to it names the group, bucket, project or status.
 struct SectionMarker: View {
     let key: SectionKey
     let state: WorkspaceState
 
     var body: some View {
+        marker.accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var marker: some View {
         switch key {
         case let .group(id):
             Circle()
@@ -187,7 +195,6 @@ struct SessionRow: View {
                             .font(.system(size: 10))
                             .foregroundStyle(Theme.waiting)
                             .help(L10n.string("conflict.mark"))
-                            .accessibilityLabel(L10n.string("conflict.mark"))
                     }
                 }
                 Text(projectLabel)
@@ -202,7 +209,7 @@ struct SessionRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(color)
                     .lineLimit(1)
-                Text(model.visibleUsage(of: summary).tokens.map(HeaderMetrics.tokens) ?? " ")
+                Text(model.visibleUsage(of: summary).tokens.map { MetricsFormat.tokens($0, locale: .current) } ?? " ")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)
             }
@@ -215,6 +222,8 @@ struct SessionRow: View {
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 8).stroke(Theme.accent, lineWidth: 1)
+            } else if focus.wrappedValue == .session(summary.token) {
+                RoundedRectangle(cornerRadius: 8).stroke(Theme.focusRing, lineWidth: 1)
             }
         }
         .contentShape(Rectangle())
@@ -222,6 +231,10 @@ struct SessionRow: View {
         .focused(focus, equals: .session(summary.token))
         .focusEffectDisabled()
         .onTapGesture(perform: activate)
+        .onKeyPress(keys: [.return, .space]) { _ in
+            activate()
+            return .handled
+        }
         .onKeyPress(keys: [.f2]) { _ in
             model.requestRename(.session(summary.token))
             return .handled
@@ -229,7 +242,13 @@ struct SessionRow: View {
         .contextMenu { SessionContextMenu(model: model, token: summary.token) }
         .sessionDraggable(summary.token, name: summary.name)
         .help(tooltip)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AccessibilityText.sessionRow(
+            summary,
+            projectLabel: projectLabel,
+            tokens: model.visibleUsage(of: summary).tokens,
+            hasConflict: model.showsConflictMark(summary.token)
+        ))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { activate() }
     }

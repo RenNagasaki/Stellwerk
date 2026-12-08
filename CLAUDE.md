@@ -1,6 +1,6 @@
 # Stellwerk
 <!-- developer-index: v1 -->
-As of: 2026-12-07
+As of: 2026-12-08
 
 - **Product:** native macOS app to start, watch and group many Claude Code CLI sessions (open source, AGPL-3.0).
 - **Users:** developers running many `claude` sessions in parallel across projects.
@@ -20,17 +20,33 @@ As of: 2026-12-07
 
 - `node .claude/verify.js`: build, `swift test`, bundle into `.build/verify-app`, `codesign --verify`, helper smoke.
   Jobs = 80 % of the cores, or `VERIFY_JOBS` (parallel agents split the cap).
-- `tools/make-app.sh`: builds `dist/Stellwerk.app` (release, ad hoc signed); `STELLWERK_CONFIG`, `STELLWERK_APP_DIR`.
+- `tools/make-app.sh`: builds `dist/Stellwerk.app` (release, ad hoc signed); `STELLWERK_CONFIG`, `STELLWERK_APP_DIR`;
+  with `STELLWERK_SIGN_IDENTITY` (a keychain identity name) Developer ID signing, hardened runtime, timestamp, no
+  entitlements. Every bundle gets `LICENSE.md` and a generated `THIRD_PARTY_NOTICES.md`; every pin in
+  `Package.resolved` must be classified linked/unlinked in `tools/third-party/packages.txt` or the build fails.
   The bundle ID lives only in `Support/Info.plist` (privacy gate allow entry); the script forces a relink when it changes.
   App icon: source `tools/icon/icon.svg` (hand-written 1024 SVG, same style as the sibling apps); the script renders it with
   `tools/icon/render-iconset.swift` + `iconutil` into `.build/icon/AppIcon.icns` (cached until the SVG changes) and sets `CFBundleIconFile`.
   AppKit's SVG renderer ignores `stroke-opacity`: use solid colors in the icon.
+- `tools/release.sh [--dry-run] [--notarize] [--test-build]`: signed ZIP in `dist/` (app, license, notices) plus a
+  record of commit and tree hash; `--notarize` uploads with the keychain profile named by `STELLWERK_NOTARY_PROFILE`
+  (only after the developer's explicit OK), staples and checks with `spctl`. Refuses a dirty tree and the
+  `SOURCE_URL` placeholder in `tools/third-party/header.md` unless `--test-build`. Never read or print credentials.
 - No CI yet.
+
+release-check: testplan=docs/release-testplan.md
 
 ## Conventions
 
 - Code, comments, docs in English. Every new UI string in `Support/en.lproj` and `Support/de.lproj` (a test keeps the
-  keys equal and used); M6 is the full localization pass. No SwiftPM resources in the app: strings come from `Bundle.main`.
+  keys equal and used, rejects user-text literals in views and AppKit calls, integer specifiers outside a small
+  allowlist, and any localization call in Core). Core returns typed values; text is made in the app. Dates, times,
+  tokens and cost follow `Locale.current` through `MetricsFormat` and the presentation types (locale injectable).
+  German terms: the table in `docs/README.md` > Localization. No SwiftPM resources in the app: strings come from `Bundle.main`.
+- Accessibility: icon-only controls get an `L10n` label, decorative images and status dots are hidden (the row names
+  the status, texts in `AccessibilityText`), click targets are Buttons or focusable with Return/Space, every context
+  menu action also has a menu bar path. Colours come from `Theme.Hex`; `ContrastTests` holds every pair (text 4.5:1,
+  status/focus/input borders 3:1). Animations only through `Motion` (Reduce Motion; a test scans for others).
 - Tests use Swift Testing (`import Testing`); fixtures are payloads recorded from a real Claude Code run, paths anonymized.
 
 ## Hard limits (open source)
@@ -46,8 +62,9 @@ As of: 2026-12-07
 ## Docs
 
 - [docs/README.md](docs/README.md): overview and code routing
-- [docs/ROADMAP.md](docs/ROADMAP.md), [docs/project.yml](docs/project.yml): milestones M0-M6
+- [docs/ROADMAP.md](docs/ROADMAP.md), [docs/project.yml](docs/project.yml): milestones M0-M7
 - [docs/m0-spike.md](docs/m0-spike.md): which signals Claude Code provides and how sessions are observed
+- [docs/release-testplan.md](docs/release-testplan.md): manual checks a release candidate must pass
 - [docs/workpackages/](docs/workpackages/), [docs/plans/](docs/plans/): active work packages and implementation plans (plan-cli)
 - [docs/design/](docs/design/): UI design (11 screens, `.dc.html` sources of the design canvas; reference only)
 
@@ -92,5 +109,6 @@ As of: 2026-12-07
   `isIndependent` is fixed at launch. Folder groups cannot be dissolved; only complete scans demote them.
 - Paths are stored and compared only through `ProjectPath.standardize` / `isInside`. `ProjectGroupChoice.noGroup`
   ("No group") differs from `unset`; in `recordProjectUse` a nil group keeps the stored choice.
-- Shortcuts: Cmd+O new project, Cmd+N independent session, Cmd+, settings; disabled while a sheet is open.
+- Shortcuts: Cmd+O new project, Cmd+N independent session, Cmd+, settings, Cmd+L focus session list, Cmd+Return
+  focus the selected session's terminal; disabled while a sheet is open.
 - Probes of Claude Code need a temp folder outside a Claude session scratchpad (CLAUDE.md is not loaded there).

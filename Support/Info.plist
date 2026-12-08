@@ -20,20 +20,20 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>0.1.0</string>
+	<string>3</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>stellwerk.session-reference</string>
-			<key>UTTypeDescription</key>
-			<string>Stellwerk session</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
 			</array>
+			<key>UTTypeDescription</key>
+			<string>Stellwerk session</string>
+			<key>UTTypeIdentifier</key>
+			<string>stellwerk.session-reference</string>
 		</dict>
 	</array>
 </dict>

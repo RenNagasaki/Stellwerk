@@ -45,6 +45,10 @@ function checkBundleFiles() {
     "Contents/Resources/de.lproj/Localizable.strings",
     "Contents/Resources/en.lproj/Localizable.stringsdict",
     "Contents/Resources/de.lproj/Localizable.stringsdict",
+    "Contents/Resources/en.lproj/InfoPlist.strings",
+    "Contents/Resources/de.lproj/InfoPlist.strings",
+    "Contents/Resources/LICENSE.md",
+    "Contents/Resources/THIRD_PARTY_NOTICES.md",
     "Contents/Resources/AppIcon.icns",
   ];
   for (const rel of required) {

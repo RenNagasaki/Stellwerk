@@ -90,21 +90,25 @@ enum HistoryPresentation {
     }
 
     /// "Today", "Yesterday", "This week" (only for the first of the week's day sections) or the date.
-    static func title(of section: HistorySection, isFirstOfWeek: Bool, timeZone: TimeZone) -> String? {
+    static func title(
+        of section: HistorySection, isFirstOfWeek: Bool, timeZone: TimeZone, locale: Locale = .current
+    ) -> String? {
         switch section.kind {
         case .today: L10n.string("history.today")
         case .yesterday: L10n.string("history.yesterday")
         case .thisWeek: isFirstOfWeek ? L10n.string("history.thisWeek") : nil
-        case let .date(day): formatted(day, template: "yMMMEd", timeZone: timeZone)
+        case let .date(day): formatted(day, template: "yMMMEd", timeZone: timeZone, locale: locale)
         }
     }
 
     /// The time of day; in the week's sections with the weekday, as their header names no day.
-    static func endTime(_ record: SessionRecord, in section: HistorySection, timeZone: TimeZone) -> String {
+    static func endTime(
+        _ record: SessionRecord, in section: HistorySection, timeZone: TimeZone, locale: Locale = .current
+    ) -> String {
         if case .thisWeek = section.kind {
-            return formatted(record.endedAt, template: "EEEjmm", timeZone: timeZone)
+            return formatted(record.endedAt, template: "EEEjmm", timeZone: timeZone, locale: locale)
         }
-        return formatted(record.endedAt, template: "jmm", timeZone: timeZone)
+        return formatted(record.endedAt, template: "jmm", timeZone: timeZone, locale: locale)
     }
 
     static func duration(_ record: SessionRecord) -> String {
@@ -134,9 +138,9 @@ enum HistoryPresentation {
         }
     }
 
-    private static func formatted(_ date: Date, template: String, timeZone: TimeZone) -> String {
+    private static func formatted(_ date: Date, template: String, timeZone: TimeZone, locale: Locale) -> String {
         let formatter = DateFormatter()
-        formatter.locale = .current
+        formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.setLocalizedDateFormatFromTemplate(template)
         return formatter.string(from: date)

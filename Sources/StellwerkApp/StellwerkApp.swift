@@ -25,6 +25,9 @@ struct StellwerkApp: App {
             CommandMenu(L10n.string("menu.sessions")) {
                 SessionMenuItems(model: appDelegate.model)
             }
+            CommandMenu(L10n.string("menu.group")) {
+                GroupMenuItems(model: appDelegate.model)
+            }
         }
     }
 }
@@ -97,6 +100,12 @@ private struct SessionMenuItems: View {
     var body: some View {
         Button(L10n.string("menu.search"), action: model.focusSearch)
             .keyboardShortcut("k")
+        Button(L10n.string("menu.focusSessionList"), action: model.focusSessionList)
+            .keyboardShortcut("l")
+            .disabled(model.isModalActive)
+        Button(L10n.string("menu.focusTerminal"), action: model.focusTerminal)
+            .keyboardShortcut(.return)
+            .disabled(!model.canFocusTerminal)
         Divider()
         Button(L10n.string("menu.nextSession"), action: model.selectNext)
             .keyboardShortcut("]", modifiers: [.command, .shift])
@@ -108,5 +117,32 @@ private struct SessionMenuItems: View {
         Button(L10n.string("menu.viewChanges"), action: model.viewSelectedChanges)
             .keyboardShortcut("d")
             .disabled(!model.canViewSelectedChanges)
+        if let token = model.selectedToken, model.mainScreen == .sessions {
+            Divider()
+            SessionContextMenu(model: model, token: token, inMenuBar: true)
+                .disabled(model.isModalActive)
+        }
+    }
+}
+
+/// The group header menu for keyboard use: the focused group header, else the selected session's group,
+/// Ungrouped or Independent.
+private struct GroupMenuItems: View {
+    let model: AppModel
+
+    var body: some View {
+        switch model.menuBucket {
+        case let .group(id)?:
+            if let group = model.workspace.state.group(id) {
+                GroupContextMenu(model: model, group: group)
+                    .disabled(model.isModalActive)
+            }
+        case let bucket?:
+            BucketContextMenu(model: model, bucket: bucket)
+                .disabled(model.isModalActive)
+        case nil:
+            Button(L10n.string("menu.noGroupTarget")) {}
+                .disabled(true)
+        }
     }
 }

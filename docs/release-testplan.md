@@ -1,0 +1,93 @@
+# Release test plan
+
+Manual checks a release candidate must pass before it is published. Automated coverage (`node .claude/verify.js`:
+`StellwerkCoreTests`, `StellwerkAppTests`, contrast, localization and source scans) is a precondition, not listed here.
+Details and history of each check: [m0-spike.md](m0-spike.md) (M1-M6 manual check tables).
+
+Run against the notarized ZIP from `tools/release.sh --notarize`, unpacked from a quarantined download, with every
+other Stellwerk bundle unregistered (`lsregister -u`). Record date, macOS, Claude Code and git version.
+
+Status legend: **ran/ok**, **ran/failed**, **not checkable** (with the reason), **not run** (last result named).
+
+## Release gate
+
+Ticked only when the run on the final release build covered the section (status per check in the tables below).
+
+- [ ] Distribution and system integration checks ran on the notarized release ZIP
+- [ ] M1-M6 checks ran or are listed as not run with their last result
+- [ ] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
+- [ ] README install sentence matches the release (Developer ID signed and notarized)
+
+## Last run
+
+2026-12-07, notarized test builds 0.1.0 (1) and 0.1.1 (2), macOS 27.2.1, Claude Code 2.1.339, git 2.55.0.
+The final release build with the public source URL has not been made yet.
+
+## Distribution and system integration
+
+| Check | Status |
+|---|---|
+| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok |
+| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok |
+| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok |
+| No `DYLD_*` variables in the environment of the `claude` children | ran/ok |
+| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok |
+| Usage limit: `StopFailure` with `rate_limit` arrives, row shows the limit status and reset time | not checkable (no limit hit) |
+
+## One session (M1)
+
+| Check | Status |
+|---|---|
+| Claude Code TUI usable in the embedded terminal (typing, dialogs, colours), trust dialog answered in the terminal | not run (ok 2026-12-06) |
+| Status done -> running -> waiting (permission) -> running -> done | ran/ok (running and done); full cycle ok 2026-12-06 |
+| Header: tokens, cost, session and week limit with reset time; user's own status line still renders | ran/ok |
+| Esc on a permission dialog: waiting -> done | not run (ok 2026-12-06) |
+| `/clear` then a prompt; `/exit` shows "New Session"; `kill -KILL` of `claude` shows error | not run (ok 2026-12-06) |
+
+## Many sessions (M2)
+
+| Check | Status |
+|---|---|
+| A session dropped on a terminal types nothing; in side by side it becomes a column | not run (ok 2026-12-06) |
+| Ctrl+Tab and F2 with a focused terminal; dividers usable; terminals render after switching arrangements | not run (ok 2026-12-06) |
+| 8 busy sessions side by side | not run (ok 2026-12-06) |
+| Claude Code's title becomes the session name | not run (ok 2026-12-06) |
+
+## Projects and settings (M3)
+
+| Check | Status |
+|---|---|
+| Start screen, main folder, detected groups, Rescan, manual groups | not run (ok 2026-12-07) |
+| New project (Cmd+O), plus menu with known projects, independent session (Cmd+N) | not run (ok 2026-12-07) |
+| Cmd+O, Cmd+N, Cmd+, with a focused terminal; disabled while a sheet is open | not run (ok 2026-12-07) |
+| Restart keeps settings, main folder, known projects and groups | not run (ok 2026-12-07) |
+| macOS privacy prompts only on a deliberate access to a protected folder | not run (ok 2026-12-07) |
+
+## Attention (M4)
+
+| Check | Status |
+|---|---|
+| Done notification in the background | ran/ok |
+| Waiting notification removed after answering; click opens the session; switched-off kind silent; sound switch | not run (ok 2026-12-07) |
+| Dock badge counts waiting sessions | not run (ok 2026-12-07) |
+| Waiting list: order, reason, Open, rail count, zero state | not run (ok 2026-12-07) |
+| Pause during a turn, Don't pause, Resume; Pause all / Resume all | not run (ok 2026-12-07) |
+| No keystroke typed by Stellwerk | not run (ok 2026-12-07) |
+
+## History and changes (M5)
+
+| Check | Status |
+|---|---|
+| Restore open sessions after a restart | ran/ok (sessions resumed with `--resume`) |
+| History: closed session listed with its last line, Resume continues the conversation | not run (ok 2026-12-07) |
+| Restore offer after a force quit; Select... and Discard | not run (ok 2026-12-07) |
+| Changes view: header totals, Cmd+D, since session start and since last commit | not run (ok 2026-12-07) |
+| Same-folder warning with two sessions; create own worktree | not run (ok 2026-12-07) |
+
+## Release readiness (M6)
+
+| Check | Status |
+|---|---|
+| German UI read with the app in German: one term per concept, nothing left in English, plurals, no truncation | ran/ok |
+| VoiceOver walk over all screens | not run (moved to the roadmap backlog) |
+| Full Keyboard Access walk incl. Cmd+L / Cmd+Return out of and into the terminal | not run (moved to the roadmap backlog) |

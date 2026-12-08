@@ -92,11 +92,16 @@ struct SegmentedControl<Option: Hashable>: View {
     }
 }
 
+/// Hidden from VoiceOver: every place that shows a dot also names the status in text or in its label.
 struct StatusDot: View {
     let style: StatusPresentation.DotStyle
     let color: Color
 
     var body: some View {
+        shape.accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var shape: some View {
         switch style {
         case .filled:
             Circle().fill(color).frame(width: 10, height: 10)
@@ -141,6 +146,7 @@ struct NoticeBar<Actions: View>: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle")
                 .foregroundStyle(Theme.waiting)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.system(size: 13))
                 .frame(maxWidth: .infinity, alignment: .leading)

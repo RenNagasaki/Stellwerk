@@ -211,13 +211,33 @@ private struct OverviewCard: View {
     var body: some View {
         let category = StatusCategory(summary.status)
         let selected = model.selectedToken == summary.token
+        Button {
+            model.open(summary.token)
+        } label: {
+            card(category: category, selected: selected)
+        }
+        .buttonStyle(.plain)
+        .contextMenu { SessionContextMenu(model: model, token: summary.token) }
+        .sessionDraggable(summary.token, name: summary.name)
+        .help(summary.lastActivity.map(StatusPresentation.activityText) ?? summary.name)
+        .accessibilityLabel(AccessibilityText.sessionRow(
+            summary,
+            projectLabel: projectLabel,
+            tokens: model.visibleUsage(of: summary).tokens,
+            hasConflict: false
+        ))
+        .accessibilityValue(summary.lastActivity.map(StatusPresentation.activityText) ?? "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func card(category: StatusCategory, selected: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(summary.name)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(model.visibleUsage(of: summary).tokens.map(HeaderMetrics.tokens) ?? "")
+                Text(model.visibleUsage(of: summary).tokens.map { MetricsFormat.tokens($0, locale: .current) } ?? "")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)
             }
@@ -255,12 +275,5 @@ private struct OverviewCard: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? Theme.accent : Theme.border, lineWidth: 1))
         .contentShape(Rectangle())
-        .onTapGesture { model.open(summary.token) }
-        .contextMenu { SessionContextMenu(model: model, token: summary.token) }
-        .sessionDraggable(summary.token, name: summary.name)
-        .help(summary.lastActivity.map(StatusPresentation.activityText) ?? summary.name)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { model.open(summary.token) }
     }
 }

@@ -20,9 +20,13 @@ struct TabsView: View {
             SessionNoticeBars(model: model, token: session.token)
             TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
             if let terminalView = session.terminalView {
+                let summary = model.summary(of: session)
                 TerminalHost(
                     terminalView: terminalView,
                     mayTakeFocus: !model.sidebarHoldsFocus,
+                    focusRequest: model.terminalFocusRequest,
+                    label: AccessibilityText.terminal(name: summary.name),
+                    value: StatusPresentation(summary: summary, now: model.now, timeZone: model.zone).label,
                     onActivate: { model.terminalActivated(session.token) }
                 )
                     .id("\(session.token)-\(session.launchGeneration)")
@@ -105,17 +109,17 @@ private struct SessionHeader: View {
         }
     }
 
-    /// "Group / project · since 42 min · 184k Tokens · ≈ $2.41"
+    /// "Group / project · since 42 min · 184k tokens · ≈ $2.41"
     private func detailLine(_ summary: SessionSummary) -> String {
         let group = model.title(of: model.bucket(of: summary.token))
         let project = model.projectLabel(of: summary, labels: model.projectLabels)
         let usage = model.visibleUsage(of: summary)
         var parts = ["\(group) / \(project)", L10n.format("header.since", StatusPresentation.duration(from: session.startedAt, to: now))]
         if let tokens = usage.tokens {
-            parts.append(L10n.format("header.tokens", HeaderMetrics.tokens(tokens)))
+            parts.append(L10n.plural("header.tokens", tokens, MetricsFormat.tokens(tokens, locale: .current)))
         }
         if let cost = usage.cost {
-            parts.append(HeaderMetrics.cost(cost))
+            parts.append(MetricsFormat.cost(cost, locale: .current))
         }
         return parts.joined(separator: " \u{00B7} ")
     }
@@ -153,6 +157,8 @@ private struct TabBar: View {
                     .buttonStyle(.plain)
                     .contextMenu { SessionContextMenu(model: model, token: session.token) }
                     .sessionDraggable(session.token, name: model.displayName(of: session))
+                    .accessibilityLabel(model.displayName(of: session))
+                    .accessibilityValue(StatusPresentation.shortLabel(model.summary(of: session)))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }

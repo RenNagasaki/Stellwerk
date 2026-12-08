@@ -1,5 +1,5 @@
 # Stellwerk documentation
-As of: 2026-12-07
+As of: 2026-12-08
 
 Documentation lives in the repo and is derived from the code. When code and docs disagree, the code wins and the docs are fixed.
 
@@ -7,8 +7,9 @@ Documentation lives in the repo and is derived from the code. When code and docs
 
 | Document | Content |
 |---|---|
-| [ROADMAP.md](ROADMAP.md) | Milestones M0-M6 |
+| [ROADMAP.md](ROADMAP.md) | Milestones M0-M7 |
 | [m0-spike.md](m0-spike.md) | Signals Claude Code provides (hooks, status line, CLI flags) and the resulting design |
+| [release-testplan.md](release-testplan.md) | Manual checks a release candidate must pass, with the last run |
 | [design/](design/) | UI design, 11 screens (sources of the design canvas, see below) |
 
 ## Design screens
@@ -83,7 +84,10 @@ payload to the app and always exits 0 silently; `statusline` forwards the status
 status line.
 
 **Bundle** (`tools/make-app.sh`, `Support/`): `Stellwerk.app` with the helper, `Info.plist` (also embedded in the
-binary) and the `en`/`de` string files.
+binary), the `en`/`de` string files and `InfoPlist.strings`, `LICENSE.md` and `THIRD_PARTY_NOTICES.md` (built from
+`tools/third-party/`). Ad hoc signed by default; with `STELLWERK_SIGN_IDENTITY` signed with a Developer ID and the
+hardened runtime. **Release** (`tools/release.sh`): signed ZIP in `dist/`, optionally notarized, stapled and checked
+with `spctl`, plus a record of commit and tree hash.
 
 ## Data flows
 
@@ -104,7 +108,7 @@ binary) and the `en`/`de` string files.
    tool input itself is dropped); `AppModel` routes it by token to the session, whose `SessionRouter` feeds the
    `SessionStatusTracker`. It drops stale messages and derives the status, the last activity and `statusSince`.
 4. Each status line refresh sends its JSON; `StatusLineSnapshot` yields tokens, cost and limits, shown through
-   `HeaderMetrics`. The wrapper then runs the user's effective status line.
+   `MetricsFormat` (app, by locale). The wrapper then runs the user's effective status line.
 5. One shared `claude agents --json` call per tick serves all sessions (catches Esc and rejected permissions,
    which fire no hook): interval 2 s / 5 s / none by `ActivitySchedule`, results matched by pid through
    `ActivityDispatch`. The PTY exit ends the session; Stop requests the stop first, so it ends as done.
@@ -145,7 +149,7 @@ binary) and the `en`/`de` string files.
 | Status line parsing (tokens, cost, limits) | `Sources/StellwerkCore/StatusLineSnapshot.swift` |
 | Subscribed hook events | `Sources/StellwerkCore/SubscribedHookEvents.swift` |
 | Status rules, routing, exit mapping | `Sources/StellwerkCore/Status/` |
-| Header formatting | `Sources/StellwerkCore/Status/HeaderMetrics.swift` |
+| Tokens, cost, percent and reset time by locale | `Sources/StellwerkApp/MetricsFormat.swift` |
 | Wire format, socket server and client, envelope | `Sources/StellwerkCore/Bridge/` |
 | Settings file and effective user settings | `Sources/StellwerkCore/Bridge/SessionSettings.swift`, `Sources/StellwerkCore/Bridge/EffectiveSettings.swift` |
 | Login environment, launch command, activity probe, schedule and dispatch, terminal title | `Sources/StellwerkCore/Launch/` |
@@ -171,6 +175,43 @@ binary) and the `en`/`de` string files.
 | Archive model, history screen, restore | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift` |
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
-| Bundle script and Info.plist | `tools/make-app.sh`, `Support/Info.plist` |
+| Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
+| Reduce motion, accessibility texts | `Sources/StellwerkApp/Motion.swift`, `Sources/StellwerkApp/AccessibilityText.swift` |
 | Tests | `Tests/StellwerkCoreTests/` (core), `Tests/StellwerkAppTests/` (app model and end to end with a stub `claude`) |
 | Check command | `.claude/verify.js` |
+
+## Localization
+
+- App languages: English (development language) and German. UI text comes only from `L10n` in
+  `Sources/StellwerkApp/L10n.swift` with literal keys; `StellwerkCore` returns typed values and never user text.
+- Count-dependent text is a plural in `Localizable.stringsdict` (`L10n.plural`, forms `one` and `other`, count as
+  `%ld`; further arguments start at `%2$@`, as in `header.tokens`). An integer
+  specifier in `Localizable.strings` is allowed only for the non-count keys listed in `LocalizationTests`.
+- Strings follow the app language; dates, times and numbers follow `Locale.current` through
+  `Sources/StellwerkApp/MetricsFormat.swift` (tokens, cost in USD, percent, reset time) and
+  `HistoryPresentation` (day headers, times). Both take the locale and time zone as parameters.
+- `InfoPlist.strings` localizes the exported type description; the English description is the key.
+- Kept as is: symbols and numbers (`+12`, the minus sign, the middle dot separator), user, project and session
+  names, paths, git and Claude Code output.
+- German style: informal "du", typographic quotes („Name“), an ellipsis with a space before it ("Umbenennen …"),
+  status words in lower case ("läuft", "wartet", "fertig", "pausiert").
+
+| Concept | English | German |
+|---|---|---|
+| session | session | Sitzung |
+| group | group | Gruppe |
+| project | project | Projekt |
+| history | history | Verlauf |
+| changes | changes | Änderungen |
+| worktree | worktree | Worktree (der) |
+| limit | limit, usage limit | Limit, Nutzungslimit |
+| 5-hour limit window | 5 hours | 5 Std. |
+| pause | pause, paused | pausieren, pausiert |
+| resume | resume | fortsetzen |
+| waiting | waiting | wartet |
+| done | done | fertig |
+| error | error | Fehler |
+| independent session | independent session | unabhängige Sitzung |
+| ungrouped, no group | Ungrouped, No group | Ohne Gruppe |
+| turn | turn | Antwort |
+| notification | notification | Mitteilung (as in the macOS settings) |

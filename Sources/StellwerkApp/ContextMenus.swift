@@ -135,10 +135,12 @@ enum ContextMenuItem: Equatable {
     }
 }
 
-/// Session menu of sidebar rows, rail buttons, tabs, pane headers and overview cards.
+/// Session menu of sidebar rows, rail buttons, tabs, pane headers and overview cards. In the menu bar it acts on
+/// the selected session and leaves out View Changes, which has its own item there.
 struct SessionContextMenu: View {
     let model: AppModel
     let token: String
+    var inMenuBar = false
 
     var body: some View {
         ForEach(Array(ContextMenuItem.session(token, in: model).enumerated()), id: \.offset) { _, item in
@@ -158,8 +160,10 @@ struct SessionContextMenu: View {
             case .openBeside:
                 Button(L10n.string("menu.openBeside")) { model.openAsColumnBeside(token) }
             case let .viewChanges(enabled):
-                Button(L10n.string("menu.viewChanges")) { model.openChanges(token) }
-                    .disabled(!enabled)
+                if !inMenuBar {
+                    Button(L10n.string("menu.viewChanges")) { model.openChanges(token) }
+                        .disabled(!enabled)
+                }
             case let .moveToWorktree(availability):
                 Button {
                     model.openMoveToWorktree(token)

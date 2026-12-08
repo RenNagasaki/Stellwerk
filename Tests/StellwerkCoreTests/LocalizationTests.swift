@@ -106,16 +106,156 @@ struct LocalizationTests {
         #expect(Set(german.keys).subtracting(english.keys).sorted() == [])
     }
 
+    /// Plurals whose forms do not print the count as `%ld`: the count shown already formatted as argument 2
+    /// (`%2$@ tokens`), or only the grammar depends on it.
+    private static let pluralsWithOtherSpecifiers: [String: [String]] = [
+        "header.tokens": ["@"],
+        "notification.limit.resumes": ["@"],
+        "notification.limit.manual": [],
+    ]
+
     @Test func everyPluralHasBothFormsWithOneCountSpecifier() throws {
         for language in Self.languages {
             for (key, forms) in try Self.plurals(language) {
                 for form in ["one", "other"] {
                     let value = forms[form] ?? ""
                     #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(language) \(key) \(form)")
-                    #expect(Self.specifiers(value) == ["ld"], "\(language) \(key) \(form)")
+                    if let expected = Self.pluralsWithOtherSpecifiers[key] {
+                        #expect(Self.specifiers(value) == expected, "\(language) \(key) \(form)")
+                        #expect(!value.contains("%@") && !value.contains("%1$"), "\(language) \(key) \(form)")
+                    } else {
+                        #expect(Self.specifiers(value) == ["ld"], "\(language) \(key) \(form)")
+                    }
                 }
             }
         }
+    }
+
+    /// Keys whose integer is not a count, so no plural form depends on it.
+    private static let integerSpecifierAllowlist: [String: String] = [
+        "group.defaultNameNumbered": "a number that tells default group names apart",
+        "status.error.exited": "a process exit code",
+        "status.error.signal": "a signal number",
+        "split.page": "page position and page total in \"2 / 5\", no word to inflect",
+        "history.runningElsewhere": "a process id",
+    ]
+
+    @Test func integerSpecifiersOnlyInAllowlistedNonCountStrings() throws {
+        let integer = try NSRegularExpression(pattern: #"%(?:\d+\$)?l{0,2}[dDiuUxXoO]"#)
+        for language in Self.languages {
+            let offending = try Self.strings(language).filter { _, value in
+                integer.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+            }
+            #expect(Set(offending.keys).subtracting(Self.integerSpecifierAllowlist.keys).sorted() == [], "\(language)")
+        }
+        let english = try Self.strings("en")
+        #expect(Self.integerSpecifierAllowlist.keys.filter { english[$0] == nil }.sorted() == [])
+    }
+
+    /// Calls whose string literal argument is shown to the user as is.
+    private static let userTextCalls = [
+        "Text(\"", "Button(\"", "Label(\"", ".help(\"", "Toggle(\"", "Picker(\"", "Menu(\"",
+        "messageText = \"", "informativeText = \"", "title: \"", ".accessibilityLabel(\"",
+        ".accessibilityValue(\"", ".accessibilityHint(\"", "prompt = \"", "message = \"",
+    ]
+
+    /// The literal text of a Swift string literal starting after its opening quote, without interpolations and
+    /// escapes, so `"+\(count)"` and `"\u{2212}"` count as symbols.
+    static func literalText(_ source: Substring) -> String {
+        var text = ""
+        var index = source.startIndex
+        while index < source.endIndex {
+            let character = source[index]
+            if character == "\"" { break }
+            if character == "\\" {
+                let next = source.index(after: index)
+                guard next < source.endIndex else { break }
+                if source[next] == "(" {
+                    var depth = 0
+                    var cursor = next
+                    while cursor < source.endIndex {
+                        if source[cursor] == "(" { depth += 1 }
+                        if source[cursor] == ")" { depth -= 1; if depth == 0 { break } }
+                        cursor = source.index(after: cursor)
+                    }
+                    index = cursor < source.endIndex ? source.index(after: cursor) : cursor
+                    continue
+                }
+                if source[next] == "u", let close = source[next...].firstIndex(of: "}") {
+                    index = source.index(after: close)
+                    continue
+                }
+                index = source.index(after: next)
+                continue
+            }
+            text.append(character)
+            index = source.index(after: index)
+        }
+        return text
+    }
+
+    /// Literals of user-text calls that contain a letter, as "file: literal".
+    static func userTextLiterals(in text: String, file: String) -> [String] {
+        var hits: [String] = []
+        for call in userTextCalls {
+            var searchStart = text.startIndex
+            while let range = text.range(of: call, range: searchStart..<text.endIndex) {
+                let literal = literalText(text[range.upperBound...])
+                if literal.contains(where: \.isLetter) {
+                    hits.append("\(file): \(literal)")
+                }
+                searchStart = range.upperBound
+            }
+        }
+        return hits
+    }
+
+    private static func swiftSources(_ folder: String) throws -> [(name: String, text: String)] {
+        let url = root.appendingPathComponent(folder)
+        let files = try #require(FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil))
+        var result: [(String, String)] = []
+        for case let file as URL in files where file.pathExtension == "swift" {
+            result.append((file.lastPathComponent, try String(contentsOf: file, encoding: .utf8)))
+        }
+        return result
+    }
+
+    @Test func literalTextDropsInterpolationsAndEscapes() {
+        #expect(Self.literalText(#"+\(totals.added)").foregroundStyle"#) == "+")
+        #expect(Self.literalText(#"\u{2212}\(file.map { "\($0)" })")"#) == "")
+        #expect(Self.literalText(#"Stop \(name)")"#) == "Stop ")
+        #expect(Self.userTextLiterals(in: #"Text("+\(n)") Button("Save") .help("\u{2318}1")"#, file: "A") == ["A: Save"])
+        #expect(Self.userTextLiterals(in: #"alert.messageText = "Quit?""#, file: "B") == ["B: Quit?"])
+    }
+
+    @Test func appSourcesShowNoLiteralUserText() throws {
+        var hits: [String] = []
+        for source in try Self.swiftSources("Sources/StellwerkApp") {
+            hits += Self.userTextLiterals(in: source.text, file: source.name)
+        }
+        #expect(hits == [])
+    }
+
+    @Test func coreNeverLocalizes() throws {
+        let hits = try Self.swiftSources("Sources/StellwerkCore")
+            .filter { $0.text.contains("NSLocalizedString") || $0.text.contains("String(localized:") }
+            .map(\.name)
+        #expect(hits == [])
+    }
+
+    @Test func infoPlistStringsLocalizeTheExportedTypeDescription() throws {
+        let info = try #require(
+            try PropertyListSerialization.propertyList(
+                from: Data(contentsOf: Self.root.appendingPathComponent("Support/Info.plist")), format: nil
+            ) as? [String: Any]
+        )
+        let types = try #require(info["UTExportedTypeDeclarations"] as? [[String: Any]])
+        let description = try #require(types.first?["UTTypeDescription"] as? String)
+        #expect(description == "Stellwerk session")
+        let english = try #require(try Self.plist("en", "InfoPlist.strings") as? [String: String])
+        let german = try #require(try Self.plist("de", "InfoPlist.strings") as? [String: String])
+        #expect(english == [description: "Stellwerk session"])
+        #expect(german == [description: "Stellwerk-Sitzung"])
     }
 
     @Test func everyPluralKeyUsedInTheAppExistsAndNoneIsUnused() throws {

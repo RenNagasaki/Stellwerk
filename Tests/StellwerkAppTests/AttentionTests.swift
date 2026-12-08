@@ -208,7 +208,7 @@ struct AttentionTests {
             #expect(h.notifier.delivered(id: "limit") == [AttentionNotification(
                 id: "limit",
                 title: L10n.plural("notification.limit.title", 2),
-                body: L10n.string("notification.limit.manual"),
+                body: L10n.plural("notification.limit.manual", 2),
                 sound: true,
                 token: nil,
                 category: nil
@@ -220,8 +220,9 @@ struct AttentionTests {
             #expect(h.notifier.delivered(id: "limit").last == AttentionNotification(
                 id: "limit",
                 title: L10n.plural("notification.limit.title", 2),
-                body: L10n.format(
+                body: L10n.plural(
                     "notification.limit.resumes",
+                    2,
                     StatusPresentation.time(resumeAt, now: h.clock.now, timeZone: h.timeZone)
                 ),
                 sound: true,

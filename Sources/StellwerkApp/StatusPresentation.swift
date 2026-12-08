@@ -23,7 +23,7 @@ struct StatusPresentation {
     }
 
     /// Times are shown in `timeZone` (the app model's zone).
-    init(summary: SessionSummary, now: Date, timeZone: TimeZone) {
+    init(summary: SessionSummary, now: Date, timeZone: TimeZone, locale: Locale = .current) {
         let status = summary.status
         let category = StatusCategory(status)
         color = Self.color(category)
@@ -48,9 +48,9 @@ struct StatusPresentation {
         case .limit:
             switch Self.limitLabel(summary, now: now) {
             case let .resumes(date)?:
-                base = L10n.format("status.limit.resumes", Self.time(date, now: now, timeZone: timeZone))
+                base = L10n.format("status.limit.resumes", Self.time(date, now: now, timeZone: timeZone, locale: locale))
             case let .resets(date)?:
-                base = L10n.format("status.limit.resets", Self.time(date, now: now, timeZone: timeZone))
+                base = L10n.format("status.limit.resets", Self.time(date, now: now, timeZone: timeZone, locale: locale))
             case .plain?, nil:
                 base = L10n.string("status.limit")
             }
@@ -69,9 +69,9 @@ struct StatusPresentation {
         return .plain
     }
 
-    /// "14:05" today, else weekday and time.
-    static func time(_ date: Date, now: Date, timeZone: TimeZone) -> String {
-        HeaderMetrics.resetTime(date, now: now, locale: .current, timeZone: timeZone)
+    /// The short time today ("14:05", "2:05 PM"), else weekday and time.
+    static func time(_ date: Date, now: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        MetricsFormat.resetTime(date, now: now, locale: locale, timeZone: timeZone)
     }
 
     static func color(_ category: StatusCategory) -> Color {

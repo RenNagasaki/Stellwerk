@@ -132,7 +132,7 @@ logged through a `--settings` file; `claude agents --json` polled every ~0.27 s;
 | Status line of a resumed launch | `rate_limits` is missing until the first API response of that launch, then present as before. | status line log |
 | A `Stop` hook that returns `{"decision":"block"}` once | Two `Stop` events per turn (`stop_hook_active` false, then true); the continuation is text only and fires **no hook** in between; the second `Stop` came 1.5-1.8 s after the first. `claude agents --json` reports `busy` through the whole continuation and `idle` only after the second `Stop`. So a pause must not end the process on the first `Stop` plus a fixed delay: it waits for an `idle` probe result that arrives after the last hook. | event log, probe samples |
 | Notifications for an ad hoc signed bundle (`UNUserNotificationCenter`) | Inside a temp folder (`$TMPDIR`): refused at once without a prompt ("Notifications are not allowed for this application"). The same bundle in a normal folder: the system asks, after "Allow" the banner shows; after re-signing a rebuild whose source change was only a comment the permission stayed (`authorized`, no new prompt). Whether a rebuild with a changed binary keeps it is not confirmed. | probe app log, developer confirmed prompt and banner |
-| Usage limit (`StopFailure` `rate_limit`, status line during a turn that hits the limit) | **Not checkable** without hitting a limit (M6 task). | - |
+| Usage limit (`StopFailure` `rate_limit`, status line during a turn that hits the limit) | **Not checkable** without hitting a limit (roadmap backlog). | - |
 | Dialog before a resume prompt of a very long session | **Not checkable** cheaply (needs a session above the context threshold); the auto resume launch shows any such dialog in the terminal and the user answers it. | - |
 
 ## M5 T0 (2026-12-07)
@@ -294,8 +294,8 @@ Bundled app (`tools/make-app.sh`), run by the developer. The rest is covered by 
 | Pause during a real turn ("pausing after this turn", then paused), Don't pause, pause while idle, Resume with history, Pause all / Resume all | ok |
 | Resume after `/exit` and after a killed process; `/clear` without prompt then `/exit` -> Restart | ok |
 | No keystroke typed by Stellwerk | ok |
-| Usage limit | not checkable without a real limit (M6 task); covered by app tests with status line fixtures |
-| Notification permission after a rebuild with a changed binary | not run (accepted); re-check with the signed build (M6) |
+| Usage limit | not checkable without a real limit (roadmap backlog); covered by app tests with status line fixtures |
+| Notification permission after a rebuild with a changed binary | ok with the Developer ID build: kept across the update from 0.1.0 (1) to 0.1.1 (2), no new prompt (M6 manual checks, 5b) |
 
 ## M5 manual checks (2026-12-07)
 
@@ -311,3 +311,29 @@ by `StellwerkCoreTests` and `StellwerkAppTests`.
 | Changes of a real session in a repo: header totals, Cmd+D, since session start and since last commit, Open in editor | ok |
 | Two real sessions writing in one repo: the warning bar in both and the sidebar mark only after both wrote; dismiss hides it | ok (throwaway repo) |
 | Create own worktree: `<repo>.worktrees/<name>` on `stellwerk/<name>`, the session continues there with its conversation, new baseline, warning gone | ok (no trust dialog) |
+
+## M6 manual checks (2026-12-07)
+
+Developer ID signed and notarized test builds (`tools/release.sh --notarize --test-build`) on macOS 27.2.1 with
+Claude Code 2.1.339 and git 2.55.0, run by the developer. Before the first start every other Stellwerk bundle was
+unregistered (`lsregister -u`) and Stellwerk's entry was removed in System Settings > Notifications; all notification
+kinds were on in Stellwerk's settings.
+
+| Build | Version | Commit | Tree |
+|---|---|---|---|
+| N | 0.1.0 (1) | `71cae226423b7c291a6ba98e0bcb00c20a00fefd` | `c6d488610a921a8a51e2336560743dceee4a1f27` |
+| N+1 | 0.1.1 (2) | `71a04481bb39651e820bc5c9176ccb83ec87a5e1` | `069e933592eb3bff6f07cb1b1852bff1dfc46008` |
+
+Both: notarization Accepted, ticket stapled, `stapler validate` ok, `spctl -a -t exec -vv` says
+`source=Notarized Developer ID`. The main executables of N and N+1 differ (`shasum -a 256`).
+
+| Check | Result |
+|---|---|
+| 5a: ZIP with the quarantine attribute, unpacked by a Finder double click | ok: app, main executable and `Contents/Helpers/stellwerk-bridge` carry `com.apple.quarantine` |
+| 5a: first start from the download folder | ok: Gatekeeper dialog, app ran translocated (`AppTranslocation/...`), notification prompt shown and allowed; hooks, status line and a done notification work; open sessions restored with `--resume` |
+| 5a: `DYLD_*` in the environment of the `claude` children | none (environment of every child read with `ps eww`) |
+| 5a: moved to Applications, started | ok: no Gatekeeper dialog, no notification prompt, runs from `/Applications`; hooks and status line work, no `DYLD_*` in the children |
+| 5b: N+1 unpacked the same way, replaced the app in Applications, started | ok: Gatekeeper dialog once for the new quarantined copy, no notification prompt, permission kept, done notification delivered; sessions, hooks and status line work |
+| 5c: usage limit (`StopFailure` with `rate_limit`, row shows limit status and reset time) | not checkable: no 5-hour or weekly limit was hit before the merge; covered by app tests with status line fixtures |
+| German UI read with the app in German | ok (developer confirmed the terminology) |
+| VoiceOver and Full Keyboard Access walks | not run: moved to the roadmap backlog by developer decision; labels, keyboard paths and contrast are covered by tests |

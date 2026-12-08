@@ -97,6 +97,7 @@ private struct PlusMenuAction: View {
                     .foregroundStyle(Theme.accent)
                     .frame(width: 28, height: 28)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Theme.surface))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
                     Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.secondaryText).lineLimit(1)
@@ -120,6 +121,22 @@ private struct PlusMenuProjectRow: View {
     let dismiss: () -> Void
 
     var body: some View {
+        HStack(spacing: 0) {
+            row
+            if project.isMissing {
+                Button {
+                    model.removeKnownProject(path: project.path)
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(IconButtonStyle())
+                .help(L10n.string("plusMenu.remove"))
+                .accessibilityLabel(L10n.string("plusMenu.remove"))
+            }
+        }
+    }
+
+    private var row: some View {
         Button {
             guard !project.isMissing else { return }
             dismiss()
@@ -129,6 +146,7 @@ private struct PlusMenuProjectRow: View {
                 Image(systemName: "folder")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondaryText)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(project.label)
                         .font(.system(size: 13, weight: .medium, design: .monospaced))
@@ -148,7 +166,6 @@ private struct PlusMenuProjectRow: View {
         .buttonStyle(PlusMenuRowStyle())
         // A missing project stays enabled so its "Remove from list" context menu still opens.
         .disabled(!model.canStartSession)
-        .opacity(project.isMissing ? 0.5 : 1)
         .help(PathDisplay.abbreviate(project.path, home: model.homeDirectory.path))
         .contextMenu {
             Button(L10n.string("plusMenu.remove")) { model.removeKnownProject(path: project.path) }

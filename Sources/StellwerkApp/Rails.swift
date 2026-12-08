@@ -49,6 +49,7 @@ struct SessionRail: View {
             .buttonStyle(IconButtonStyle(selected: model.mainScreen == .history))
             .help(L10n.string("sidebar.history"))
             .accessibilityLabel(L10n.string("sidebar.history"))
+            .accessibilityAddTraits(model.mainScreen == .history ? .isSelected : [])
 
             if let limits = model.accountLimits {
                 CompactLimitIndicator(snapshot: limits)
@@ -79,6 +80,7 @@ private struct RailSessionButton: View {
         .sessionDraggable(summary.token, name: summary.name)
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

@@ -31,28 +31,32 @@ struct SessionSidebar: View {
             .padding(.horizontal, 8)
             .padding(.bottom, 8)
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if model.sessions.isEmpty {
-                        SidebarHint(text: L10n.string("sidebar.empty"), systemImage: "apple.terminal")
-                    } else if searching && sections.allSatisfy(\.sessions.isEmpty) {
-                        SidebarHint(text: L10n.string("sidebar.noMatch"))
-                    }
-                    ForEach(sections) { section in
-                        SectionHeader(model: model, section: section, focus: $focus)
-                        ForEach(section.sessions) { summary in
-                            SessionRow(
-                                model: model,
-                                summary: summary,
-                                projectLabel: model.projectLabel(of: summary, labels: labels),
-                                selected: summary.token == model.selectedToken,
-                                focus: $focus
-                            )
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if model.sessions.isEmpty {
+                            SidebarHint(text: L10n.string("sidebar.empty"), systemImage: "apple.terminal")
+                        } else if searching && sections.allSatisfy(\.sessions.isEmpty) {
+                            SidebarHint(text: L10n.string("sidebar.noMatch"))
+                        }
+                        ForEach(sections) { section in
+                            SectionHeader(model: model, section: section, focus: $focus)
+                            ForEach(section.sessions) { summary in
+                                SessionRow(
+                                    model: model,
+                                    summary: summary,
+                                    projectLabel: model.projectLabel(of: summary, labels: labels),
+                                    selected: summary.token == model.selectedToken,
+                                    focus: $focus
+                                )
+                            }
                         }
                     }
                 }
+                .scrollIndicators(.automatic)
+                .onAppear { takeSessionListFocusRequest(proxy) }
+                .onChange(of: model.sessionListFocusRequested) { takeSessionListFocusRequest(proxy) }
             }
-            .scrollIndicators(.automatic)
 
             Button {
                 model.addGroup()
@@ -90,8 +94,22 @@ struct SessionSidebar: View {
         .background(Theme.sidebar)
         .onAppear(perform: takeSearchFocusRequest)
         .onChange(of: model.searchFocusRequested) { takeSearchFocusRequest() }
-        .onChange(of: focus) { model.sidebarHoldsFocus = focus != nil }
-        .onDisappear { model.sidebarHoldsFocus = false }
+        .onChange(of: focus) {
+            model.sidebarHoldsFocus = focus != nil
+            if case let .group(id)? = focus {
+                model.focusedGroup = id
+            } else {
+                model.focusedGroup = nil
+            }
+        }
+        .onChange(of: model.terminalFocusRequest) {
+            focus = nil
+            searchFocused = false
+        }
+        .onDisappear {
+            model.sidebarHoldsFocus = false
+            model.focusedGroup = nil
+        }
     }
 
     private var header: some View {
@@ -119,6 +137,7 @@ struct SessionSidebar: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Theme.secondaryText)
+                    .accessibilityHidden(true)
                 TextField(
                     L10n.string("sidebar.searchLabel"),
                     text: $model.searchQuery,
@@ -132,7 +151,7 @@ struct SessionSidebar: View {
             .padding(.horizontal, 10)
             .frame(minHeight: 36)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.background))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.inputBorder, lineWidth: 1))
 
             PlusMenuButton(model: model) {
                 Image(systemName: "plus")
@@ -142,6 +161,20 @@ struct SessionSidebar: View {
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 12)
+    }
+
+    /// Focuses the selected row, else the first one; a lazy row is scrolled into view first so it exists.
+    private func takeSessionListFocusRequest(_ proxy: ScrollViewProxy) {
+        guard model.sessionListFocusRequested else { return }
+        model.sessionListFocusRequested = false
+        let visible = model.sections.flatMap(\.sessions).map(\.token)
+        guard let token = model.selectedToken.flatMap({ visible.contains($0) ? $0 : nil }) ?? visible.first else {
+            searchFocused = true
+            return
+        }
+        proxy.scrollTo(token)
+        model.sidebarHoldsFocus = true
+        Task { @MainActor in focus = .session(token) }
     }
 
     private func takeSearchFocusRequest() {

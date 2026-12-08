@@ -1,6 +1,6 @@
 ---
 title: "M6: release readiness (localization, accessibility, README, signed and notarized build, re-checks)"
-status: active
+status: done
 roadmap: German and English localization
 roadmap_reason: 
 claims: [Support/**, Sources/**, Tests/**, tools/**, README.md, docs/m0-spike.md, docs/README.md, docs/ROADMAP.md, docs/release-testplan.md, CLAUDE.md, .claude/verify.js]
@@ -201,6 +201,8 @@ before the final report.
   LocalizationTests green.
 
 ### T5: Notarized release run and manual checks (main session with the developer)
+- Change 2026-12-08 (developer decision): the final notarized run moved to roadmap M7 (after the features planned
+  for the first public release); M6 merges with the manual checks and the notarized test build 0.1.1 (2).
 - Goal: one real notarized release ZIP, the user-path check, the notification permission check across an update, the
   usage limit check, results recorded.
 - Owns: `docs/m0-spike.md`, `docs/release-testplan.md`, `Support/Info.plist` (version fields only),
@@ -276,15 +278,14 @@ before the final report.
 - `CLAUDE.md`: commands (`tools/release.sh`, signing variables, notices), conventions (accessibility rules for new
   views, contrast classification, plural and literal scans, `Motion` helper, focus shortcuts), `release-check:
   testplan=docs/release-testplan.md` line, "As of" date; keep under 25k characters.
-- `docs/ROADMAP.md`: tick localization, accessibility, README, signed and notarized build; re-check items only with
+- `docs/ROADMAP.md`: tick localization, accessibility, README (signed and notarized build moved to M7, 2026-12-08); re-check items only with
   a real result. The backlog item for the public mirror is already added.
 
 ## Verification steps
 
 - After each wave: `plan-cli merge-check 2026-12-07-release-readiness` and `VERIFY_LEVEL=quick node .claude/verify.js`
   in the plan worktree, green.
-- Manual by the developer (no agent starts bundles): VoiceOver check and Full Keyboard Access check over the screens
-  listed in the acceptance criteria (including leaving the terminal), German UI read with the app language set to
-  German, T5 (b)-(d).
+- Manual by the developer (no agent starts bundles): German UI read with the app language set to German, T5 (b)-(d).
+  The VoiceOver and Full Keyboard Access walks moved to the roadmap backlog (2026-12-07).
 - Final: green `VERIFY_LEVEL=quick node .claude/verify.js` for exactly the tree that is merged; after the merge one
   full run on `main` (no CI) as `plan-cli` prints it.

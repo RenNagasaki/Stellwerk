@@ -101,6 +101,7 @@ private struct FolderColumn: View {
                                 if index == 0 {
                                     Image(systemName: crumb.title == "~" ? "house" : "externaldrive")
                                         .font(.system(size: 11))
+                                        .accessibilityHidden(true)
                                 }
                                 Text(verbatim: crumb.title)
                             }
@@ -145,6 +146,7 @@ private struct FolderColumn: View {
                         HStack(spacing: 10) {
                             Image(systemName: "chevron.left")
                                 .frame(width: 16)
+                                .accessibilityHidden(true)
                             Text(L10n.format("newProject.back", model.displayName(of: parent)))
                                 .lineLimit(1)
                         }
@@ -222,6 +224,7 @@ private struct FolderRow: View {
                     Image(systemName: "folder")
                         .foregroundStyle(selected ? Theme.accent : Theme.secondaryText)
                         .frame(width: 16)
+                        .accessibilityHidden(true)
                     Text(verbatim: entry.name)
                         .font(.system(size: 13, weight: selected ? .medium : .regular))
                         .foregroundStyle(Theme.text)

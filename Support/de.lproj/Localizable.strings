@@ -1,18 +1,18 @@
 /* Window and menu */
 "app.window.title" = "Stellwerk";
-"menu.sessions" = "Sessions";
-"menu.search" = "Sessions durchsuchen";
-"menu.nextSession" = "Nächste Session";
-"menu.previousSession" = "Vorherige Session";
-"menu.showSessionSidebar" = "Session-Leiste einblenden";
-"menu.hideSessionSidebar" = "Session-Leiste ausblenden";
+"menu.sessions" = "Sitzungen";
+"menu.search" = "Sitzungen durchsuchen";
+"menu.nextSession" = "Nächste Sitzung";
+"menu.previousSession" = "Vorherige Sitzung";
+"menu.showSessionSidebar" = "Sitzungsleiste einblenden";
+"menu.hideSessionSidebar" = "Sitzungsleiste ausblenden";
 "menu.showGroupPanel" = "Gruppenleiste einblenden";
 "menu.hideGroupPanel" = "Gruppenleiste ausblenden";
 
 /* Confirmations */
 "quit.confirm" = "Beenden";
 "common.cancel" = "Abbrechen";
-"stop.title" = "Diese Session stoppen?";
+"stop.title" = "Diese Sitzung stoppen?";
 "stop.message" = "Beim Stoppen wird der Claude-Code-Prozess von „%@“ beendet.";
 "stop.confirm" = "Stoppen";
 "stopGroup.message" = "Beim Stoppen werden ihre Claude-Code-Prozesse beendet.";
@@ -21,17 +21,17 @@
 
 /* Start and empty state */
 "loading.environment" = "Login-Umgebung wird gelesen …";
-"empty.title" = "Starte deine erste Session";
+"empty.title" = "Starte deine erste Sitzung";
 
 /* Left sidebar */
-"sidebar.title" = "Sessions";
-"sidebar.collapse" = "Session-Leiste einklappen (⌘B)";
-"sidebar.expand" = "Session-Leiste ausklappen (⌘B)";
-"sidebar.searchLabel" = "Sessions durchsuchen";
+"sidebar.title" = "Sitzungen";
+"sidebar.collapse" = "Sitzungsleiste einklappen (⌘B)";
+"sidebar.expand" = "Sitzungsleiste ausklappen (⌘B)";
+"sidebar.searchLabel" = "Sitzungen durchsuchen";
 "sidebar.searchPrompt" = "Suchen  ⌘K";
 "sidebar.newGroup" = "Neue Gruppe";
-"sidebar.noMatch" = "Keine Session passt";
-"sidebar.empty" = "Hier erscheinen deine Sessions, sortiert nach Gruppen.";
+"sidebar.noMatch" = "Keine Sitzung passt";
+"sidebar.empty" = "Hier erscheinen deine Sitzungen, sortiert nach Gruppen.";
 "sort.label" = "Sortierung";
 "sort.groups" = "Gruppen";
 "sort.projects" = "Projekte";
@@ -44,17 +44,17 @@
 
 /* Account limits */
 "limits.title" = "Nutzungslimits";
-"limits.session" = "Sitzung";
+"limits.session" = "5 Std.";
 "limits.week" = "Woche";
-"limits.accessibility" = "%1$@: %2$@ verwendet, Reset %3$@";
+"limits.accessibility" = "%1$@: %2$@ verbraucht, wird um %3$@ zurückgesetzt";
 
 /* Arrangements */
 "arrangement.label" = "Anordnung";
 "arrangement.tabs" = "Tabs";
 "arrangement.sideBySide" = "Nebeneinander";
 "arrangement.overview" = "Übersicht";
-"overview.empty" = "Noch keine Sessions. Starte eine mit + oder „Neue unabhängige Session“ (⌘N).";
-"tabs.label" = "Sessions dieser Gruppe";
+"overview.empty" = "Noch keine Sitzungen. Starte eine mit + oder „Neue unabhängige Sitzung“ (⌘N).";
+"tabs.label" = "Sitzungen dieser Gruppe";
 
 /* Right group panel */
 "groupPanel.group" = "Gruppe %@";
@@ -66,12 +66,11 @@
 
 /* Session header */
 "header.since" = "seit %@";
-"header.tokens" = "%@ Tokens";
 "header.stop" = "Stoppen";
 "header.noSignals" = "Keine Signale: Verwaltete Einstellungen oder disableAllHooks verhindern Stellwerks Hooks oder Statuszeile. Der angezeigte Status kann falsch sein.";
 "header.bridgeUnavailable" = "Keine Signale: Die Status-Verbindung ist nicht verfügbar (%@). Der angezeigte Status kann falsch sein.";
-"header.claudeNotFound" = "claude wurde im PATH der Login-Shell nicht gefunden. Installiere Claude Code und starte dann eine neue Session.";
-"header.settingsFailed" = "Die Einstellungsdatei der Session konnte nicht geschrieben werden: %@";
+"header.claudeNotFound" = "claude wurde im PATH der Login-Shell nicht gefunden. Installiere Claude Code und starte dann eine neue Sitzung.";
+"header.settingsFailed" = "Die Einstellungsdatei der Sitzung konnte nicht geschrieben werden: %@";
 
 /* Session status */
 "status.running" = "läuft";
@@ -111,18 +110,18 @@
 "colour.red" = "Rot";
 "colour.violet" = "Violett";
 "colour.grey" = "Grau";
-"rename.sessionTitle" = "Session umbenennen";
+"rename.sessionTitle" = "Sitzung umbenennen";
 "rename.groupTitle" = "Gruppe umbenennen";
 "rename.confirm" = "Umbenennen";
 "rename.field" = "Name";
 "rename.sessionHint" = "Leer lassen, um wieder Claudes Titel oder den Ordnernamen zu zeigen.";
-"close.title" = "Diese Session schließen?";
-"close.message" = "„%@“ läuft noch. Schließen beendet ihren Claude-Code-Prozess und entfernt die Session.";
+"close.title" = "Diese Sitzung schließen?";
+"close.message" = "„%@“ läuft noch. Schließen beendet ihren Claude-Code-Prozess und entfernt die Sitzung.";
 "close.confirm" = "Stoppen und schließen";
 
 /* Side by side */
-"split.empty" = "Keine Session in diesem Layout. Ziehe Sessions aus der Leiste hierher.";
-"split.dragHint" = "Sessions aus der Leiste hierher ziehen";
+"split.empty" = "Keine Sitzung in diesem Layout. Ziehe Sitzungen aus der Leiste hierher.";
+"split.dragHint" = "Sitzungen aus der Leiste hierher ziehen";
 "split.columns" = "Spalten";
 "split.rows" = "Reihen";
 "split.fewerColumns" = "Eine Spalte weniger";
@@ -150,66 +149,66 @@
 "layout.delete" = "Layout löschen …";
 "layout.deleteTitle" = "Layout „%@“ löschen?";
 "layout.deleteConfirm" = "Löschen";
-"layout.deleteMessage" = "Die Sessions bleiben offen.";
+"layout.deleteMessage" = "Die Sitzungen bleiben offen.";
 
 /* Overview */
-"overview.title" = "Alle Sessions";
-"overview.noneWaiting" = "Keine Session wartet.";
+"overview.title" = "Alle Sitzungen";
+"overview.noneWaiting" = "Keine Sitzung wartet.";
 "overview.groupBy" = "Gruppieren nach";
 "overview.byGroup" = "Gruppe";
 "overview.byProject" = "Projekt";
 "overview.byStatus" = "Status";
 "overview.onlyWaiting" = "Nur wartende zeigen";
-"overview.newSession" = "Neue Session";
+"overview.newSession" = "Neue Sitzung";
 "overview.statusFor" = "%1$@ · %2$@";
 
 /* M3: projects, independent sessions, settings */
 "menu.newProject" = "Neues Projekt …";
-"menu.newIndependent" = "Neue unabhängige Session";
+"menu.newIndependent" = "Neue unabhängige Sitzung";
 "menu.settings" = "Einstellungen …";
 "panel.choose" = "Auswählen";
-"panel.projectMessage" = "Wähle den Projektordner für die neue Session.";
+"panel.projectMessage" = "Wähle den Projektordner für die neue Sitzung.";
 "panel.mainFolderMessage" = "Wähle den Hauptordner, in dem deine Projekte liegen.";
-"panel.independentRootMessage" = "Wähle den Ordner für unabhängige Sessions.";
+"panel.independentRootMessage" = "Wähle den Ordner für unabhängige Sitzungen.";
 "project.none" = "ohne Projekt";
-"plusMenu.help" = "Neue Session";
+"plusMenu.help" = "Neue Sitzung";
 "plusMenu.newProject" = "Neues Projekt …";
 "plusMenu.newProjectHint" = "Ordner wählen und Gruppe zuordnen";
-"plusMenu.independent" = "Unabhängige Session";
+"plusMenu.independent" = "Unabhängige Sitzung";
 "plusMenu.independentHint" = "Ohne Projekt, z. B. „Mein Mac macht Probleme“";
 "plusMenu.projects" = "Projekte";
 "plusMenu.projectsOrder" = "zuletzt benutzt zuerst";
 "plusMenu.noGroup" = "ohne Gruppe";
 "plusMenu.folderMissing" = "Ordner fehlt";
 "plusMenu.remove" = "Aus der Liste entfernen";
-"independent.title" = "Unabhängige Session";
+"independent.title" = "Unabhängige Sitzung";
 "independent.nameField" = "Name";
 "independent.namePrompt" = "Name (optional)";
 "independent.hint" = "Startet Claude Code in einem neuen Ordner in %@.";
-"independent.start" = "Session starten";
-"independent.failed" = "Der Session-Ordner konnte in %1$@ nicht angelegt werden: %2$@";
+"independent.start" = "Sitzung starten";
+"independent.failed" = "Der Sitzungsordner konnte in %1$@ nicht angelegt werden: %2$@";
 "newProject.title" = "Neues Projekt";
 "settings.title" = "Einstellungen · Ordner und Gruppen";
-"settings.headerHint" = "Gilt für neue Sessions. Offene Sessions laufen dort weiter, wo sie sind.";
+"settings.headerHint" = "Gilt für neue Sitzungen. Offene Sitzungen laufen dort weiter, wo sie sind.";
 "settings.save" = "Speichern";
 "settings.mainFolder" = "Hauptordner · optional";
 "settings.notSet" = "Nicht gesetzt";
 "settings.change" = "Ändern …";
 "settings.remove" = "Entfernen";
-"settings.mainFolderHint" = "Die Ordnerauswahl beim Öffnen einer neuen Session startet hier. Ohne Hauptordner startet sie im zuletzt benutzten Ordner.";
+"settings.mainFolderHint" = "Die Ordnerauswahl für ein neues Projekt startet hier. Ohne Hauptordner startet sie im zuletzt benutzten Ordner.";
 "settings.mainFolderMissing" = "Hauptordner nicht gefunden.";
-"settings.independentFolder" = "Ordner für unabhängige Sessions";
-"settings.independentHint" = "Jede unabhängige Session bekommt hier einen eigenen Unterordner aus Datum und Name, z. B. %@. Eine CLAUDE.md in diesem Ordner gilt für alle unabhängigen Sessions.";
-"settings.trustHint" = "Vertraue diesem Ordner einmal in Claude Code, dann entfällt die Vertrauensfrage in neuen unabhängigen Sessions.";
+"settings.independentFolder" = "Ordner für unabhängige Sitzungen";
+"settings.independentHint" = "Jede unabhängige Sitzung bekommt hier einen eigenen Unterordner aus Datum und Name, z. B. %@. Eine CLAUDE.md in diesem Ordner gilt für alle unabhängigen Sitzungen.";
+"settings.trustHint" = "Vertraue diesem Ordner einmal in Claude Code, dann entfällt die Vertrauensfrage in neuen unabhängigen Sitzungen.";
 "settings.independentExampleName" = "Mac-Probleme";
 "settings.groups" = "Gruppen aus der Ordnerstruktur";
 "settings.manual" = "Gruppen selbst anlegen";
-"settings.manualHint" = "Alle Git-Repos liegen direkt im Hauptordner. Du ordnest Sessions von Hand einer Gruppe zu.";
+"settings.manualHint" = "Alle Git-Repos liegen direkt im Hauptordner. Du ordnest Sitzungen von Hand einer Gruppe zu.";
 "settings.detect" = "Ordner als Gruppen erkennen";
 "settings.detectHint" = "Unterordner, die selbst kein Git-Repo sind, werden automatisch zu Gruppen.";
 "settings.detectNeedsMainFolder" = "Braucht einen Hauptordner. Unterordner, die selbst kein Git-Repo sind, werden automatisch zu Gruppen.";
 "settings.treeGroup" = "→ Gruppe";
-"settings.groupsHint" = "Eigene Gruppen kannst du in beiden Fällen zusätzlich anlegen, und jede Session lässt sich von Hand umsortieren.";
+"settings.groupsHint" = "Eigene Gruppen kannst du in beiden Fällen zusätzlich anlegen, und jede Sitzung lässt sich von Hand umsortieren.";
 "settings.groupName" = "Gruppenname";
 "settings.nameFolder" = "Ordnername";
 "settings.nameWholePath" = "Ganzer Pfad";
@@ -217,19 +216,19 @@
 "settings.scanning" = "Wird eingelesen …";
 "settings.noGroupsDetected" = "Kein Ordner mit Git-Repos gefunden.";
 "settings.scanIncomplete" = "Nicht jeder Ordner ließ sich lesen; die Liste ist eventuell unvollständig.";
-"settings.notifications" = "Benachrichtigungen";
-"settings.notifyWaiting" = "Session wartet auf dich";
-"settings.notifyDone" = "Session ist fertig";
+"settings.notifications" = "Mitteilungen";
+"settings.notifyWaiting" = "Sitzung wartet auf dich";
+"settings.notifyDone" = "Sitzung ist fertig";
 "settings.notifyError" = "Fehler";
 "settings.notifyLimit" = "Limit erreicht";
 "settings.notifySound" = "Ton abspielen";
 "settings.notifyAutoResume" = "Nach Limit automatisch fortsetzen";
-"settings.notificationsHint" = "Hinweise erscheinen nur, wenn die App im Hintergrund ist. Der Zähler am Dock-Symbol ist immer an.";
-"settings.usage" = "Verbrauch pro Session";
+"settings.notificationsHint" = "Mitteilungen erscheinen nur, wenn die App im Hintergrund ist. Der Zähler am Dock-Symbol ist immer an.";
+"settings.usage" = "Verbrauch pro Sitzung";
 "settings.showTokens" = "Tokenverbrauch anzeigen";
 "settings.showCost" = "Zusätzlich in Dollar umrechnen";
 "settings.usageHint" = "Der Dollarwert ist eine Schätzung zum API-Listenpreis. Im Abo zahlst du diesen Betrag nicht.";
-"newProject.subtitle" = "Ordner einmal wählen und Gruppe zuordnen. Danach steht das Projekt direkt im Plus-Menü.";
+"newProject.subtitle" = "Wähle einmal einen Ordner und ordne ihn einer Gruppe zu. Danach steht das Projekt direkt im Plus-Menü.";
 "newProject.close" = "Schließen";
 "newProject.folderSection" = "1 · Projektordner";
 "newProject.otherFolder" = "Anderer Ordner …";
@@ -247,14 +246,14 @@
 "newProject.newGroup" = "Neue Gruppe";
 "newProject.newGroupName" = "Name der Gruppe";
 "newProject.optionalSection" = "3 · Optional";
-"newProject.sessionName" = "Name der Session";
+"newProject.sessionName" = "Name der Sitzung";
 "newProject.sessionNamePrompt" = "z. B. Checkout umstellen";
 "newProject.openAs" = "Öffnen als";
 "newProject.openTab" = "Tab";
 "newProject.openColumn" = "Spalte daneben";
-"newProject.noSelection" = "Projektordner auswählen";
-"newProject.start" = "Session starten";
-"empty.intro" = "Jede Session ist ein eigenes Claude-Code-Terminal. Du kannst beliebig viele öffnen, gruppieren und nebeneinander anzeigen.";
+"newProject.noSelection" = "Wähle einen Projektordner";
+"newProject.start" = "Sitzung starten";
+"empty.intro" = "Jede Sitzung ist ein eigenes Claude-Code-Terminal. Du kannst beliebig viele öffnen, gruppieren und nebeneinander anzeigen.";
 "empty.mainFolderStep" = "1 · optional";
 "empty.mainFolderTitle" = "Hauptordner festlegen";
 "empty.mainFolderText" = "Der Ordner, in dem deine Repos liegen. Die Ordnerauswahl startet dort, und Unterordner können automatisch zu Gruppen werden.";
@@ -263,29 +262,29 @@
 "empty.projectText" = "Wähle einen Projektordner und ordne ihn einer Gruppe zu. Danach steht das Projekt direkt im Plus-Menü.";
 "empty.projectButton" = "Projektordner wählen …";
 "empty.independentStep" = "oder";
-"empty.independentTitle" = "Unabhängige Session";
+"empty.independentTitle" = "Unabhängige Sitzung";
 "empty.independentText" = "Für alles ohne Projekt, zum Beispiel „Mein Mac macht Probleme“. Startet in einem eigenen leeren Ordner.";
 "empty.independentButton" = "Unabhängig starten";
 "empty.shortcutProject" = "⌘O neues Projekt";
-"empty.shortcutIndependent" = "⌘N unabhängige Session";
+"empty.shortcutIndependent" = "⌘N unabhängige Sitzung";
 "empty.shortcutSearch" = "⌘K suchen";
-"main.noSelection" = "Wähle links eine Session aus.";
+"main.noSelection" = "Wähle links eine Sitzung aus.";
 
 /* M4: pause, resume and limits */
 "session.pause" = "Pausieren";
 "session.dontPause" = "Nicht pausieren";
 "session.resume" = "Fortsetzen";
 "session.restart" = "Neu starten";
-"session.pauseNeedsSignals" = "Pausieren braucht die Hooks von Claude Code, und diese Session hat keine Signale.";
+"session.pauseNeedsSignals" = "Pausieren braucht die Hooks von Claude Code, und diese Sitzung hat keine Signale.";
 "menu.pauseAll" = "Alle pausieren";
 "menu.resumeAll" = "Alle fortsetzen";
 "status.pausing" = "%@ · pausiert nach dieser Antwort";
-"status.short.pausing" = "Pausiert gleich";
-"status.limit.resets" = "Limit · zurückgesetzt um %@";
-"status.limit.resumes" = "Limit · weiter um %@";
+"status.short.pausing" = "pausiert gleich";
+"status.limit.resets" = "Limit · wird um %@ zurückgesetzt";
+"status.limit.resumes" = "Limit · wird um %@ fortgesetzt";
 "limit.notice" = "Nutzungslimit erreicht.";
 "limit.notice.resets" = "Nutzungslimit erreicht. Das Fenster wird um %@ zurückgesetzt.";
-"limit.notice.resumes" = "Nutzungslimit erreicht. Die Session wird um %@ automatisch fortgesetzt.";
+"limit.notice.resumes" = "Nutzungslimit erreicht. Die Sitzung wird um %@ automatisch fortgesetzt.";
 "limit.continueNow" = "Jetzt fortsetzen";
 "limit.dontResume" = "Nicht automatisch fortsetzen";
 "limit.resumeAutomatically" = "Automatisch fortsetzen";
@@ -297,9 +296,7 @@
 "notification.error.title" = "%@ wurde mit einem Fehler beendet";
 "notification.done.body" = "%1$@ · %2$@";
 "notification.done.took" = "Dauer: %@";
-"notification.limit.resumes" = "Sie laufen um %@ automatisch weiter, sobald sich das Fenster zurücksetzt.";
-"notification.limit.manual" = "Setze sie in Stellwerk fort, sobald sich das Fenster zurücksetzt.";
-"waiting.none" = "Keine Session braucht dich.";
+"waiting.none" = "Keine Sitzung braucht dich.";
 "waiting.since" = "wartet · %@";
 "waiting.shown" = "Im Terminal geöffnet";
 "waiting.open" = "Öffnen";
@@ -319,11 +316,11 @@
 "history.yesterday" = "Gestern";
 "history.thisWeek" = "Diese Woche";
 "history.duration" = "Dauer %@";
-"history.noProject" = "ohne Projekt";
-"history.noGroup" = "ohne Gruppe";
+"history.noProject" = "Ohne Projekt";
+"history.noGroup" = "Ohne Gruppe";
 "history.folderMissing" = "Ordner fehlt";
 "history.runningElsewhere" = "Läuft in einem anderen Prozess (PID %ld)";
-"history.switch.sessions" = "Offene Sessions";
+"history.switch.sessions" = "Offene Sitzungen";
 "history.switch.history" = "Verlauf";
 "history.switch.label" = "Hauptansicht";
 "history.filter.all" = "alle";
@@ -335,20 +332,20 @@
 "history.discard" = "Verwerfen";
 "history.remove" = "Aus dem Verlauf entfernen";
 "history.resume" = "Fortsetzen";
-"history.startNew" = "Neu starten";
-"history.empty" = "Geschlossene Sessions erscheinen hier und lassen sich mit ihrem Gesprächsstand fortsetzen.";
-"history.noMatch" = "Keine Session passt zu den Filtern.";
-"restore.title" = "Sessions wiederherstellen";
+"history.startNew" = "Neu beginnen";
+"history.empty" = "Geschlossene Sitzungen erscheinen hier und lassen sich mit ihrem Gesprächsstand fortsetzen.";
+"history.noMatch" = "Keine Sitzung passt zu den Filtern.";
+"restore.title" = "Sitzungen wiederherstellen";
 "restore.confirm" = "Wiederherstellen";
-"restore.hint" = "Nicht gewählte Sessions kommen in den Verlauf.";
+"restore.hint" = "Nicht gewählte Sitzungen kommen in den Verlauf.";
 "sidebar.history" = "Verlauf";
 "menu.closeHint" = "bleibt im Verlauf";
-"quit.restoreHint" = "Offene Sessions lassen sich beim nächsten Start wiederherstellen.";
+"quit.restoreHint" = "Offene Sitzungen lassen sich beim nächsten Start wiederherstellen.";
 "changes.button" = "Änderungen";
 "changes.title" = "Änderungen";
 "changes.subtitle" = "Alle Änderungen in %@ seit %@";
-"changes.otherSessions" = "Hier haben auch andere Sessions geschrieben";
-"changes.base.sessionStart" = "Seit Session-Start";
+"changes.otherSessions" = "Hier haben auch andere Sitzungen geschrieben";
+"changes.base.sessionStart" = "Seit Sitzungsstart";
 "changes.base.lastCommit" = "Seit letztem Commit";
 "changes.base.label" = "Vergleichen mit";
 "changes.file.new" = "neu";
@@ -356,13 +353,13 @@
 "changes.file.renamed" = "umbenannt";
 "changes.file.binary" = "binär";
 "changes.truncated" = "Diff gekürzt";
-"changes.updating" = "Wird aktualisiert…";
+"changes.updating" = "Wird aktualisiert …";
 "changes.noChanges" = "Keine Änderungen.";
 "changes.binaryNoDiff" = "Binärdatei, kein Text-Diff.";
 "changes.openInEditor" = "Im Editor öffnen";
-"changes.problem.noSnapshot" = "Kein Snapshot beim Session-Start";
+"changes.problem.noSnapshot" = "Kein Snapshot beim Sitzungsstart";
 "changes.problem.tooLarge" = "Snapshot zu groß";
-"changes.problem.baselineMissing" = "Der Snapshot des Session-Starts fehlt.";
+"changes.problem.baselineMissing" = "Der Snapshot des Sitzungsstarts fehlt.";
 "changes.problem.filters" = "Dieses Repository richtet Filter in .git/info/attributes ein, daher macht Stellwerk keinen Snapshot davon.";
 "changes.problem.timeout" = "git ist nicht rechtzeitig fertig geworden.";
 "changes.problem.gitFailed" = "git ist fehlgeschlagen: %@";
@@ -371,15 +368,15 @@
 "changes.problem.gitMissing" = "git wurde nicht gefunden. Installiere die Command Line Tools oder git.";
 "menu.viewChanges" = "Änderungen ansehen";
 "menu.moveToWorktree" = "In eigenen Worktree verschieben";
-"worktree.answerFirst" = "Zuerst Claude Code antworten";
+"worktree.answerFirst" = "Antworte zuerst Claude Code";
 "conflict.one" = "„%@“ schreibt im selben Arbeitsverzeichnis (%@). Änderungen können sich überschreiben.";
 "conflict.many" = "%@ schreiben im selben Arbeitsverzeichnis (%@): %@. Änderungen können sich überschreiben.";
 "conflict.quoted" = "„%@“";
 "conflict.detached" = "detached";
 "conflict.createWorktree" = "Eigenen Worktree anlegen";
 "conflict.dismiss" = "Hinweis schließen";
-"conflict.mark" = "Schreibt im selben Arbeitsverzeichnis wie eine andere Session";
-"move.pending" = "Wechselt nach diesem Durchgang nach %@";
+"conflict.mark" = "Schreibt im selben Arbeitsverzeichnis wie eine andere Sitzung";
+"move.pending" = "Wechselt nach dieser Antwort nach %@";
 "move.cancel" = "Verschieben abbrechen";
 "move.cancelled" = "Verschieben abgebrochen. Der Worktree %@ und sein Branch %@ bleiben bestehen.";
 "worktree.title" = "In eigenen Worktree verschieben";
@@ -389,8 +386,8 @@
 "worktree.uncommitted" = "Nicht committete Änderungen bleiben in %@.";
 "worktree.ignored" = "Ignorierte Dateien (Abhängigkeiten, .env) werden nicht kopiert.";
 "worktree.create" = "Anlegen";
-"worktree.creating" = "Worktree wird angelegt…";
-"worktree.error.notAvailable" = "Die Session kann gerade nicht verschoben werden.";
+"worktree.creating" = "Worktree wird angelegt …";
+"worktree.error.notAvailable" = "Die Sitzung kann gerade nicht verschoben werden.";
 "worktree.error.stellwerkBranch" = "Es gibt einen Branch namens „stellwerk“, daher lässt sich kein Branch unter stellwerk/ anlegen.";
 "worktree.error.homeOrRoot" = "Das Repository ist der Benutzerordner oder /; Stellwerk legt dafür keinen Worktree an.";
 "worktree.error.noCommit" = "Das Repository hat noch keinen Commit.";
@@ -399,4 +396,16 @@
 "worktree.failedNoMessage" = "git worktree add ist nicht fertig geworden.";
 "worktree.leftBranch" = "Der Branch %@ existiert jetzt; Stellwerk entfernt ihn nicht.";
 "worktree.leftFolder" = "Der Ordner %@ existiert jetzt; Stellwerk entfernt ihn nicht.";
-"worktree.sessionClosed" = "Die Session wurde geschlossen. Der Worktree %@ und sein Branch %@ bleiben bestehen.";
+"worktree.sessionClosed" = "Die Sitzung wurde geschlossen. Der Worktree %@ und sein Branch %@ bleiben bestehen.";
+
+/* Accessibility */
+"accessibility.terminal" = "%@, Terminal";
+"limits.value" = "%1$@ verbraucht, wird um %2$@ zurückgesetzt";
+"menu.focusSessionList" = "Fokus in die Sitzungsliste";
+"menu.focusTerminal" = "Fokus ins Terminal";
+"menu.group" = "Gruppe";
+"menu.noGroupTarget" = "Keine Gruppe ausgewählt";
+"worktree.checking" = "Worktree-Name wird geprüft …";
+"settings.tree.work" = "arbeit";
+"settings.tree.customerPortal" = "kundenportal";
+"settings.tree.private" = "private";

@@ -41,13 +41,19 @@
 - [x] Warning when two sessions write in the same working directory, create own worktree
 
 ## M6: Release readiness
-- [ ] German and English localization
-- [ ] Accessibility pass
-- [ ] README with "not affiliated with Anthropic" notice, privacy statement (no telemetry, no tokens)
+- [x] German and English localization
+- [x] Accessibility pass
+- [x] README with "not affiliated with Anthropic" notice, privacy statement (no telemetry, no tokens)
+- [x] Re-check that the notification permission survives an update of the signed build
+
+## M7: First public release (0.1.0)
+- [ ] Keep conversations ended by `/clear` in the history (resume via `claude --resume <old id>`)
+- [ ] Sidebar: double click on a session that is not visible opens the view that holds it; sidebar name follows the terminal title
+- [ ] Design view: show the Claude Design artifact linked in `.claude/design.json` in an embedded web view; link it from the UI (writes `design.json` with the URL); hard limits and privacy statement amended for it
 - [ ] Signed and notarized build
-- [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit
-- [ ] Re-check that the notification permission survives an update of the signed build
 
 ## Backlog
+- [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit (moved from M6, 2026-12-08)
 - [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest
+- [ ] Manual accessibility walk of the release build: VoiceOver over all screens (no unlabeled element, status and terminal announcements) and Full Keyboard Access (every action, Cmd+L / Cmd+Return out of and into the terminal)
 - [ ] Public GitHub mirror (privacy gate, `site/`, mirror CI job) that gives the AGPL source URL for README and release
