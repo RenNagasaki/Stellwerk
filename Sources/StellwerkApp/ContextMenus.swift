@@ -217,7 +217,10 @@ struct GroupContextMenu: View {
             case let .colour(current):
                 Picker(
                     L10n.string("menu.colour"),
-                    selection: Binding(get: { current }, set: { model.setColor($0, of: group.id) })
+                    selection: Binding(get: { current }, set: {
+                        model.raiseMainWindow()
+                        model.setColor($0, of: group.id)
+                    })
                 ) {
                     ForEach(Self.colourChoices(current: current), id: \.self) { color in
                         Text(color.name).tag(color)

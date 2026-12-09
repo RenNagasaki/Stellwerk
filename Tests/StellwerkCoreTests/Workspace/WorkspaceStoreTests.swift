@@ -153,6 +153,7 @@ private let recordedV2 = """
         let recorded = try #require(JSONSerialization.jsonObject(with: Data(recordedV2.utf8)) as? [String: Any])
         var settings = try #require(recorded["settings"] as? [String: Any])
         settings["terminalTint"] = TerminalTint.defaultStrength
+        settings["designOpening"] = "window"
         var expected = recorded
         expected["settings"] = settings
         #expect(written == expected as NSDictionary)

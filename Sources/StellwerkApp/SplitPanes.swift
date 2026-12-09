@@ -243,6 +243,7 @@ private struct PaneHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ChangesButton(model: model, token: session.token, compact: true)
+            DesignButton(model: model, token: session.token, compact: true)
             if let action = SessionLifecycle.of(session) {
                 Button {
                     action.perform(session.token, in: model)

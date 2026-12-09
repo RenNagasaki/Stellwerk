@@ -93,3 +93,20 @@ The final release build with the public source URL has not been made yet.
 | German UI read with the app in German: one term per concept, nothing left in English, plurals, no truncation | ran/ok |
 | VoiceOver walk over all screens | not run (moved to the roadmap backlog) |
 | Full Keyboard Access walk incl. Cmd+L / Cmd+Return out of and into the terminal | not run (moved to the roadmap backlog) |
+
+## Design view (M7)
+
+| Check | Status |
+|---|---|
+| Public artifact shows signed out; private artifact after e-mail code sign-in inside the view | not run |
+| Sign-in kept after quitting and starting the app again | not run |
+| Settings > Remove design view sign-in data (also without opening a design first in this run): windows close, next open is signed out, no crash | not run |
+| Link entry: a valid link writes `.claude/design.json` and shows the design; an invalid link writes nothing; an existing file is never overwritten | not run |
+| After linking, `git status` of the project does not list `.claude/design.json` | not run |
+| Links to other sites (and Google, Apple, SSO sign-in) open in the default browser | not run |
+| Tab mode on: tab bar shows Sessions plus one tab per design; a tab dragged out stays its own window; Show Design selects it wherever it is | not run |
+| Tab mode keys: Ctrl+Tab in the Sessions tab switches sessions, in a design tab Window > Show Next/Previous Tab (expected Ctrl+Tab / Ctrl+Shift+Tab); Show All Tabs (expected Cmd+Shift+\\), Move Tab to New Window, Merge All Windows (record the shortcuts AppKit shows); Cmd+Shift+[ / ] do nothing while a design is key; Cmd+Shift+D from the Sessions tab selects the design tab | not run |
+| A session turning waiting while a design tab is in front (or a design window covers the main window) notifies | not run |
+| System setting "Prefer tabs: Always" with Stellwerk's setting off: a design still opens as its own window | not run |
+| Closing the main window with a design window open asks, then quits; design windows are not restored on the next start | not run |
+| Developer ID signed bundle under the hardened runtime: design view loads, sign-in works | not run |

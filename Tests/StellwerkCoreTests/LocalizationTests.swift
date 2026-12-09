@@ -154,7 +154,7 @@ struct LocalizationTests {
 
     /// Calls whose string literal argument is shown to the user as is.
     private static let userTextCalls = [
-        "Text(\"", "Button(\"", "Label(\"", ".help(\"", "Toggle(\"", "Picker(\"", "Menu(\"",
+        "Text(\"", "Button(\"", "Label(\"", "TextField(\"", ".help(\"", "Toggle(\"", "Picker(\"", "Menu(\"",
         "messageText = \"", "informativeText = \"", "title: \"", ".accessibilityLabel(\"",
         ".accessibilityValue(\"", ".accessibilityHint(\"", "prompt = \"", "message = \"",
     ]

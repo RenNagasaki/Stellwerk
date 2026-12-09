@@ -176,9 +176,33 @@ protocol AppActivity: AnyObject {
     func activate()
 }
 
+/// Active only while the app is active and the main window is on screen: a design tab in front or a design
+/// window covering it leaves the sessions out of sight, so notifications still go out.
 @MainActor
 final class ApplicationActivity: AppActivity {
-    var isActive: Bool { NSApp?.isActive ?? false }
+    private let appIsActive: @MainActor () -> Bool
+    private let mainWindow: @MainActor () -> NSWindow?
+
+    init(
+        appIsActive: @escaping @MainActor () -> Bool = { NSApp?.isActive ?? false },
+        mainWindow: @escaping @MainActor () -> NSWindow? = {
+            NSApp?.windows.first { $0.identifier == AppDelegate.mainWindowIdentifier }
+        }
+    ) {
+        self.appIsActive = appIsActive
+        self.mainWindow = mainWindow
+    }
+
+    var isActive: Bool {
+        guard appIsActive(), let window = mainWindow() else { return false }
+        return Self.isSelectedTab(window) && window.isVisible && window.occlusionState.contains(.visible)
+    }
+
+    /// A window in a tab group shows only while its tab is selected; a window without tabs always counts.
+    static func isSelectedTab(_ window: NSWindow) -> Bool {
+        guard let group = window.tabGroup, group.windows.count > 1 else { return true }
+        return group.selectedWindow === window
+    }
 
     func activate() {
         NSApp?.activate()

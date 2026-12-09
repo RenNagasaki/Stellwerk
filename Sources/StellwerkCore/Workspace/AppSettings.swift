@@ -75,6 +75,7 @@ public struct AppSettings: Equatable, Sendable {
     public var showCost: Bool
     /// Strength of the group colour tint on terminal backgrounds, 0...`TerminalTint.maxStrength`.
     public var terminalTint: Double
+    public var designOpening: DesignOpening
 
     public init(
         mainFolder: String? = nil,
@@ -84,7 +85,8 @@ public struct AppSettings: Equatable, Sendable {
         notifications: NotificationSettings = NotificationSettings(),
         showTokens: Bool = true,
         showCost: Bool = false,
-        terminalTint: Double = TerminalTint.defaultStrength
+        terminalTint: Double = TerminalTint.defaultStrength,
+        designOpening: DesignOpening = .window
     ) {
         self.terminalTint = TerminalTint.clamp(terminalTint)
         self.mainFolder = mainFolder
@@ -94,6 +96,7 @@ public struct AppSettings: Equatable, Sendable {
         self.notifications = notifications
         self.showTokens = showTokens
         self.showCost = showCost
+        self.designOpening = designOpening
     }
 
     /// The folder independent sessions are created in.
@@ -107,7 +110,8 @@ public struct AppSettings: Equatable, Sendable {
 
 extension AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint
+        case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint,
+            designOpening
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,7 +125,8 @@ extension AppSettings: Codable {
                 ?? NotificationSettings(),
             showTokens: (try? c.decodeIfPresent(Bool.self, forKey: .showTokens)) ?? true,
             showCost: (try? c.decodeIfPresent(Bool.self, forKey: .showCost)) ?? false,
-            terminalTint: (try? c.decodeIfPresent(Double.self, forKey: .terminalTint)) ?? TerminalTint.defaultStrength
+            terminalTint: (try? c.decodeIfPresent(Double.self, forKey: .terminalTint)) ?? TerminalTint.defaultStrength,
+            designOpening: c.decodeLenient(DesignOpening.self, forKey: .designOpening, default: .window)
         )
     }
 
@@ -135,6 +140,7 @@ extension AppSettings: Codable {
         try c.encode(showTokens, forKey: .showTokens)
         try c.encode(showCost, forKey: .showCost)
         try c.encode(terminalTint, forKey: .terminalTint)
+        try c.encode(designOpening, forKey: .designOpening)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

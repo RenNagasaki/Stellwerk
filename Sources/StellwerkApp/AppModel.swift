@@ -50,6 +50,10 @@ final class AppModel {
     private(set) var moves: [String: WorktreeMoveInfo] = [:]
     /// Notes under a session header after a cancelled move.
     private(set) var moveNotices: [String: WorktreeMoveInfo] = [:]
+    /// The design view data store is being removed; the design entry points are disabled meanwhile.
+    var isRemovingDesignData = false
+    /// The last removal's result, shown in the settings sheet until it closes.
+    var designDataRemoval: DesignDataRemoval?
 
     let workspace: WorkspaceModel
     let archive: SessionArchiveModel
@@ -76,6 +80,8 @@ final class AppModel {
     @ObservationIgnored private let probeSleep: ActivityProbeService.Sleep
     @ObservationIgnored private let pauseSleep: ActivityProbeService.Sleep
     @ObservationIgnored let urlOpener: URLOpening
+    @ObservationIgnored let designPresenter: DesignWindowPresenting
+    @ObservationIgnored let designDataRemover: DesignWebDataRemoving
     @ObservationIgnored private let launchGateSleep: ActivityProbeService.Sleep
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var changes: ChangesService!
@@ -107,6 +113,8 @@ final class AppModel {
         archiveStore: SessionArchiveStore,
         snapshotsRoot: URL,
         gitRunner: ErrorReportingCommandRunning,
+        designPresenter: DesignWindowPresenting,
+        designDataRemover: DesignWebDataRemoving,
         loadEnvironment: @escaping @Sendable () async -> [String: String] = { await LoginEnvironment.load() },
         probeSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         attentionSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
@@ -132,6 +140,8 @@ final class AppModel {
         self.probeSleep = probeSleep
         self.pauseSleep = pauseSleep
         self.urlOpener = urlOpener
+        self.designPresenter = designPresenter
+        self.designDataRemover = designDataRemover
         self.snapshotsRoot = snapshotsRoot
         self.gitRunner = gitRunner
         self.launchGateSleep = launchGateSleep
@@ -250,12 +260,14 @@ final class AppModel {
     }
 
     func selectNext() {
+        raiseMainWindow()
         if let token = WorkspaceSelection.next(from: selectedToken, in: visibleOrder) {
             select(token)
         }
     }
 
     func selectPrevious() {
+        raiseMainWindow()
         if let token = WorkspaceSelection.previous(from: selectedToken, in: visibleOrder) {
             select(token)
         }
@@ -670,6 +682,7 @@ final class AppModel {
     /// Makes a session visible without rearranging more than needed: Tabs select it; side by side inserts it
     /// after the focused pane when it has none and shows its page; Overview opens it as a tab.
     func reveal(_ token: String) {
+        raiseMainWindow()
         guard controllers[token] != nil else { return }
         mainScreen = .sessions
         switch workspace.state.arrangement {
@@ -687,15 +700,18 @@ final class AppModel {
     }
 
     func pause(_ token: String) {
+        raiseMainWindow()
         controllers[token]?.pause()
     }
 
     func cancelPause(_ token: String) {
+        raiseMainWindow()
         controllers[token]?.cancelPause()
     }
 
     /// Resume or Restart of one ended session, which is then shown.
     func resume(_ token: String) {
+        raiseMainWindow()
         guard let session = controllers[token], session.resumeAction != nil else { return }
         session.relaunch()
         reveal(token)
@@ -712,6 +728,7 @@ final class AppModel {
     }
 
     func pauseAll(_ bucket: SessionBucket) {
+        raiseMainWindow()
         for token in pausableTokens(in: bucket) {
             controllers[token]?.pause()
         }
@@ -719,6 +736,7 @@ final class AppModel {
 
     /// Changes neither selection nor arrangement.
     func resumeAll(_ bucket: SessionBucket) {
+        raiseMainWindow()
         for token in pausedTokens(in: bucket) {
             controllers[token]?.relaunch()
         }
@@ -788,6 +806,7 @@ final class AppModel {
     // MARK: Workspace
 
     func setArrangement(_ arrangement: Arrangement) {
+        raiseMainWindow()
         workspace.update { $0.arrangement = arrangement }
     }
 
@@ -796,15 +815,18 @@ final class AppModel {
     }
 
     func toggleLeftSidebar() {
+        raiseMainWindow()
         workspace.update { $0.leftCollapsed.toggle() }
     }
 
     func toggleRightSidebar() {
+        raiseMainWindow()
         workspace.update { $0.rightCollapsed.toggle() }
     }
 
     /// The Cmd path out of a focused terminal (which takes every other key) into the sidebar list.
     func focusSessionList() {
+        raiseMainWindow()
         if workspace.state.leftCollapsed {
             workspace.update { $0.leftCollapsed = false }
         }
@@ -821,6 +843,7 @@ final class AppModel {
 
     /// Shows the selected session where its terminal is visible and gives that terminal the keyboard focus.
     func focusTerminal() {
+        raiseMainWindow()
         guard canFocusTerminal, let token = selectedToken else { return }
         sidebarHoldsFocus = false
         focusedGroup = nil
@@ -837,6 +860,7 @@ final class AppModel {
     }
 
     func focusSearch() {
+        raiseMainWindow()
         if workspace.state.leftCollapsed {
             workspace.update { $0.leftCollapsed = false }
         }
@@ -863,6 +887,7 @@ final class AppModel {
     }
 
     func openColorPanel(for id: GroupID) {
+        raiseMainWindow()
         colorPanel.open(for: id)
     }
 
@@ -879,16 +904,19 @@ final class AppModel {
     }
 
     func moveGroupUp(_ id: GroupID) {
+        raiseMainWindow()
         workspace.update { $0.moveGroupUp(id) }
     }
 
     func moveGroupDown(_ id: GroupID) {
+        raiseMainWindow()
         workspace.update { $0.moveGroupDown(id) }
     }
 
     /// Members move to Ungrouped or back to Independent; saved and temporary layouts on the group show all open
     /// sessions instead. Folder groups are not dissolved.
     func dissolveGroup(_ id: GroupID) {
+        raiseMainWindow()
         var membership = self.membership
         guard workspace.update({ $0.dissolveGroup(id, membership: &membership) }) else { return }
         self.membership = membership
@@ -900,6 +928,7 @@ final class AppModel {
     /// move to Independent.
     @discardableResult
     func moveSession(_ token: String, to bucket: SessionBucket) -> Bool {
+        raiseMainWindow()
         guard let session = controllers[token] else { return false }
         defer { refreshCurrentRun() }
         return workspace.state.moveSession(
@@ -940,17 +969,20 @@ final class AppModel {
     }
 
     func showNextPage() {
+        raiseMainWindow()
         guard canShowNextPage else { return }
         split.show(page: splitPageIndex + 1)
     }
 
     func showPreviousPage() {
+        raiseMainWindow()
         guard canShowPreviousPage else { return }
         split.show(page: splitPageIndex - 1)
     }
 
     /// "Open as column beside": right after the focused pane, then shown and selected.
     func openAsColumnBeside(_ token: String) {
+        raiseMainWindow()
         guard controllers[token] != nil else { return }
         split.insert(token, after: focusedPane)
         setArrangement(.sideBySide)
@@ -971,6 +1003,7 @@ final class AppModel {
 
     /// "All side by side": a temporary layout with the bucket's sessions in one row.
     func showSideBySide(_ bucket: SessionBucket) {
+        raiseMainWindow()
         let members = sessions(in: bucket).map(\.token)
         let source: LayoutSource = switch bucket {
         case let .group(id): .group(id)
@@ -1010,6 +1043,7 @@ final class AppModel {
     }
 
     func requestRename(_ target: RenameTarget) {
+        raiseMainWindow()
         renameTarget = target
     }
 
@@ -1052,12 +1086,14 @@ final class AppModel {
 
     /// Stop asks first; an ended session has nothing to stop.
     func requestStop(_ token: String) {
+        raiseMainWindow()
         guard isLive(token) else { return }
         confirmation = .stop(token)
     }
 
     /// Close of a live session asks first, then stops and removes it; an ended session is removed at once.
     func requestClose(_ token: String) {
+        raiseMainWindow()
         if isLive(token) {
             confirmation = .close(token)
         } else {
@@ -1067,6 +1103,7 @@ final class AppModel {
 
     /// "Stop group" and "Stop all": one action with one confirmation for the live sessions of the list.
     func requestStopAll(_ tokens: [String]) {
+        raiseMainWindow()
         let live = tokens.filter(isLive)
         guard !live.isEmpty else { return }
         confirmation = .stopAll(live)
@@ -1100,18 +1137,21 @@ final class AppModel {
     }
 
     func openNewProject() {
+        raiseMainWindow()
         guard canOpenStartCommands else { return }
         newProject = NewProjectModel(app: self)
         sheet = .newProject
     }
 
     func openIndependent() {
+        raiseMainWindow()
         guard canOpenStartCommands else { return }
         independentError = nil
         sheet = .independent
     }
 
     func openSettings() {
+        raiseMainWindow()
         guard !isModalActive else { return }
         sheet = .settings
     }
@@ -1123,6 +1163,7 @@ final class AppModel {
         sheet = nil
         newProject = nil
         worktreeMove = nil
+        designDataRemoval = nil
         changes.closeSheet()
     }
 
@@ -1403,6 +1444,7 @@ final class AppModel {
             }
         }
         attention.settingsChanged(from: previousNotifications)
+        designPresenter.openingChanged(to: settings.designOpening)
         rescanFolderGroups()
     }
 
@@ -1538,6 +1580,7 @@ extension AppModel {
 
     /// The changes sheet starts with "Since session start" when the session has a baseline.
     func openChanges(_ token: String) {
+        raiseMainWindow()
         guard !isModalActive, hasChangesView(token), let session = controllers[token] else { return }
         sheet = .changes(token)
         changes.openSheet(token, base: session.baseline == nil ? .lastCommit : .sessionStart)
@@ -1610,7 +1653,7 @@ extension AppModel {
         Set(sessions.compactMap(\.baseline?.snapshotID)).union(archive.archive.snapshotIDsInUse)
     }
 
-    private static func hasGitEntry(above folder: String) -> Bool {
+    static func hasGitEntry(above folder: String) -> Bool {
         var current = ProjectPath.standardize(folder)
         while true {
             if FileManager.default.fileExists(atPath: (current as NSString).appendingPathComponent(".git")) {
@@ -1697,6 +1740,7 @@ extension AppModel {
     }
 
     func openMoveToWorktree(_ token: String) {
+        raiseMainWindow()
         guard !isModalActive, worktreeAvailability(of: token) == .available, let session = controllers[token] else {
             return
         }

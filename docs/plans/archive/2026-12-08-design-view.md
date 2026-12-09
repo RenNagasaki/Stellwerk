@@ -1,10 +1,10 @@
 ---
 title: "Design view: embedded Claude Design artifact per project"
-status: active
+status: done
 roadmap: "Design view: show the Claude Design artifact linked in `.claude/design.json` in an embedded web view; link it from the UI (writes `design.json` with the URL); hard limits and privacy statement amended for it"
 roadmap_reason: 
 claims: [Sources/StellwerkCore/Design/**, Tests/StellwerkCoreTests/Design/**, Tests/StellwerkCoreTests/LocalizationTests.swift, Sources/StellwerkApp/Design*.swift, Tests/StellwerkAppTests/Design*.swift, README.md]
-shared: [docs/ROADMAP.md, Sources/StellwerkApp/**, Tests/StellwerkAppTests/**, Support/en.lproj/**, Support/de.lproj/**, CLAUDE.md, docs/m0-spike.md, docs/README.md, docs/release-testplan.md, Sources/StellwerkCore/Workspace/AppSettings.swift]
+shared: [docs/ROADMAP.md, Sources/StellwerkApp/**, Tests/StellwerkAppTests/**, Support/en.lproj/**, Support/de.lproj/**, CLAUDE.md, docs/m0-spike.md, docs/README.md, docs/release-testplan.md, Sources/StellwerkCore/Workspace/AppSettings.swift, Tests/StellwerkCoreTests/Workspace/WorkspaceStoreTests.swift]
 depends_on: [2026-12-08-clear-history, 2026-12-09-group-colour-tint]
 migrations: false
 ---
@@ -39,6 +39,7 @@ Shared (bottleneck) files, change sparingly:
 - `docs/README.md`
 - `docs/release-testplan.md`
 - `Sources/StellwerkCore/Workspace/AppSettings.swift`
+- `Tests/StellwerkCoreTests/Workspace/WorkspaceStoreTests.swift`
 
 Depends on:
 - `2026-12-08-clear-history`
@@ -61,8 +62,8 @@ Terms: "design view" = the feature, "design window" = its window, "link folder" 
 - Owns: `docs/m0-spike.md` (section "Design view T1 (2026-12-08)")
 - Depends on: none
 - Verify: the section exists with every item of work package criterion 1; the developer confirms it.
-- Status: probe done with the developer 2026-12-09; results in "T1 results" at the end of this plan. After
-  `claim`, move them into `docs/m0-spike.md` as the section "Design view T1 (2026-12-08)" and remove them here.
+- Status: probe done with the developer 2026-12-09; results moved into `docs/m0-spike.md` > "Design view T1
+  (2026-12-08)" on the plan branch after `claim`.
 - Brief: main session with the developer, not an agent. The probe may run before the plan is claimed (it writes
   nothing into the repo); its notes go to a file in the share folder, and the `docs/m0-spike.md` section is written
   only after `claim` in the plan worktree (this plan depends on `2026-12-08-clear-history` and
@@ -275,40 +276,3 @@ T4 describes the final code). Two agent tasks in separate waves keep the API bou
 - The release test plan section runs in the release session (signed build); T1 already proved sign-in and
   persistence in a probe before any code is written.
 - After the merge: no CI; one full run on `main` when the session's work there is done (rules/verify.md).
-
-## T1 results (2026-12-09, move into docs/m0-spike.md after claim)
-
-Probe: one Swift file compiled with `swiftc` (no bundle, no own signature), an NSWindow with a WKWebView on
-`WKWebsiteDataStore(forIdentifier:)`, a navigation delegate logging scheme and host, popups in a child window.
-WebKit on macOS 27.2, a public Claude Design artifact owned by the developer.
-
-| Check | Result |
-|---|---|
-| Public artifact, signed out | Renders completely (pages, navigation, interaction). A bar at the bottom offers "Sign in to see this artifact's data". |
-| Sign-in offer | Google, Apple, e-mail. |
-| E-mail code sign-in | Works inside the web view, same window (main frame `claude.ai`, link navigation), no popup; an hCaptcha subframe appears. The bar disappears afterwards. |
-| Google, Apple, SSO | Not tested (the account signs in by e-mail only). |
-| Persistence | Still signed in after quitting and starting the probe again, also without a bundle id. |
-| Store on disk | `~/Library/WebKit/<bundle id or process name>/WebsiteDataStore/<uuid>`. |
-| `remove(forIdentifier:)` before any web view existed in the process | Crashes the process inside WebKit (`removeDataStoreWithIdentifierImpl` -> `RunLoop::dispatch`, SIGSEGV). |
-| `remove(forIdentifier:)` after one web view (non-persistent store) was created and released | `ok`, the store folder is gone, the next start is signed out. Removing a store that does not exist also returns `ok`. |
-
-Hosts seen by the navigation delegate (main frame and subframes; subresources not recorded):
-
-- Main frame: `https://claude.ai` only (load, sign-in).
-- Subframes: `https://<uuid>.frame.claudeusercontent.com` (the artifact sandbox), `about:` frames (many, created by the
-  artifact renderer), `https://newassets.hcaptcha.com` (sign-in captcha).
-- No new-window requests.
-
-Resulting navigation rules for `DesignNavigationPolicy`:
-
-- Main frame: allow `https` with host exactly `claude.ai`; any other https host -> open externally and cancel;
-  other schemes -> cancel. The e-mail code sign-in never leaves claude.ai; Google, Apple or SSO flows that need
-  another host open in the browser and are not offered inside the view (developer decision 2026-12-09).
-- Subframes: allow https (any host: sandbox frames, captcha) and `about:`; cancel every other scheme.
-- New-window requests: https -> open externally; else cancel.
-
-Pitfalls for the app:
-
-- Initialize WebKit (create and release one web view on a non-persistent store) before calling
-  `remove(forIdentifier:)` when no design window was opened in this run, else the app crashes.

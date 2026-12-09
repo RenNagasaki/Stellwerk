@@ -1,14 +1,17 @@
 # Stellwerk
 <!-- developer-index: v1 -->
-As of: 2026-12-08
+As of: 2026-12-09
 
 - **Product:** native macOS app to start, watch and group many Claude Code CLI sessions (open source, AGPL-3.0).
 - **Users:** developers running many `claude` sessions in parallel across projects.
 - **Stack:** Swift 6 / SwiftPM, macOS 15+, SwiftUI app with an embedded SwiftTerm terminal.
 - **System boundary:** launches only the installed official `claude` CLI; observes it through documented hooks
   and the status line command, plus `claude agents --json` as activity probe ([docs/m0-spike.md](docs/m0-spike.md)).
-  Also runs the user's `git` (>= 2.45): read-only towards repos (snapshot objects only in Application Support) and
-  `git worktree add` when the user creates an own worktree (the repo's hooks then run). No other external system.
+  Also runs the user's `git` (>= 2.45): read-only towards repos (snapshot objects only in Application Support; the one
+  exception is the `.claude/design.json*` line in `<commonDir>/info/exclude` when a design is linked) and
+  `git worktree add` when the user creates an own worktree (the repo's hooks then run). The design view (opened by the
+  user) shows the linked `https://claude.ai/artifact/<id>` in a WKWebView; the page loads what claude.ai loads (host
+  classes: docs/m0-spike.md > Design view T1). No other external system.
 
 ## Units
 
@@ -57,9 +60,15 @@ release-check: testplan=docs/release-testplan.md
 
 ## Hard limits (open source)
 
-- Starts only the official `claude` CLI. Never reads, stores or sends login tokens; never calls Anthropic endpoints.
-- Never writes the user's Claude Code configuration. Per-session hooks go in via `--settings <json>`; the status
-  line is wrapped, the user's own one keeps running.
+- Starts only the official `claude` CLI. Never reads, stores or sends login tokens itself; never calls Anthropic
+  endpoints itself. Exception: the design view, opened by the user, shows the linked `https://claude.ai/artifact/<id>`
+  in an embedded WebKit view; the page loads what claude.ai loads, third-party content included (examples:
+  docs/m0-spike.md > Design view T1); sign-in by e-mail code inside the view, other hosts open in the browser; WebKit
+  keeps the claude.ai sign-in in Stellwerk's own data store (`~/Library/WebKit/<bundle id>/WebsiteDataStore/<uuid>`),
+  removable in Settings (not removed with the app); Stellwerk's code never reads cookies or web storage and injects
+  no script.
+- Never writes the user's Claude Code configuration (`.claude/design.json` is Stellwerk's own file). Per-session
+  hooks go in via `--settings <json>`; the status line is wrapped, the user's own one keeps running.
 - No telemetry. "Not affiliated with Anthropic" notice; no "Claude" in app name or logo.
 - No native replacement of Claude Code's TUI (no own input field or permission buttons): the terminal is the source of truth.
 - Never send keystrokes the user did not type. Pause and resume end and start processes; the only text Stellwerk
@@ -111,7 +120,8 @@ release-check: testplan=docs/release-testplan.md
   `--resume` with the old id). The tracker keeps conversations by start stamp, so late hooks land in theirs. Ids
   handed to the history (`archivedSessionIDs`) do not count for the row's record: a row with no other prompted id
   has none. An in-terminal `/resume` back to such an id (`SessionStart` `resume`) takes its record out again.
-- Project folders are written only by `git worktree add`. Every other git call goes through `Changes/` with the
+- Project folders are written only by `git worktree add` and by linking a design (`DesignLinkWriter`: create-only
+  `.claude/design.json` with `url` in the main checkout, plus the exclude line). Every other git call goes through `Changes/` with the
   attribute, filter, fetch and split index overrides; decide by exit status, never by git's (localized) messages.
 - Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in
   `~/Library/Application Support/Stellwerk/workspace.json`; membership, user names and tool summaries stay in
@@ -122,4 +132,9 @@ release-check: testplan=docs/release-testplan.md
   ("No group") differs from `unset`; in `recordProjectUse` a nil group keeps the stored choice.
 - Shortcuts: Cmd+O new project, Cmd+N independent session, Cmd+, settings, Cmd+L focus session list, Cmd+Return
   focus the selected session's terminal; disabled while a sheet is open.
+- Design view: closing the main window quits (`DesignQuit`); design windows are never restored and never keep the
+  app alive. Never cache a `WKWebsiteDataStore`; removal needs released web views on the main thread, and WebKit must
+  have run once in the process (else `remove(forIdentifier:)` crashes). Link folder = main checkout; a bare repo with
+  worktrees links per worktree. Tab mode: an added tab is not selected by itself (`tabGroup.selectedWindow`); a
+  hidden main window counts as inactive for notifications; Cmd+Shift+[ / ] stay Next/Previous Session.
 - Probes of Claude Code need a temp folder outside a Claude session scratchpad (CLAUDE.md is not loaded there).

@@ -2,29 +2,57 @@ import AppKit
 import StellwerkCore
 import SwiftUI
 
-/// Owns the single window. The window is built in AppKit so closing it can ask for confirmation.
+/// Owns the main window and the design windows. The main window is built in AppKit so closing it can ask for
+/// confirmation; closing it quits, design windows never keep the app alive.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    static let mainWindowIdentifier = NSUserInterfaceItemIdentifier("main")
+    nonisolated static let mainWindowIdentifier = NSUserInterfaceItemIdentifier("main")
+    static let tabbingIdentifier = "stellwerk.main"
 
-    let model = AppModel(
-        files: SessionFiles(),
-        helperPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/stellwerk-bridge").path,
-        folderPicker: FolderPanel(windowIdentifier: AppDelegate.mainWindowIdentifier),
-        workspaceStore: AppDelegate.makeWorkspaceStore(),
-        probeRunner: SpawnCommandRunner(),
-        clock: { Date() },
-        homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
-        folderScanner: FolderScanner(),
-        folderLister: FolderLister(),
-        timeZone: .current,
-        archiveStore: AppDelegate.makeArchiveStore(),
-        snapshotsRoot: AppDelegate.snapshotsRoot,
-        gitRunner: SpawnCommandRunner()
-    )
+    let model: AppModel
+    private let designWindows: DesignWindows
+    private var quit: DesignQuit!
     private var window: NSWindow?
-    private var quitConfirmed = false
     private var keyMonitor: Any?
+
+    override init() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let urlOpener = WorkspaceURLOpener()
+        let registry = DesignWebViewRegistry()
+        designWindows = DesignWindows(
+            makeContent: { location in
+                DesignPage(location: location, urlOpener: urlOpener, registry: registry, homeDirectory: home.path)
+            },
+            mainWindow: { NSApp.windows.first { $0.identifier == AppDelegate.mainWindowIdentifier } },
+            tabbingIdentifier: AppDelegate.tabbingIdentifier,
+            homeDirectory: home.path,
+            liveWebViews: { registry.liveCount }
+        )
+        model = AppModel(
+            files: SessionFiles(),
+            helperPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/stellwerk-bridge").path,
+            folderPicker: FolderPanel(windowIdentifier: AppDelegate.mainWindowIdentifier),
+            workspaceStore: AppDelegate.makeWorkspaceStore(),
+            probeRunner: SpawnCommandRunner(),
+            clock: { Date() },
+            homeDirectory: home,
+            folderScanner: FolderScanner(),
+            folderLister: FolderLister(),
+            timeZone: .current,
+            archiveStore: AppDelegate.makeArchiveStore(),
+            snapshotsRoot: AppDelegate.snapshotsRoot,
+            gitRunner: SpawnCommandRunner(),
+            designPresenter: designWindows,
+            designDataRemover: DesignWebDataRemover(registry: registry),
+            urlOpener: urlOpener
+        )
+        super.init()
+        quit = DesignQuit(
+            confirm: { [weak self] in self?.confirmEndingSessions() ?? true },
+            terminate: { NSApp.terminate(nil) },
+            presenter: designWindows
+        )
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hosting = NSHostingController(rootView: RootView(model: model))
@@ -59,10 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if quitConfirmed || confirmEndingSessions() {
-            return .terminateNow
-        }
-        return .terminateCancel
+        quit.shouldTerminate() ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -73,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        confirmEndingSessions()
+        quit.mainWindowShouldClose()
     }
 
     /// True when no session is live or the user agreed to end them all. Asked once for quit and window close.
@@ -87,15 +112,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.informativeText = texts.message
         alert.addButton(withTitle: L10n.string("quit.confirm"))
         alert.addButton(withTitle: L10n.string("common.cancel"))
-        let confirmed = alert.runModal() == .alertFirstButtonReturn
-        quitConfirmed = confirmed
-        return confirmed
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// A focused terminal would encode Ctrl+Tab for the PTY, so the switch keys are taken before it sees them.
     private func installSessionSwitchKeys() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let step = SessionSwitchKey.step(for: event) else { return event }
+            guard let step = SessionSwitchKey.step(for: event, in: event.window?.identifier) else { return event }
             MainActor.assumeIsolated {
                 switch step {
                 case .next: self?.model.selectNext()
@@ -147,10 +170,14 @@ enum SessionSwitchKey {
 
     private static let tabKeyCode: UInt16 = 48
 
-    /// Ctrl+Tab and Ctrl+Shift+Tab, with no other modifier.
-    static func step(for event: NSEvent) -> Step? {
-        guard event.keyCode == tabKeyCode else { return nil }
-        let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
+    /// Ctrl+Tab and Ctrl+Shift+Tab, with no other modifier, in the main window; a design tab leaves them to AppKit.
+    static func step(for event: NSEvent, in window: NSUserInterfaceItemIdentifier?) -> Step? {
+        step(keyCode: event.keyCode, flags: event.modifierFlags, in: window)
+    }
+
+    static func step(keyCode: UInt16, flags: NSEvent.ModifierFlags, in window: NSUserInterfaceItemIdentifier?) -> Step? {
+        guard window == AppDelegate.mainWindowIdentifier, keyCode == tabKeyCode else { return nil }
+        let flags = flags.intersection([.control, .shift, .option, .command])
         switch flags {
         case [.control]: return .next
         case [.control, .shift]: return .previous

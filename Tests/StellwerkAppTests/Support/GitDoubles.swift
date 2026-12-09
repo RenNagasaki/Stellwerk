@@ -38,6 +38,7 @@ final class FakeGitRunner: ErrorReportingCommandRunning {
         var holdDiffs = false
         var holdSnapshots = false
         var holdWorktree = false
+        var holdLocate = false
         var diffs: [Diff] = []
         var running = 0
         var maxRunning = 0
@@ -73,11 +74,12 @@ final class FakeGitRunner: ErrorReportingCommandRunning {
         state.withLock { $0.worktreeFailure = message }
     }
 
-    func hold(diffs: Bool = false, snapshots: Bool = false, worktree: Bool = false) {
+    func hold(diffs: Bool = false, snapshots: Bool = false, worktree: Bool = false, locate: Bool = false) {
         state.withLock {
             $0.holdDiffs = diffs
             $0.holdSnapshots = snapshots
             $0.holdWorktree = worktree
+            $0.holdLocate = locate
         }
     }
 
@@ -87,6 +89,7 @@ final class FakeGitRunner: ErrorReportingCommandRunning {
             $0.holdDiffs = false
             $0.holdSnapshots = false
             $0.holdWorktree = false
+            $0.holdLocate = false
         }
         held.lock()
         held.broadcast()
@@ -119,6 +122,9 @@ final class FakeGitRunner: ErrorReportingCommandRunning {
     ) -> CapturedResult? {
         if arguments == ["--version"] {
             return Self.output("git version 2.54.0\n")
+        }
+        if arguments.contains("--show-toplevel") {
+            waitWhileHeld { $0.holdLocate }
         }
         var folder = ""
         var rest: [String] = []

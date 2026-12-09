@@ -64,6 +64,9 @@ struct SettingsSheet: View {
                     notificationsSection
                     usageSection
                     appearanceSection
+                    SettingsSection(title: L10n.string("settings.design")) {
+                        DesignSettingsSection(model: model, opening: $draft.designOpening)
+                    }
                 }
                 .padding(20)
             }

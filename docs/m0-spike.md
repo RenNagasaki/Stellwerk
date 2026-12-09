@@ -167,6 +167,42 @@ Claude Code 2.1.340 driven in a PTY from a temp folder, hooks (`SessionStart`, `
 | Can a new task title arrive before `SessionEnd` `clear`? | **No.** `SessionEnd` `clear` (old id) came 0.46 s after `/clear` was sent, `SessionStart` `clear` (new id) 0.05 s later; the title went to generic `Claude Code` between them and the next prompt's title (`Two`) came 1.6 s after `SessionEnd`, after its `UserPromptSubmit`. The kept title at `SessionEnd` is the cleared conversation's. | event and title log |
 | In-TUI `/resume` after `/clear` | `SessionEnd` `reason=resume` with the current (post-clear) id, then `SessionStart` `source=resume` with the picked old id, same process; the title goes back to the old conversation's (`One`). Prompts then run under the old id. So `/resume` leaves a conversation the same way `/clear` does, with another reason. | event and title log |
 
+## Design view T1 (2026-12-08)
+
+Probe run with the developer on 2026-12-09 (plan 2026-12-08-design-view). One Swift file compiled with `swiftc`
+(no bundle, no own signature), an NSWindow with a WKWebView on `WKWebsiteDataStore(forIdentifier:)`, a navigation
+delegate logging scheme and host, popups in a child window. WebKit on macOS 27.2, a public Claude Design artifact
+owned by the developer. Persistence was checked with this script probe; a bundled probe was not needed.
+
+| Check | Result |
+|---|---|
+| Public artifact, signed out | Renders completely (pages, navigation, interaction). A bar at the bottom offers "Sign in to see this artifact's data". |
+| Sign-in offer | Google, Apple, e-mail. |
+| E-mail code sign-in | Works inside the web view, same window (main frame `claude.ai`, link navigation), no popup; an hCaptcha subframe appears. The bar disappears afterwards. |
+| Google, Apple, SSO | Not tested: the developer's account signs in by e-mail only. They are not offered inside the view (they need other main frame hosts, which open in the browser). |
+| Persistence | Still signed in after quitting and starting the probe again, also without a bundle id. |
+| Store on disk | `~/Library/WebKit/<bundle id or process name>/WebsiteDataStore/<uuid>`. |
+| `remove(forIdentifier:)` before any web view existed in the process | Crashes the process inside WebKit (`removeDataStoreWithIdentifierImpl` -> `RunLoop::dispatch`, SIGSEGV). |
+| `remove(forIdentifier:)` after one web view (non-persistent store) was created and released | `ok`, the store folder is gone, the next start is signed out. Removing a store that does not exist also returns `ok`. |
+
+Hosts seen by the navigation delegate (main frame and subframes; subresources not recorded):
+
+- Main frame: `https://claude.ai` only (load, sign-in).
+- Subframes: `https://<uuid>.frame.claudeusercontent.com` (the artifact sandbox), `about:` frames (many, created by
+  the artifact renderer), `https://newassets.hcaptcha.com` (sign-in captcha).
+- No new-window requests.
+
+Navigation rules for `DesignNavigationPolicy`:
+
+- Main frame: allow `https` with host exactly `claude.ai`; any other https host -> open externally and cancel;
+  other schemes -> cancel. The e-mail code sign-in never leaves claude.ai; Google, Apple or SSO flows that need
+  another host open in the browser and are not offered inside the view (developer decision 2026-12-09).
+- Subframes: allow https (any host: sandbox frames, captcha) and `about:`; cancel every other scheme.
+- New-window requests: https -> open externally; else cancel.
+
+Pitfall for the app: initialize WebKit (create and release one web view on a non-persistent store) before calling
+`remove(forIdentifier:)` when no design window was opened in this run, else the app crashes.
+
 ## Recorded payloads (M2)
 
 Recorded 2026-12-06 with Claude Code 2.1.337, paths and ids anonymized.

@@ -1,5 +1,5 @@
 # Stellwerk documentation
-As of: 2026-12-08
+As of: 2026-12-09
 
 Documentation lives in the repo and is derived from the code. When code and docs disagree, the code wins and the docs are fixed.
 
@@ -38,7 +38,8 @@ unchanged", because Save can rescan folder groups and switches the usage display
 you" list offer only "Open" (no allow, deny or answer buttons): Claude Code's terminal stays the only place to answer.
 The changes view is read-only: it offers "Open in editor" but not the design's "Let Claude commit" (it would type into
 the terminal) or "Reset file" (it would write into the project). It shows all changes of the session's working tree,
-not only the session's own edits, and says so.
+not only the session's own edits, and says so. The design view (M7) has no screen in `docs/design/`: it shows the
+linked artifact itself, with a plain link entry and error texts.
 
 ## System overview
 
@@ -52,6 +53,8 @@ flowchart LR
     Wrapper -->|exec| UserStatus[user's own status line]
     App -->|claude agents --json| CLI
     App -->|git: snapshot, diff, worktree add| Repo[user's git repos]
+    App -->|design view, user-opened: WKWebView| Web[claude.ai artifact]
+    App -->|create .claude/design.json, exclude line| Repo
 ```
 
 ## Units
@@ -65,9 +68,11 @@ sections, layouts, selection rules, settings, known projects and the store (`Wor
 system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`),
 the session archive and history rules (`History/`: session records, `sessions.json` store with its lock, day
 sections and filters) and git access (`Changes/`: git resolution, locating, snapshots in a private object folder,
-diffs and their parsers, own worktree planning and creation).
+diffs and their parsers, own worktree planning and creation) and the design view logic (`Design/`: link folder from
+the located repo, reading and create-only writing of `.claude/design.json` with the `info/exclude` line, the web view
+navigation policy, the "Open designs as tabs" setting).
 
-**Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One window with a left sidebar (or rail), a main
+**Stellwerk** (`Sources/StellwerkApp/`): the SwiftUI/AppKit app. One main window (plus design windows) with a left sidebar (or rail), a main
 area in three arrangements (Tabs, Side by side, Overview) and a right group panel (or rail). `AppModel` owns the
 socket server, the login environment, the sessions in start order, selection, group membership and user names
 (in memory), the open sheet (settings, new project, independent session) and the folder scans; `WorkspaceModel`
@@ -77,7 +82,10 @@ restart and relaunch end and start processes. `AttentionCenter` turns status cha
 badge and auto resume after a limit; `Notifications.swift` holds the notifier (`UNUserNotificationCenter` only in an
 `.app` bundle), Dock badge and app activity behind protocols. `SessionArchiveModel` keeps `sessions.json` up to date;
 the history screen (`HistoryScreen`) shows the history and the restore offer. `ChangesService` takes and compares
-snapshots for the changes sheet and the header totals; the worktree sheet moves a session into its own worktree.
+snapshots for the changes sheet and the header totals; the worktree sheet moves a session into its own worktree. `DesignWindows` keeps one design window per link folder
+(own window or a tab in the main window's tab group, never restored, never keeps the app alive; `DesignQuit` makes a
+closed main window quit); its page shows the linked artifact in a WKWebView on Stellwerk's own data store
+(`DesignWebView.swift`) or the link entry, and Settings removes that store (`DesignWebDataRemover`).
 
 **stellwerk-bridge** (`Sources/StellwerkBridge/`): the helper in `Contents/Helpers/`. `hook` forwards a reduced hook
 payload to the app and always exits 0 silently; `statusline` forwards the status line JSON, then execs the user's own
@@ -143,6 +151,12 @@ with `spctl`, plus a record of commit and tree hash.
     (`WriteConflicts`). "Create own worktree" runs `git worktree add -b stellwerk/<name>
     <parent>/<repo>.worktrees/<name> HEAD` (the repo's own hooks run as with a manual call), then relaunches the
     session with `--resume` in the new folder and takes a new baseline. Folder scans skip `*.worktrees` folders.
+12. Show Design (header button, compact pane button, Cmd+Shift+D) takes the session's located repo through
+    `DesignLink.location` (main checkout; no new git call) and opens that folder's design window. The page reads
+    `.claude/design.json`: a valid `url` loads in the web view (first show and Reload only; main frame stays on
+    `https://claude.ai`, other https links open in the browser, `DesignNavigationPolicy`); without a file the link
+    entry runs `DesignLinkWriter`, the only write into a project besides `git worktree add`: it appends
+    `.claude/design.json*` to `<commonDir>/info/exclude` once, then creates the file with `O_EXCL` and only `url`.
 
 ## Where is what in the code
 
@@ -179,6 +193,8 @@ with `spctl`, plus a record of commit and tree hash.
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
+| Design link folder, link file reader and writer, navigation policy, tab setting | `Sources/StellwerkCore/Design/` |
+| Design windows and tabs, web view and data store removal, page, entry points, quit rule | `Sources/StellwerkApp/DesignWindows.swift`, `Sources/StellwerkApp/DesignWebView.swift`, `Sources/StellwerkApp/DesignPage.swift`, `Sources/StellwerkApp/DesignModel.swift`, `Sources/StellwerkApp/DesignViews.swift`, `Sources/StellwerkApp/DesignQuit.swift` |
 | Contrast math, terminal tint | `Sources/StellwerkCore/Color/` |
 | Custom group colour panel | `Sources/StellwerkApp/GroupColorPanel.swift` |
 | Reduce motion, accessibility texts | `Sources/StellwerkApp/Motion.swift`, `Sources/StellwerkApp/AccessibilityText.swift` |
@@ -223,3 +239,7 @@ with `spctl`, plus a record of commit and tree hash.
 | colour, custom colour | colour, Custom Colour… | Farbe, Eigene Farbe … |
 | terminal tint | terminal tint | Terminal-Tönung |
 | appearance (settings section) | Appearance | Darstellung |
+| design (button, menu) | Design, Show Design | Design, Design zeigen |
+| design view (feature, settings section) | design view | Designansicht |
+| design window | design window | Designfenster |
+| design view sign-in data | design view sign-in data | Anmeldedaten der Designansicht |

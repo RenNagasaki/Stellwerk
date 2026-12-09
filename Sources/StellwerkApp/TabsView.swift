@@ -82,6 +82,7 @@ private struct SessionHeader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             ChangesButton(model: model, token: session.token)
+            DesignButton(model: model, token: session.token)
 
             if let action = SessionLifecycle.of(session) {
                 Button {

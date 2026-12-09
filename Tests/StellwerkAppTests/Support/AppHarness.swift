@@ -120,8 +120,15 @@ final class AppHarness {
     let pauseSleeper = ManualSleeper()
     let notifier = FakeNotifier()
     let badge = FakeDockBadge()
-    let activity = FakeAppActivity()
+    let activity: FakeAppActivity
     let urlOpener = FakeURLOpener()
+    /// Shared by the fake design presenter and remover.
+    let designLog: DesignEventLog
+    let designPresenter: FakeDesignPresenter
+    let designRemover: FakeDesignRemover
+    /// The presenter and activity the model uses: the fakes unless a test passes real ones.
+    let presenter: DesignWindowPresenting
+    let appActivity: AppActivity
     let environment: [String: String]
     let agentsFile: URL
     let files: SessionFiles
@@ -146,8 +153,19 @@ final class AppHarness {
         lister: FolderListing = FolderLister(),
         archiveStore: SessionArchiveStore = TransientSessionArchiveStore(),
         environmentGate: EnvironmentGate = EnvironmentGate(),
-        gitRunner: ErrorReportingCommandRunning = NotARepositoryGitRunner()
+        gitRunner: ErrorReportingCommandRunning = NotARepositoryGitRunner(),
+        designPresenter: DesignWindowPresenting? = nil,
+        appActivity: AppActivity? = nil
     ) throws {
+        let log = DesignEventLog()
+        let fakePresenter = FakeDesignPresenter(log: log)
+        let fakeActivity = FakeAppActivity()
+        designLog = log
+        self.designPresenter = fakePresenter
+        designRemover = FakeDesignRemover(log: log)
+        presenter = designPresenter ?? fakePresenter
+        activity = fakeActivity
+        self.appActivity = appActivity ?? fakeActivity
         // Short folder name: the socket path must stay below the 104 byte limit.
         let name = "stw-" + String(UUID().uuidString.prefix(8))
         root = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
@@ -182,8 +200,9 @@ final class AppHarness {
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
             runner: probeRunner, clock: clock, environment: environment,
             sleepers: (sleeper, attentionSleeper, pauseSleeper, changesSleeper, gateSleeper),
-            attention: (notifier, badge, activity, urlOpener),
+            attention: (notifier, badge, self.appActivity, urlOpener),
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
+            design: (presenter, designRemover),
             environmentGate: environmentGate
         )
     }
@@ -194,8 +213,9 @@ final class AppHarness {
             files: files, picker: picker, scanner: scanner, lister: lister, home: home, timeZone: timeZone, store: store,
             runner: probeRunner, clock: clock, environment: environment,
             sleepers: (sleeper, attentionSleeper, pauseSleeper, changesSleeper, gateSleeper),
-            attention: (notifier, badge, activity, urlOpener),
+            attention: (notifier, badge, self.appActivity, urlOpener),
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
+            design: (presenter, designRemover),
             environmentGate: environmentGate
         )
     }
@@ -219,8 +239,9 @@ final class AppHarness {
         environment: [String: String],
         sleepers: (probe: ManualSleeper, attention: ManualSleeper, pause: ManualSleeper, changes: ManualSleeper,
                    gate: ManualSleeper),
-        attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: FakeAppActivity, opener: FakeURLOpener),
+        attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: AppActivity, opener: FakeURLOpener),
         archive: (store: SessionArchiveStore, sleeper: ManualSleeper, snapshotsRoot: URL, git: ErrorReportingCommandRunning),
+        design: (presenter: DesignWindowPresenting, remover: DesignWebDataRemoving),
         environmentGate: EnvironmentGate
     ) -> AppModel {
         AppModel(
@@ -237,6 +258,8 @@ final class AppHarness {
             archiveStore: archive.store,
             snapshotsRoot: archive.snapshotsRoot,
             gitRunner: archive.git,
+            designPresenter: design.presenter,
+            designDataRemover: design.remover,
             loadEnvironment: {
                 await environmentGate.wait()
                 return environment
@@ -434,10 +457,13 @@ func withHarness(
     lister: FolderListing = FolderLister(),
     archiveStore: SessionArchiveStore = TransientSessionArchiveStore(),
     gitRunner: ErrorReportingCommandRunning = NotARepositoryGitRunner(),
+    designPresenter: DesignWindowPresenting? = nil,
+    appActivity: AppActivity? = nil,
     _ body: (AppHarness) async throws -> Void
 ) async throws {
     let harness = try AppHarness(
-        live: live, store: store, lister: lister, archiveStore: archiveStore, gitRunner: gitRunner
+        live: live, store: store, lister: lister, archiveStore: archiveStore, gitRunner: gitRunner,
+        designPresenter: designPresenter, appActivity: appActivity
     )
     do {
         try await harness.start()

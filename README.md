@@ -25,6 +25,7 @@ Download the release ZIP and move `Stellwerk.app` to Applications before the fir
 - History and restore bring back earlier sessions, also after a restart.
 - A changes view shows what a session changed in its folder.
 - Own worktree: start a session in a new git worktree.
+- Design view: show a project's Claude Design artifact (linked in `.claude/design.json`) in its own window, or as a tab next to the sessions.
 
 ## How it works
 
@@ -33,13 +34,15 @@ Download the release ZIP and move `Stellwerk.app` to Applications before the fir
 - Your own status line command keeps running behind a wrapper.
 - `claude agents --json` serves as an activity probe.
 - git is used read-only. Snapshots live only in Stellwerk's own Application Support folder. `git worktree add` runs only when you ask for an own worktree, and then the repository's own hooks run.
+- Linking a design is the only other write to a project: Stellwerk creates `.claude/design.json` (only the `url`) in the main checkout, never overwrites an existing one, and adds one line `.claude/design.json*` to the repository's `info/exclude` so git ignores it. The file is Stellwerk's own, not Claude Code configuration.
 - Under the hardened runtime, `DYLD_*` environment variables are not passed on.
 
 ## Privacy
 
 - No telemetry and no analytics.
-- Stellwerk itself makes no network requests. Network traffic comes from the `claude` CLI and from git commands you trigger.
-- Stellwerk never reads, stores or sends login tokens and never calls Anthropic endpoints.
+- Stellwerk itself makes no network requests. Network traffic comes from the `claude` CLI, from git commands you trigger and from the design view.
+- Stellwerk never reads, stores or sends login tokens itself and never calls Anthropic endpoints itself.
+- Exception, the design view: when you open it, an embedded WebKit view shows the linked `https://claude.ai/artifact/<id>`. The page loads whatever claude.ai loads, third-party content included (for example the artifact sandbox on `claudeusercontent.com` and a sign-in captcha). You sign in by e-mail code inside the view; links to other sites open in your browser. WebKit keeps the claude.ai sign-in in Stellwerk's own data store under `~/Library/WebKit/<Stellwerk's bundle id>/WebsiteDataStore/`. Stellwerk's code never reads cookies or web storage and injects no script. Safe Browsing lookups are off in this view. The store is not removed when you delete the app: use Settings > Remove design view sign-in data first.
 
 Local data in `~/Library/Application Support/Stellwerk/`:
 
