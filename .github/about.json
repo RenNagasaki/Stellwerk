@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "repository": "RenNagasaki/Stellwerk",
+  "description": "Native macOS app to start, watch and group many Claude Code CLI sessions. Independent, not affiliated with Anthropic.",
+  "topics": [
+    "agpl",
+    "agplv3",
+    "claude-code",
+    "developer-tools",
+    "macos",
+    "session-manager",
+    "swift",
+    "swiftui",
+    "terminal"
+  ]
+}
