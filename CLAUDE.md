@@ -81,8 +81,10 @@ release-check: testplan=docs/release-testplan.md
   hooks go in via `--settings <json>`; the status line is wrapped, the user's own one keeps running.
 - No telemetry. "Not affiliated with Anthropic" notice; no "Claude" in app name or logo.
 - No native replacement of Claude Code's TUI (no own input field or permission buttons): the terminal is the source of truth.
-- Never send keystrokes the user did not type. Pause and resume end and start processes; the only text Stellwerk
-  hands to Claude Code is the continue prompt as a launch argument (auto resume, Continue now).
+- Sends Claude Code only what the user typed, pasted or dropped, never synthetic keystrokes. A file drop pastes the
+  shell-escaped paths through SwiftTerm's `pasteText` (bracketed, sanitized; paths with control characters are left
+  out). Pause and resume end and start processes; the only text Stellwerk itself hands to Claude Code is the
+  continue prompt as a launch argument (auto resume, Continue now).
 
 ## Docs
 
@@ -123,7 +125,12 @@ release-check: testplan=docs/release-testplan.md
 - Stop = `requestStop` + SIGTERM, so it ends as done, not error (exit 143). Session names come from Claude Code's
   terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
 - A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.
-- Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text.
+- Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text. The
+  terminal registers only `.fileURL` (`TerminalDrop` + Core `DroppedPaths`), so session drags pass to the SwiftUI
+  drop targets; a drop needs a live session (`AppModel.isLive`, read per drag callback) and selects that session.
+- Setting `acceptFirstClick` (default on) applies `.allowsWindowActivationEvents` on RootView, every sheet and the
+  plus popover (a new sheet or popover needs it too). The terminal keeps `acceptsFirstMouse` false: the click
+  monitor already selects on the activating click, and passing it to SwiftTerm would clear a selection.
 - Session records (history, current run, restore offer) live in `sessions.json` (version 1, own store and rules,
   next to `workspace.json`); one app instance holds `sessions.lock`. History resume and restore are a new row whose
   first launch carries a `ResumeRequest` through `prepareLaunch` (no second launch path); check `claude agents

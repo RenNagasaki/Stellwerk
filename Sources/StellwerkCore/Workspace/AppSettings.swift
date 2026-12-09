@@ -110,6 +110,8 @@ public struct AppSettings: Equatable, Sendable {
     public var terminalTint: Double
     public var designOpening: DesignOpening
     public var sidebarHistory: SidebarHistorySettings
+    /// One click on an inactive Stellwerk window both activates it and acts.
+    public var acceptFirstClick: Bool
 
     public init(
         mainFolder: String? = nil,
@@ -121,7 +123,8 @@ public struct AppSettings: Equatable, Sendable {
         showCost: Bool = false,
         terminalTint: Double = TerminalTint.defaultStrength,
         designOpening: DesignOpening = .window,
-        sidebarHistory: SidebarHistorySettings = SidebarHistorySettings()
+        sidebarHistory: SidebarHistorySettings = SidebarHistorySettings(),
+        acceptFirstClick: Bool = true
     ) {
         self.terminalTint = TerminalTint.clamp(terminalTint)
         self.mainFolder = mainFolder
@@ -133,6 +136,7 @@ public struct AppSettings: Equatable, Sendable {
         self.showCost = showCost
         self.designOpening = designOpening
         self.sidebarHistory = sidebarHistory
+        self.acceptFirstClick = acceptFirstClick
     }
 
     /// The folder independent sessions are created in.
@@ -147,7 +151,7 @@ public struct AppSettings: Equatable, Sendable {
 extension AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint,
-            designOpening, sidebarHistory
+            designOpening, sidebarHistory, acceptFirstClick
     }
 
     public init(from decoder: Decoder) throws {
@@ -164,7 +168,8 @@ extension AppSettings: Codable {
             terminalTint: (try? c.decodeIfPresent(Double.self, forKey: .terminalTint)) ?? TerminalTint.defaultStrength,
             designOpening: c.decodeLenient(DesignOpening.self, forKey: .designOpening, default: .window),
             sidebarHistory: (try? c.decodeIfPresent(SidebarHistorySettings.self, forKey: .sidebarHistory))
-                ?? SidebarHistorySettings()
+                ?? SidebarHistorySettings(),
+            acceptFirstClick: (try? c.decodeIfPresent(Bool.self, forKey: .acceptFirstClick)) ?? true
         )
     }
 
@@ -180,6 +185,7 @@ extension AppSettings: Codable {
         try c.encode(terminalTint, forKey: .terminalTint)
         try c.encode(designOpening, forKey: .designOpening)
         try c.encode(sidebarHistory, forKey: .sidebarHistory)
+        try c.encode(acceptFirstClick, forKey: .acceptFirstClick)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

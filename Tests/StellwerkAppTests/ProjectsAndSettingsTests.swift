@@ -295,8 +295,10 @@ struct ProjectsAndSettingsTests {
             var draft = h.model.workspace.state.settings
             draft.showTokens = false
             draft.notifications.sound = false
+            draft.acceptFirstClick = false
             h.model.closeSheet()
             #expect(h.model.workspace.state.settings == AppSettings())
+            #expect(h.model.acceptsFirstClick)
 
             h.model.openSettings()
             draft.showTokens = true
@@ -307,6 +309,7 @@ struct ProjectsAndSettingsTests {
             let saved = h.model.workspace.state.settings
             #expect(saved.notifications.sound == false)
             #expect(saved.showCost)
+            #expect(!h.model.acceptsFirstClick)
             #expect(saved.independentRoot == ProjectPath.standardize(h.root.appendingPathComponent("solo").path))
             #expect(h.model.visibleUsage(of: summary) == (1200, 2.5))
             #expect(h.scanner.requests.isEmpty)

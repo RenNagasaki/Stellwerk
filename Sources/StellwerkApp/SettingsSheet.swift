@@ -62,6 +62,7 @@ struct SettingsSheet: View {
                     independentSection
                     groupsSection
                     sidebarSection
+                    windowSection
                     notificationsSection
                     usageSection
                     appearanceSection
@@ -267,6 +268,16 @@ struct SettingsSheet: View {
             .disabled(!draft.sidebarHistory.show)
             .opacity(draft.sidebarHistory.show ? 1 : 0.5)
             SettingsHint(text: L10n.string("settings.sidebarHistoryHint"))
+        }
+    }
+
+    // MARK: Window
+
+    private var windowSection: some View {
+        SettingsSection(title: L10n.string("settings.window")) {
+            Toggle(L10n.string("settings.acceptFirstClick"), isOn: $draft.acceptFirstClick)
+                .toggleStyle(.switch)
+            SettingsHint(text: L10n.string("settings.acceptFirstClickHint"))
         }
     }
 

@@ -482,6 +482,9 @@
 "settings.sidebarHistory" = "Verlauf in der Seitenleiste zeigen";
 "settings.sidebarHistoryPeriod" = "Zeitraum";
 "settings.sidebarHistoryHint" = "Beendete Sitzungen erscheinen als Zeilen in ihrer Gruppe oder ihrem Projekt, unter den offenen.";
+"settings.window" = "Fenster";
+"settings.acceptFirstClick" = "Ersten Klick annehmen";
+"settings.acceptFirstClickHint" = "Ist Stellwerk nicht die aktive App, aktiviert ein Klick auf eine Sitzung, einen Tab oder eine Schaltfläche das Fenster und wirkt sofort. Aus: Der erste Klick aktiviert nur das Fenster.";
 "settings.period.today" = "Heute";
 "settings.period.sevenDays" = "7 Tage";
 "settings.period.thirtyDays" = "30 Tage";

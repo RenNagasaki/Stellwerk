@@ -37,6 +37,7 @@ struct SideBySideView: View {
         }
         .sheet(item: $layoutSheet) { mode in
             LayoutSheet(model: model, mode: mode) { layoutSheet = nil }
+                .allowsWindowActivationEvents(model.acceptsFirstClick)
         }
         .alert(L10n.format("layout.deleteTitle", layout.name), isPresented: $confirmingDelete) {
             Button(L10n.string("layout.deleteConfirm"), role: .destructive) { model.split.deleteActive() }

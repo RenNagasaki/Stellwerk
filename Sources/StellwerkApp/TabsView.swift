@@ -29,6 +29,7 @@ struct TabsView: View {
                     focusRequest: model.terminalFocusRequest,
                     label: AccessibilityText.terminal(name: summary.name),
                     value: StatusPresentation(summary: summary, now: model.now, timeZone: model.zone).label,
+                    isLive: { model.isLive(session.token) },
                     onActivate: { model.terminalActivated(session.token) }
                 )
                     .id("\(session.token)-\(session.launchGeneration)")

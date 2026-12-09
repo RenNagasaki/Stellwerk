@@ -1526,6 +1526,8 @@ final class AppModel {
 
     // MARK: Settings and folder groups
 
+    var acceptsFirstClick: Bool { workspace.state.settings.acceptFirstClick }
+
     /// Applies the settings sheet's draft. Detection without a main folder falls back to manual; manual mode turns
     /// every folder group manual; in detection mode every save scans again and applies that result.
     func saveSettings(_ draft: AppSettings) {

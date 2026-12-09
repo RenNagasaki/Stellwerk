@@ -72,7 +72,8 @@ private func sampleStateV2() -> WorkspaceState {
                                             autoResume: true),
         showTokens: false,
         showCost: true,
-        sidebarHistory: SidebarHistorySettings(show: false, period: .thirtyDays)
+        sidebarHistory: SidebarHistorySettings(show: false, period: .thirtyDays),
+        acceptFirstClick: false
     )
     state.knownProjects = [
         KnownProject(path: "/work/clients/shop/api", group: .group(WorkspaceFixtures.groupID(2)),
@@ -156,6 +157,7 @@ private let recordedV2 = """
         settings["terminalTint"] = TerminalTint.defaultStrength
         settings["designOpening"] = "window"
         settings["sidebarHistory"] = ["show": true, "period": "sevenDays"]
+        settings["acceptFirstClick"] = true
         var expected = recorded
         expected["settings"] = settings
         #expect(written == expected as NSDictionary)
@@ -220,6 +222,26 @@ private let recordedV2 = """
         let settings = try JSONDecoder().decode(AppSettings.self, from: data)
         #expect(settings.sidebarHistory == expected)
         #expect(settings.showCost)
+    }
+
+    @Test(arguments: [
+        ("{}", true),
+        (#"{"acceptFirstClick":false}"#, false),
+        (#"{"acceptFirstClick":true}"#, true),
+        (#"{"acceptFirstClick":"no","showCost":true}"#, true),
+        (#"{"acceptFirstClick":0}"#, true),
+    ])
+    func acceptFirstClickDecodesLeniently(json: String, expected: Bool) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.acceptFirstClick == expected)
+        #expect(AppSettings().acceptFirstClick)
+    }
+
+    @Test func acceptFirstClickOffRoundTrips() throws {
+        let settings = AppSettings(acceptFirstClick: false)
+        let json = try #require(String(data: try JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(json.contains(#""acceptFirstClick":false"#))
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) == settings)
     }
 
     @Test(arguments: SidebarHistoryPeriod.allCases)

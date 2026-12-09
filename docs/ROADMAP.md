@@ -53,6 +53,7 @@
 - [x] Terminal background tinted by its group colour (strength slider in settings); group colour freely choosable
 - [x] Public GitHub mirror (privacy gate, `site/`, mirror CI job) that gives the AGPL source URL for README and release
 - [x] Sidebar: "Ended" apart from "Done", history as ended rows in groups and projects (setting, default on), row name follows the new conversation after `/clear`
+- [x] Terminal accepts dropped files as shell-escaped paths (like Terminal.app); setting "Accept first click" (default on) so one click on an inactive Stellwerk window activates and acts
 - [ ] Signed and notarized build
 
 ## Backlog

@@ -76,7 +76,7 @@ The final release build with the public source URL has not been made yet.
 | Dock badge counts waiting sessions | not run (ok 2026-12-07) |
 | Waiting list: order, reason, Open, rail count, zero state | not run (ok 2026-12-07) |
 | Pause during a turn, Don't pause, Resume; Pause all / Resume all | not run (ok 2026-12-07) |
-| No keystroke typed by Stellwerk | not run (ok 2026-12-07) |
+| Stellwerk sends nothing the user did not type, paste or drop | not run (ok 2026-12-07) |
 
 ## History and changes (M5)
 
@@ -116,3 +116,14 @@ The final release build with the public source URL has not been made yet.
 | System setting "Prefer tabs: Always" with Stellwerk's setting off: a design still opens as its own window | not run |
 | Closing the main window with a design window open asks, then quits; design windows are not restored on the next start | not run |
 | Developer ID signed bundle under the hardened runtime: design view loads, sign-in works | not run |
+
+## Terminal drop and first click (M7)
+
+| Check | Status |
+|---|---|
+| A screenshot file dropped on a running session's terminal becomes an image attachment in Claude Code's prompt; several files arrive in order; a path with spaces, `'`, `(`, `&` and a non-ASCII name arrives escaped and is attached | ok 2026-12-09 (developer, verify bundle) |
+| A screenshot dragged from the floating screenshot thumbnail is attached (or, without a file URL, refused) | ok 2026-12-09 (developer, verify bundle) |
+| A drop on a pane that is not selected selects that session; a drop on an ended session does nothing | ok 2026-12-09 (developer, verify bundle) |
+| A session dropped on a terminal types nothing; in side by side it still becomes a column | ok 2026-12-09 (developer, verify bundle) |
+| Settings > Window > Accept the first click on (default): with another app active, one click on a pane header, a tab, a sidebar row and the plus button acts at once; off: the first click only activates the window | ok 2026-12-09 (developer, verify bundle) |
+| With another app active, one click into a terminal of a session that is not selected selects it, with the setting on and off | ok 2026-12-09 (developer, verify bundle) |

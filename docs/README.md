@@ -198,6 +198,7 @@ repository; website content lives in `site/`.
 | Context menus, dialogs, drag | `Sources/StellwerkApp/ContextMenus.swift`, `Sources/StellwerkApp/Dialogs.swift`, `Sources/StellwerkApp/SessionDrag.swift` |
 | Plus menu, new project dialog, settings, start screen, folder services | `Sources/StellwerkApp/PlusMenu.swift`, `Sources/StellwerkApp/NewProjectModel.swift`, `Sources/StellwerkApp/NewProjectSheet.swift`, `Sources/StellwerkApp/SettingsSheet.swift`, `Sources/StellwerkApp/StartScreen.swift`, `Sources/StellwerkApp/FolderServices.swift` |
 | Session, launches (pause, resume, restart), terminal hosting | `Sources/StellwerkApp/SessionController.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
+| File drop on a terminal | `Sources/StellwerkCore/Terminal/DroppedPaths.swift`, `Sources/StellwerkApp/TerminalDrop.swift`, `Sources/StellwerkApp/TerminalViews.swift` |
 | Session records, archive and store, history sections and filters | `Sources/StellwerkCore/History/`, `Sources/StellwerkCore/Persistence/StoredFile.swift` (broken-file rename shared with the workspace store) |
 | Git resolution, locating, snapshots, diffs and parsers, worktree planning | `Sources/StellwerkCore/Changes/`, `Sources/StellwerkCore/Launch/CommandRunner.swift` (`ErrorReportingCommandRunning`) |
 | Write tools, same-folder conflicts | `Sources/StellwerkCore/Status/WriteTools.swift`, `Sources/StellwerkCore/Workspace/WriteConflicts.swift` |
@@ -255,6 +256,7 @@ repository; website content lives in `site/`.
 | colour, custom colour | colour, Custom Colour… | Farbe, Eigene Farbe … |
 | terminal tint | terminal tint | Terminal-Tönung |
 | appearance (settings section) | Appearance | Darstellung |
+| window (settings section), accept the first click | Window, Accept the first click | Fenster, Ersten Klick annehmen |
 | design (button, menu) | Design, Show Design | Design, Design zeigen |
 | design view (feature, settings section) | design view | Designansicht |
 | design window | design window | Designfenster |

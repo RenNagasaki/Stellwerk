@@ -24,7 +24,7 @@ Stellwerk gathers all sessions in one window, shows the status of each one from 
 
 1. **Installed CLI only:** Stellwerk launches only the installed `claude` CLI and passes per-session hooks through `--settings`.
 2. **Status from Claude Code:** Hooks, the status line and `claude agents --json` tell Stellwerk what each session is doing.
-3. **Terminal stays in charge:** You type into Claude Code's own terminal interface; Stellwerk never sends keystrokes you did not type.
+3. **Terminal stays in charge:** You type into Claude Code's own terminal interface; Stellwerk sends only what you type, paste or drop there (a dropped file arrives as its path).
 
 ## install
 

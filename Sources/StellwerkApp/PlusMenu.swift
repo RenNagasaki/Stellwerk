@@ -18,6 +18,7 @@ struct PlusMenuButton<Label: View>: View {
         .accessibilityLabel(L10n.string("plusMenu.help"))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             PlusMenu(model: model) { isPresented = false }
+                .allowsWindowActivationEvents(model.acceptsFirstClick)
         }
     }
 }

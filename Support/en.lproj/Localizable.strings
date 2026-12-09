@@ -482,6 +482,9 @@
 "settings.sidebarHistory" = "Show history in the sidebar";
 "settings.sidebarHistoryPeriod" = "Period";
 "settings.sidebarHistoryHint" = "Ended sessions appear as rows in their group or project, below the open ones.";
+"settings.window" = "Window";
+"settings.acceptFirstClick" = "Accept the first click";
+"settings.acceptFirstClickHint" = "When Stellwerk is not the active app, one click on a session, tab or button activates the window and acts at once. Off: the first click only activates the window.";
 "settings.period.today" = "Today";
 "settings.period.sevenDays" = "7 days";
 "settings.period.thirtyDays" = "30 days";

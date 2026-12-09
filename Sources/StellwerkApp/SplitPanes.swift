@@ -189,6 +189,7 @@ private struct SplitPane: View {
                         focusRequest: model.terminalFocusRequest,
                         label: AccessibilityText.terminal(name: summary.name),
                         value: StatusPresentation(summary: summary, now: model.now, timeZone: model.zone).label,
+                        isLive: { model.isLive(token) },
                         onActivate: { model.terminalActivated(token) }
                     )
                     .id("\(token)-\(session.launchGeneration)")

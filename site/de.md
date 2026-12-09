@@ -24,7 +24,7 @@ Stellwerk sammelt alle Sitzungen in einem Fenster, zeigt den Status jeder Sitzun
 
 1. **Nur die installierte CLI:** Stellwerk startet nur die installierte `claude`-CLI und übergibt Hooks pro Sitzung über `--settings`.
 2. **Status von Claude Code:** Hooks, die Statuszeile und `claude agents --json` sagen Stellwerk, was jede Sitzung gerade tut.
-3. **Das Terminal bestimmt:** Du tippst in die Terminaloberfläche von Claude Code selbst; Stellwerk sendet nie Tasten, die du nicht getippt hast.
+3. **Das Terminal bestimmt:** Du tippst in die Terminaloberfläche von Claude Code selbst; Stellwerk sendet nur, was du dort tippst, einfügst oder ablegst (eine abgelegte Datei kommt als ihr Pfad an).
 
 ## install
 

@@ -34,21 +34,29 @@ struct RootView: View {
         .modifier(ConfirmationAlert(model: model))
         .sheet(item: Binding(get: { model.renameTarget }, set: { if $0 == nil { model.cancelRename() } })) { target in
             RenameSheet(model: model, target: target)
+                .allowsWindowActivationEvents(model.acceptsFirstClick)
         }
         .sheet(item: Binding(get: { model.sheet }, set: { if $0 == nil { model.closeSheet() } })) { sheet in
-            switch sheet {
-            case .settings: SettingsSheet(model: model)
-            case .newProject:
-                if let newProject = model.newProject {
-                    NewProjectSheet(model: newProject)
-                }
-            case .independent: IndependentSheet(model: model)
-            case .restoreSelection: RestoreSelectionSheet(model: model)
-            case let .changes(token): ChangesSheet(model: model, token: token)
-            case .worktree:
-                if let move = model.worktreeMove {
-                    WorktreeSheet(app: model, model: move)
-                }
+            sheetContent(sheet)
+                .allowsWindowActivationEvents(model.acceptsFirstClick)
+        }
+        .allowsWindowActivationEvents(model.acceptsFirstClick)
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: AppModel.Sheet) -> some View {
+        switch sheet {
+        case .settings: SettingsSheet(model: model)
+        case .newProject:
+            if let newProject = model.newProject {
+                NewProjectSheet(model: newProject)
+            }
+        case .independent: IndependentSheet(model: model)
+        case .restoreSelection: RestoreSelectionSheet(model: model)
+        case let .changes(token): ChangesSheet(model: model, token: token)
+        case .worktree:
+            if let move = model.worktreeMove {
+                WorktreeSheet(app: model, model: move)
             }
         }
     }

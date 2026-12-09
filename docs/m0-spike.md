@@ -38,7 +38,8 @@ only: the transcript JSONL files (undocumented format; version and fields in "Se
 - A new folder shows Claude Code's trust dialog first; the default answer is "No, exit". The user answers it in the
   terminal; Stellwerk must not press keys for the user.
 - Pressing Enter blindly at an unknown prompt can trigger setup dialogs of Claude Code (seen: auto mode setup).
-  Stellwerk never sends keystrokes the user did not type (pause and resume end and start processes instead, M4).
+  Stellwerk sends only what the user typed, pasted or dropped, never synthetic keystrokes (pause and resume end and
+  start processes instead, M4).
 - Harmless read-only commands (e.g. `date`) are allowed without a prompt, so not every tool call produces a
   `PermissionRequest`.
 
@@ -101,7 +102,8 @@ default permission mode, scratch folder; SwiftTerm 1.99.5 source read for keys a
 | Subagent tool input | Not recorded (the model did not call it); `description` per the tool schema. NotebookEdit uses `notebook_path` (tool schema). |
 | `claude agents --json` with several sessions | Lists every running interactive session (7 at once, also foreign ones), one entry per `pid`; a call took 0.11-0.13 s. M1 verified that the entry's `pid` is the PTY child pid. |
 | Keys with a focused terminal (SwiftTerm source) | `performKeyEquivalent` and `keyDown` hand only Command-modified keys to the main menu; F2, Ctrl+Tab and Option+Up are encoded and sent to the PTY unless AppKit offers them to the menu first. Bind Cmd+Shift+] / Cmd+Shift+[ and Cmd+Opt+Left/Right (always reach the menu); Ctrl+Tab and F2 are bound too and checked manually (M2 manual checks); rename with a focused terminal goes through the context menu. |
-| Drag over a terminal (SwiftTerm source) | The Mac terminal view registers no drag types, so it accepts no drop itself and a text drop types nothing; AppKit offers the drop to the nearest superview registered for the type (the SwiftUI host). Checked manually with the custom type (M2 manual checks). |
+| Drag over a terminal (SwiftTerm source) | SwiftTerm's Mac terminal view registers no drag types. `SessionTerminalView` registers only `.fileURL`, so a text or session drop is not accepted by it and AppKit offers it to the nearest superview registered for the type (the SwiftUI host). A file drop is pasted with SwiftTerm's `pasteText` (bracketed when the app enabled bracketed paste, sanitized like a clipboard paste). Session drop checked manually (M2 manual checks). |
+| File drop into a real `claude` (2.1.341, 2026-12-09) | At start Claude Code enables bracketed paste (`ESC[?2004h`), focus reporting (`?1004h`) and `?2031h`, no mouse tracking. A dropped screenshot path (plain, with spaces, `'`, `(`, `&`, a non-ASCII name; several files; the floating screenshot thumbnail) is pasted escaped and becomes an image attachment. Checked by the developer in the verify bundle. |
 | Trust dialog | Default selection is "No, exit"; Enter on it exits with "Claude Code didn't start because this folder isn't trusted." |
 
 ## M3 T0 (2026-12-06)
