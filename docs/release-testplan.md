@@ -16,6 +16,8 @@ Ticked only when the run on the final release build covered the section (status 
 - [ ] Distribution and system integration checks ran on the notarized release ZIP
 - [ ] M1-M6 checks ran or are listed as not run with their last result
 - [ ] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
+  (`git rev-parse <tag>^{commit}` equals the record's `commit=`; after `git fetch https://github.com/RenNagasaki/Stellwerk
+  refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{tree}` equals the record's `snapshot_tree=`)
 - [ ] README install sentence matches the release (Developer ID signed and notarized)
 
 ## Last run

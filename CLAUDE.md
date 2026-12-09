@@ -21,7 +21,8 @@ As of: 2026-12-09
 
 ## Commands
 
-- `node .claude/verify.js`: build, `swift test`, bundle into `.build/verify-app`, `codesign --verify`, helper smoke.
+- `node .claude/verify.js`: build, `swift test`, snapshot script test (`Tests/scripts/`), bundle into
+  `.build/verify-app`, `codesign --verify`, helper smoke.
   Jobs = 80 % of the cores, or `VERIFY_JOBS` (parallel agents split the cap).
 - `tools/make-app.sh`: builds `dist/Stellwerk.app` (release, ad hoc signed); `STELLWERK_CONFIG`, `STELLWERK_APP_DIR`;
   with `STELLWERK_SIGN_IDENTITY` (a keychain identity name) Developer ID signing, hardened runtime, timestamp, no
@@ -35,7 +36,11 @@ As of: 2026-12-09
   record of commit and tree hash; `--notarize` uploads with the keychain profile named by `STELLWERK_NOTARY_PROFILE`
   (only after the developer's explicit OK), staples and checks with `spctl`. Refuses a dirty tree and the
   `SOURCE_URL` placeholder in `tools/third-party/header.md` unless `--test-build`. Never read or print credentials.
-- No CI yet.
+- CI (`.gitlab-ci.yml`, GitLab is origin): `gitleaks`, `privacy-gate` (tree mode) and `mirror:github` on `main` and
+  tags, then `site-check` for `site/`. No build or test job (Linux runners, Swift needs macOS), so no `ci-verify` marker.
+  The mirror is a snapshot (`tools/ci/github-snapshot.sh`): one parentless commit to GitHub `main` (forced, only while
+  the pipeline commit is GitLab main's head) or the tag (never forced), without `CLAUDE.md`, `docs/plans/`,
+  `docs/workpackages/`; under `.claude/` only `verify.js` may be tracked. `release.sh` records `snapshot_tree=`.
 
 release-check: testplan=docs/release-testplan.md
 

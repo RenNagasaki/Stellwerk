@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // .claude/verify.js - the ONE check command of this project.
-// Usage: node .claude/verify.js (no arguments, from the repo root). exit 0 = build, tests, bundle and smoke green.
+// Usage: node .claude/verify.js (no arguments, from the repo root). exit 0 = build, tests, snapshot script test,
+// bundle and smoke green.
 // VERIFY_LEVEL=quick and full run the same steps. VERIFY_JOBS overrides the build parallelism.
 
 const { spawnSync } = require("child_process");
@@ -137,6 +138,7 @@ if (process.platform !== "darwin") {
 
 step("swift build", "swift", ["build", "-j", jobs, "--build-tests"]);
 step("swift test", "swift", ["test", "-j", jobs, "--skip-build", "--no-parallel"]);
+step("snapshot script", "sh", [path.join(root, "Tests", "scripts", "github-snapshot-test.sh")]);
 step("app bundle", "bash", [path.join(root, "tools", "make-app.sh")], {
   ...process.env,
   VERIFY_JOBS: jobs,

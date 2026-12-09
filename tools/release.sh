@@ -116,11 +116,16 @@ zip="dist/$name.zip"
 
 show git rev-parse HEAD
 show git rev-parse 'HEAD^{tree}'
-echo "+ write commit, tree, version and build to $record"
+show sh tools/ci/github-snapshot.sh --tree
+# The GitHub mirror carries this tree for the release tag; the test plan compares the two.
+snapshot_tree="$(sh tools/ci/github-snapshot.sh --tree)" || fail "tools/ci/github-snapshot.sh --tree failed"
+echo "release: snapshot tree $snapshot_tree"
+echo "+ write commit, tree, snapshot tree, version and build to $record"
 if (( ! dry_run )); then
   {
     echo "commit=$(git rev-parse HEAD)"
     echo "tree=$(git rev-parse 'HEAD^{tree}')"
+    echo "snapshot_tree=$snapshot_tree"
     echo "version=$version"
     echo "build=$build"
   } > "$record"
