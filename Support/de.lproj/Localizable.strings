@@ -55,6 +55,8 @@
 "arrangement.overview" = "Übersicht";
 "overview.empty" = "Noch keine Sitzungen. Starte eine mit + oder „Neue unabhängige Sitzung“ (⌘N).";
 "tabs.label" = "Sitzungen dieser Gruppe";
+"tabs.moveLeft" = "Tab nach links verschieben";
+"tabs.moveRight" = "Tab nach rechts verschieben";
 
 /* Right group panel */
 "groupPanel.group" = "Gruppe %@";

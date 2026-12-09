@@ -125,6 +125,8 @@ release-check: testplan=docs/release-testplan.md
 - Stop = `requestStop` + SIGTERM, so it ends as done, not error (exit 143). Session names come from Claude Code's
   terminal title (`TerminalTitle`), not from `claude agents --json` (`name` is a folder slug).
 - A focused SwiftTerm view gets every non-Cmd key: shortcuts for the menu use Cmd; Ctrl+Tab is caught by a key monitor.
+- Session order = `AppModel.sessions` (start order until reordered): tab bar, sidebar and current run follow it.
+  Tab drops reorder it through `SessionOrder` (Core); pane headers in side by side are drag sources too.
 - Drag uses the custom type `stellwerk.session-reference` (exported in `Support/Info.plist`), never plain text. The
   terminal registers only `.fileURL` (`TerminalDrop` + Core `DroppedPaths`), so session drags pass to the SwiftUI
   drop targets; a drop needs a live session (`AppModel.isLive`, read per drag callback) and selects that session.

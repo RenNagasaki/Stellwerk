@@ -296,6 +296,7 @@ private struct PaneHeader: View {
             Rectangle().fill(Theme.border).frame(height: 1)
         }
         .contentShape(Rectangle())
+        .sessionDraggable(session.token, name: summary.name)
         .focusable()
         .onTapGesture { model.select(session.token) }
         .onKeyPress(keys: [.return, .space]) { _ in

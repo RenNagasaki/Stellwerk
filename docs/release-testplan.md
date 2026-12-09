@@ -127,3 +127,13 @@ The final release build with the public source URL has not been made yet.
 | A session dropped on a terminal types nothing; in side by side it still becomes a column | ok 2026-12-09 (developer, verify bundle) |
 | Settings > Window > Accept the first click on (default): with another app active, one click on a pane header, a tab, a sidebar row and the plus button acts at once; off: the first click only activates the window | ok 2026-12-09 (developer, verify bundle) |
 | With another app active, one click into a terminal of a session that is not selected selects it, with the setting on and off | ok 2026-12-09 (developer, verify bundle) |
+
+## Tab and pane header drag (M7)
+
+| Check | Status |
+|---|---|
+| A tab dragged onto another tab of the bar takes its place (from the left: after it, from the right: before it); the sidebar shows the new order | not run |
+| A tab dropped on the empty area behind the last tab becomes the last tab | not run |
+| A sidebar row of another group dropped on a tab joins that group at the tab's place; a project session dropped on an Independent tab stays where it is | not run |
+| VoiceOver on a tab offers Move tab left / right; both stop at the edges | not run |
+| In side by side, a pane header dragged onto another pane moves the column there (left half: before, right half: after); dropped on a sidebar group it moves the session; a click on the header still selects the pane | not run |

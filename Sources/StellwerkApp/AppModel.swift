@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StellwerkCore
 
-/// App-wide state: bridge, login environment, sessions in start order, selection, membership, workspace and
+/// App-wide state: bridge, login environment, sessions in order (start order until a tab moves), selection, membership, workspace and
 /// session archive. Bridge messages reach their session by launch token only, through `launchIndex`.
 @MainActor
 @Observable
@@ -711,7 +711,7 @@ final class AppModel {
         )
     }
 
-    /// Sessions of a bucket in start order.
+    /// Sessions of a bucket in session order.
     func sessions(in bucket: SessionBucket) -> [SessionController] {
         sessions.filter { self.bucket(of: $0.token) == bucket }
     }
@@ -1028,6 +1028,47 @@ final class AppModel {
         )
     }
 
+    /// A session dropped on a tab takes that tab's place; one from another bucket joins the tab's bucket first.
+    @discardableResult
+    func dropTab(_ token: String, onto target: String) -> Bool {
+        guard controllers[target] != nil else { return false }
+        let bucket = bucket(of: target)
+        let bar = sessions(in: bucket).map(\.token)
+        return placeTab(token, in: bucket, at: SessionOrder.placement(dropping: token, onto: target, bar: bar))
+    }
+
+    /// A session dropped behind the last tab of the bucket's bar.
+    @discardableResult
+    func dropTabAtEnd(_ token: String, of bucket: SessionBucket) -> Bool {
+        guard let last = sessions(in: bucket).last?.token else { return false }
+        return placeTab(token, in: bucket, at: .after(last))
+    }
+
+    /// Keyboard path of the tab drag: one place left (-1) or right (+1) inside the session's bucket.
+    func moveTab(_ token: String, by offset: Int) {
+        let bar = sessions(in: bucket(of: token)).map(\.token)
+        guard let index = bar.firstIndex(of: token), bar.indices.contains(index + offset), offset != 0 else { return }
+        let neighbour = bar[index + offset]
+        reorder(token, to: offset < 0 ? .before(neighbour) : .after(neighbour))
+    }
+
+    private func placeTab(_ token: String, in bucket: SessionBucket, at placement: SessionOrder.Placement) -> Bool {
+        guard controllers[token] != nil else { return false }
+        raiseMainWindow()
+        if self.bucket(of: token) != bucket {
+            // Ungrouped cannot take an independent session: the move succeeds but it stays Independent.
+            guard moveSession(token, to: bucket), self.bucket(of: token) == bucket else { return false }
+        }
+        reorder(token, to: placement)
+        return true
+    }
+
+    private func reorder(_ token: String, to placement: SessionOrder.Placement) {
+        guard let order = SessionOrder.moving(token, to: placement, in: sessions.map(\.token)) else { return }
+        sessions = order.compactMap { controllers[$0] }
+        refreshCurrentRun()
+    }
+
     private func nextGroupName() -> String {
         SessionNaming.nextGroupName(
             existing: workspace.state.groups.map(\.name),
@@ -1281,7 +1322,7 @@ final class AppModel {
         )
     }
 
-    /// The archive's current run follows the open sessions in start order.
+    /// The archive's current run follows the open sessions in session order.
     private func refreshCurrentRun() {
         let records = sessions.compactMap(record(of:))
         archive.update { $0.currentRun = records }

@@ -150,41 +150,34 @@ private struct TabBar: View {
     let model: AppModel
     let bucket: SessionBucket
     let selected: String
+    @State private var endTargeted = false
+    /// Lets the drop area behind the last tab fill the rest of the bar.
+    @State private var barWidth: CGFloat = 0
 
     var body: some View {
         let selectedBackground = Color(hex: model.terminalBackground(for: selected))
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(model.sessions(in: bucket), id: \.token) { session in
-                    let isSelected = session.token == selected
-                    Button {
-                        model.select(session.token)
-                    } label: {
-                        HStack(spacing: 8) {
-                            StatusDot(category: StatusCategory(session.status))
-                            Text(model.displayName(of: session))
-                                .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                                .foregroundStyle(isSelected ? Theme.text : Theme.secondaryText)
-                                .lineLimit(1)
-                                .frame(maxWidth: 220)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 40)
-                        .background(isSelected ? selectedBackground : Color.clear)
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(isSelected ? Theme.accent : Color.clear).frame(height: 2)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { SessionContextMenu(model: model, token: session.token) }
-                    .sessionDraggable(session.token, name: model.displayName(of: session))
-                    .accessibilityLabel(model.displayName(of: session))
-                    .accessibilityValue(StatusPresentation.shortLabel(model.summary(of: session)))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    TabItem(
+                        model: model,
+                        session: session,
+                        isSelected: session.token == selected,
+                        selectedBackground: selectedBackground
+                    )
                 }
+                Color.clear
+                    .frame(minWidth: 40, maxWidth: .infinity, minHeight: 40)
+                    .contentShape(Rectangle())
+                    .sessionDropTarget(isTargeted: $endTargeted) { token, _ in
+                        model.dropTabAtEnd(token, of: bucket)
+                    }
+                    .dropHighlight(endTargeted, cornerRadius: 0)
+                    .accessibilityHidden(true)
             }
+            .frame(minWidth: barWidth, alignment: .leading)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .scrollIndicators(.never)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.sidebar)
@@ -192,6 +185,51 @@ private struct TabBar: View {
             Rectangle().fill(Theme.border).frame(height: 1)
         }
         .accessibilityLabel(L10n.string("tabs.label"))
+    }
+}
+
+/// A tab is a drag source and a drop target: a session dropped on it takes its place in the bar.
+private struct TabItem: View {
+    let model: AppModel
+    let session: SessionController
+    let isSelected: Bool
+    let selectedBackground: Color
+    @State private var dropTargeted = false
+
+    var body: some View {
+        let name = model.displayName(of: session)
+        Button {
+            model.select(session.token)
+        } label: {
+            HStack(spacing: 8) {
+                StatusDot(category: StatusCategory(session.status))
+                Text(name)
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected ? Theme.text : Theme.secondaryText)
+                    .lineLimit(1)
+                    .frame(maxWidth: 220)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .background(isSelected ? selectedBackground : Color.clear)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(isSelected ? Theme.accent : Color.clear).frame(height: 2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu { SessionContextMenu(model: model, token: session.token) }
+        .sessionDraggable(session.token, name: name)
+        .sessionDropTarget(isTargeted: $dropTargeted) { token, _ in
+            guard token != session.token else { return false }
+            return model.dropTab(token, onto: session.token)
+        }
+        .dropHighlight(dropTargeted, cornerRadius: 0)
+        .accessibilityLabel(name)
+        .accessibilityValue(StatusPresentation.shortLabel(model.summary(of: session)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: L10n.string("tabs.moveLeft")) { model.moveTab(session.token, by: -1) }
+        .accessibilityAction(named: L10n.string("tabs.moveRight")) { model.moveTab(session.token, by: 1) }
     }
 }
 

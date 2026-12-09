@@ -55,6 +55,8 @@
 "arrangement.overview" = "Overview";
 "overview.empty" = "No sessions yet. Start one with + or New Independent Session (⌘N).";
 "tabs.label" = "Sessions of this group";
+"tabs.moveLeft" = "Move tab left";
+"tabs.moveRight" = "Move tab right";
 
 /* Right group panel */
 "groupPanel.group" = "Group %@";
