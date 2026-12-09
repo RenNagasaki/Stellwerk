@@ -6,6 +6,8 @@ import SwiftUI
 enum SidebarFocus: Hashable {
     case session(String)
     case group(GroupID)
+    /// A history row, by record id.
+    case history(String)
 }
 
 /// Section title with status counts. Group, Ungrouped and Independent headers take dropped sessions and have a
@@ -99,17 +101,19 @@ struct SectionHeader: View {
                     .foregroundStyle(StatusPresentation.color(item.category))
                     .lineLimit(1)
             }
-            Text(String(section.sessions.count))
+            Text(String(section.rowCount))
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Theme.secondaryText)
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 36)
         .contentShape(Rectangle())
-        .help(section.counts.nonEmpty.map { StatusPresentation.count($0.count, of: $0.category) }.joined(separator: ", "))
+        .help(AccessibilityText.rowCounts(section.counts, history: section.history.count).map(\.text).joined(separator: ", "))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(section.key.title(in: model.workspace.state))
-        .accessibilityValue(AccessibilityText.section(sessions: section.sessions.count, counts: section.counts))
+        .accessibilityValue(AccessibilityText.section(
+            sessions: section.rowCount, counts: section.counts, history: section.history.count
+        ))
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -268,5 +272,112 @@ struct SessionRow: View {
             lines.append(StatusPresentation.activityText(activity))
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// An ended session from the history below a section's open rows. A click selects it and shows its detail; a
+/// double click resumes it, else starts it new, nothing when blocked.
+struct HistorySessionRow: View {
+    let model: AppModel
+    let record: SessionRecord
+    let projectLabel: String
+    let selected: Bool
+    var focus: FocusState<SidebarFocus?>.Binding
+
+    var body: some View {
+        let now = model.minuteTick
+        HStack(spacing: 10) {
+            StatusDot(category: .ended)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(record.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(projectLabel)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(StatusPresentation.shortLabel(.ended))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(StatusPresentation.color(.ended))
+                    .lineLimit(1)
+                Text(StatusPresentation.time(record.endedAt, now: now, timeZone: model.zone))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 12)
+        .padding(.vertical, 4)
+        .frame(minHeight: 44)
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.selectedRow : Color.clear))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 8).stroke(Theme.accent, lineWidth: 1)
+            } else if focus.wrappedValue == .history(record.id) {
+                RoundedRectangle(cornerRadius: 8).stroke(Theme.focusRing, lineWidth: 1)
+            }
+        }
+        .contentShape(Rectangle())
+        .focusable()
+        .focused(focus, equals: .history(record.id))
+        .focusEffectDisabled()
+        .onTapGesture(perform: activate)
+        .simultaneousGesture(TapGesture(count: 2).onEnded {
+            Task { await model.runHistoryAction(record.id) }
+        })
+        .onKeyPress(keys: [.return, .space]) { _ in
+            activate()
+            return .handled
+        }
+        .contextMenu { HistoryRowContextMenu(model: model, record: record) }
+        .help(tooltip(now: now))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AccessibilityText.historyRow(
+            name: record.name,
+            endedAt: HistoryPresentation.endedAt(record, now: now, timeZone: model.zone),
+            projectLabel: projectLabel
+        ))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { activate() }
+    }
+
+    private func activate() {
+        model.sidebarHoldsFocus = true
+        focus.wrappedValue = .history(record.id)
+        model.selectHistory(record.id)
+    }
+
+    private func tooltip(now: Date) -> String {
+        [record.name, HistoryPresentation.endedAt(record, now: now, timeZone: model.zone), HistoryLastLine(record).text]
+            .joined(separator: "\n")
+    }
+}
+
+/// Resume, Start new and Remove from history of a sidebar history row; the same three are in the Sessions menu
+/// for the selected row. Its own view, so the folder check runs only when the menu is built.
+struct HistoryRowContextMenu: View {
+    let model: AppModel
+    let record: SessionRecord
+
+    var body: some View {
+        let actions = model.historyActions(of: record)
+        Button(L10n.string("history.resume")) {
+            Task { await model.resumeFromHistory(record.id) }
+        }
+        .disabled(!actions.canResume)
+        Button(L10n.string("history.startNew")) { model.startNewFromHistory(record.id) }
+            .disabled(!actions.canStartNew)
+        if let block = actions.block {
+            Text(HistoryPresentation.blockText(block))
+        }
+        Divider()
+        Button(L10n.string("history.remove")) { model.removeFromHistory(record.id) }
     }
 }

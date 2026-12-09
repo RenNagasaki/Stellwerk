@@ -88,6 +88,7 @@
 "status.waiting.question" = "Waiting for your answer";
 "status.waiting.elicitation" = "Waiting for input";
 "status.done" = "Done";
+"status.ended" = "Ended";
 "status.paused" = "Paused";
 "status.limit" = "Limit";
 "status.error.authentication" = "Error: authentication failed";
@@ -469,3 +470,19 @@
 "settings.designRemoving" = "Removing …";
 "settings.designRemoved" = "Sign-in data removed.";
 "settings.designRemoveFailed" = "The sign-in data could not be removed.";
+"sidebarHistory.endedAt" = "Ended %@";
+"historyDetail.project" = "Project";
+"historyDetail.group" = "Group";
+"historyDetail.started" = "Started";
+"historyDetail.ended" = "Ended";
+"historyDetail.outcome" = "Outcome";
+"historyDetail.lastActivity" = "Last activity";
+"historyDetail.notResumable" = "This conversation cannot be resumed. Start New opens a new session in the same folder.";
+"settings.sidebar" = "Sidebar";
+"settings.sidebarHistory" = "Show history in the sidebar";
+"settings.sidebarHistoryPeriod" = "Period";
+"settings.sidebarHistoryHint" = "Ended sessions appear as rows in their group or project, below the open ones.";
+"settings.period.today" = "Today";
+"settings.period.sevenDays" = "7 days";
+"settings.period.thirtyDays" = "30 days";
+"settings.period.all" = "All";

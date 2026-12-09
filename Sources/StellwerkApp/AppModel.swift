@@ -10,7 +10,11 @@ final class AppModel {
     private(set) var loginEnvironment: [String: String]?
     private(set) var sessions: [SessionController] = []
     private(set) var isPickingFolder = false
-    private(set) var selectedToken: String?
+    private var sessionSelection: String?
+    /// The sidebar history row whose detail the main area shows; while it is set no session counts as selected.
+    private(set) var selectedHistoryID: String?
+    /// Refreshed every minute, so the sidebar's history period moves on while nothing else changes.
+    private(set) var minuteTick: Date
     private(set) var membership: Membership = [:]
     private(set) var userNames: [String: String] = [:]
     private(set) var renameTarget: RenameTarget?
@@ -83,6 +87,8 @@ final class AppModel {
     @ObservationIgnored let designPresenter: DesignWindowPresenting
     @ObservationIgnored let designDataRemover: DesignWebDataRemoving
     @ObservationIgnored private let launchGateSleep: ActivityProbeService.Sleep
+    @ObservationIgnored private let minuteTickSleep: ActivityProbeService.Sleep
+    @ObservationIgnored private var minuteTickTask: Task<Void, Never>?
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var changes: ChangesService!
     @ObservationIgnored let gitRunner: ErrorReportingCommandRunning
@@ -125,6 +131,7 @@ final class AppModel {
         changesSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         launchGateSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         usageSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        minuteTickSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         transcriptFiles: TranscriptFiles = LocalTranscriptFiles(),
         notifier: Notifying = Notifiers.forCurrentProcess(),
         dockBadge: DockBadging = DockBadge(),
@@ -149,6 +156,8 @@ final class AppModel {
         self.snapshotsRoot = snapshotsRoot
         self.gitRunner = gitRunner
         self.launchGateSleep = launchGateSleep
+        self.minuteTickSleep = minuteTickSleep
+        minuteTick = clock()
         archive = SessionArchiveModel(store: archiveStore, clock: clock, sleep: archiveSleep)
         let workspace = WorkspaceModel(store: workspaceStore)
         self.workspace = workspace
@@ -214,6 +223,21 @@ final class AppModel {
         rescanFolderGroups()
         pruneSnapshots(removeCurrent: true)
         watchVisibility()
+        watchHistorySelection()
+        startMinuteTick()
+    }
+
+    static let minuteTickInterval: Duration = .seconds(60)
+
+    private func startMinuteTick() {
+        let sleep = minuteTickSleep
+        minuteTickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await sleep(Self.minuteTickInterval)
+                guard !Task.isCancelled, let self else { return }
+                minuteTick = clock()
+            }
+        }
     }
 
     /// Writes the open sessions as the current run, then closes every session before the socket and settings
@@ -225,6 +249,7 @@ final class AppModel {
         archive.freeze()
         probe?.stop()
         usage.stop()
+        minuteTickTask?.cancel()
         attention.shutdown()
         for session in sessions {
             session.shutdown()
@@ -253,6 +278,15 @@ final class AppModel {
 
     var liveCount: Int {
         sessions.filter(\.processRunning).count
+    }
+
+    /// The one setter of the session selection; every write ends a history selection.
+    private(set) var selectedToken: String? {
+        get { selectedHistoryID == nil ? sessionSelection : nil }
+        set {
+            selectedHistoryID = nil
+            sessionSelection = newValue
+        }
     }
 
     var selectedSession: SessionController? {
@@ -312,9 +346,9 @@ final class AppModel {
         guard let session = controllers[token] else { return }
         let record = record(of: session)
         let shown = split.anchorOrder(summaries: summaries, membership: membership)
-        if selectedToken == token {
-            selectedToken = WorkspaceSelection.afterClose(selected: token, order: visibleOrder)
-        }
+        selectedToken = sessionSelection == token
+            ? WorkspaceSelection.afterClose(selected: token, order: visibleOrder)
+            : sessionSelection
         session.shutdown()
         controllers[token] = nil
         sessions.removeAll { $0.token == token }
@@ -610,6 +644,11 @@ final class AppModel {
         ProjectLabels.make(sessions.filter { !$0.isIndependent }.map(\.folder.path))
     }
 
+    /// The one label map of the sidebar's open and history rows and the history detail.
+    var sidebarProjectLabels: [String: String] {
+        SidebarSections.projectLabels(summaries: summaries, history: sidebarHistory)
+    }
+
     /// The project label of a row, tab, pane or card.
     func projectLabel(of summary: SessionSummary, labels: [String: String]) -> String {
         if summary.isIndependent {
@@ -635,7 +674,21 @@ final class AppModel {
             groups: workspace.state.groups,
             membership: membership,
             sort: workspace.state.sortMode,
-            query: searchQuery
+            query: searchQuery,
+            history: sidebarHistory
+        )
+    }
+
+    /// History records the sidebar shows by the setting, before the search; none whose conversation is open.
+    var sidebarHistory: [SessionRecord] {
+        // Read for observation only: the clock itself is not observable.
+        _ = minuteTick
+        return SidebarHistory.records(
+            history,
+            settings: workspace.state.settings.sidebarHistory,
+            openSessionIDs: Set(sessions.compactMap { $0.tracker?.currentSessionID }),
+            now: clock(),
+            calendar: calendar
         )
     }
 
@@ -869,7 +922,7 @@ final class AppModel {
         if workspace.state.leftCollapsed {
             workspace.update { $0.leftCollapsed = false }
         }
-        if sessions.isEmpty {
+        if sessions.isEmpty && !sections.contains(where: { !$0.history.isEmpty }) {
             searchFocusRequested = true
         } else {
             sessionListFocusRequested = true
@@ -1214,6 +1267,7 @@ final class AppModel {
     }
 
     func showMainScreen(_ screen: MainScreen) {
+        selectedHistoryID = nil
         mainScreen = screen
     }
 
@@ -1239,10 +1293,14 @@ final class AppModel {
 
     /// Day sections of the filtered history in the app's time zone.
     var historySections: [HistorySection] {
+        HistorySections.make(records: history, filter: historyFilter, now: clock(), calendar: calendar)
+    }
+
+    private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         calendar.locale = .current
-        return HistorySections.make(records: history, filter: historyFilter, now: clock(), calendar: calendar)
+        return calendar
     }
 
     /// Why a record cannot be started now; nil when Resume or Start new applies.
@@ -1316,6 +1374,9 @@ final class AppModel {
     }
 
     func removeFromHistory(_ id: String) {
+        if selectedHistoryID == id {
+            selectedHistoryID = nil
+        }
         archive.update { $0.removeFromHistory(id: id) }
         runningElsewhere[id] = nil
         pruneSnapshots()
@@ -1484,6 +1545,9 @@ final class AppModel {
         }
         attention.settingsChanged(from: previousNotifications)
         designPresenter.openingChanged(to: settings.designOpening)
+        if isHistorySelectionStale {
+            selectedHistoryID = nil
+        }
         rescanFolderGroups()
     }
 
@@ -1546,6 +1610,108 @@ struct LimitNotice: Equatable {
     let canContinueNow: Bool
     /// nil when automatic resume does not apply to the session.
     let autoResume: AutoResume?
+}
+
+// MARK: - History rows in the sidebar
+
+extension AppModel {
+    /// A sidebar history row: its detail replaces the arrangement and no session counts as selected.
+    func selectHistory(_ id: String) {
+        guard isSidebarHistoryRow(id) else { return }
+        selectedHistoryID = id
+        mainScreen = .sessions
+    }
+
+    /// The selected history row's record.
+    var selectedHistoryRecord: SessionRecord? {
+        guard let selectedHistoryID else { return nil }
+        return history.first { $0.id == selectedHistoryID }
+    }
+
+    /// Resume and Start new of a history row, for its detail, context menu and the menu bar. Checks the folder,
+    /// so it is evaluated only for the selected row and an opened menu.
+    func historyActions(of record: SessionRecord) -> HistoryActions {
+        if case let .blocked(block) = historyAction(of: record) {
+            return HistoryActions(block: block, canResume: false, canStartNew: false)
+        }
+        return HistoryActions(
+            block: nil,
+            canResume: canStartSession && record.resumeSessionID != nil,
+            canStartNew: canStartSession
+        )
+    }
+
+    /// A double click: Resume, else Start new, nothing when blocked.
+    func runHistoryAction(_ id: String) async {
+        guard let record = history.first(where: { $0.id == id }) else { return }
+        switch historyAction(of: record) {
+        case .resume: await resumeFromHistory(id)
+        case .startNew: startNewFromHistory(id)
+        case .blocked: break
+        }
+    }
+
+    /// The selected history row's actions for the menu bar; nil while none is selected or a sheet is open.
+    private var menuHistoryActions: HistoryActions? {
+        guard mainScreen == .sessions, !isModalActive, let record = selectedHistoryRecord else { return nil }
+        return historyActions(of: record)
+    }
+
+    var canResumeSelectedHistory: Bool {
+        menuHistoryActions?.canResume ?? false
+    }
+
+    var canStartNewSelectedHistory: Bool {
+        menuHistoryActions?.canStartNew ?? false
+    }
+
+    var canRemoveSelectedHistory: Bool {
+        mainScreen == .sessions && !isModalActive && selectedHistoryRecord != nil
+    }
+
+    func resumeSelectedHistory() async {
+        guard canResumeSelectedHistory, let id = selectedHistoryID else { return }
+        await resumeFromHistory(id)
+    }
+
+    func startNewSelectedHistory() {
+        guard canStartNewSelectedHistory, let id = selectedHistoryID else { return }
+        startNewFromHistory(id)
+    }
+
+    func removeSelectedHistory() {
+        guard canRemoveSelectedHistory, let id = selectedHistoryID else { return }
+        removeFromHistory(id)
+    }
+
+    func isSidebarHistoryRow(_ id: String) -> Bool {
+        sections.contains { $0.history.contains { $0.id == id } }
+    }
+
+    var isHistorySelectionStale: Bool {
+        guard let selectedHistoryID else { return false }
+        return !isSidebarHistoryRow(selectedHistoryID)
+    }
+
+    /// Ends the history selection once its record leaves the sidebar's rows (setting, period, search, cap).
+    func watchHistorySelection() {
+        let stale = withObservationTracking {
+            isHistorySelectionStale
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.watchHistorySelection() }
+        }
+        if stale {
+            selectedHistoryID = nil
+        }
+    }
+}
+
+/// What a history row offers now.
+struct HistoryActions: Equatable {
+    /// Why neither action applies; nil when not blocked.
+    let block: HistoryBlock?
+    let canResume: Bool
+    let canStartNew: Bool
 }
 
 /// Why a history or offer record cannot start now.
@@ -1641,7 +1807,7 @@ extension AppModel {
 
     /// Sessions whose terminal is on screen: the selected tab, or the shown side-by-side page.
     var sessionsOnScreen: Set<String> {
-        guard mainScreen == .sessions, loginEnvironment != nil else { return [] }
+        guard mainScreen == .sessions, selectedHistoryID == nil, loginEnvironment != nil else { return [] }
         switch workspace.state.arrangement {
         case .tabs:
             return selectedToken.map { [$0] } ?? []
@@ -1774,7 +1940,7 @@ extension AppModel {
         switch session.status {
         case .waiting: return .waiting
         case .running: return .busy
-        case .done, .paused, .error, .limit: return .available
+        case .done, .ended, .paused, .error, .limit: return .available
         }
     }
 
@@ -1846,7 +2012,7 @@ extension AppModel {
         }
         let turnRuns: Bool = switch session.status {
         case .running, .waiting: true
-        case .done, .paused, .error, .limit: false
+        case .done, .ended, .paused, .error, .limit: false
         }
         if session.processRunning, turnRuns {
             session.relaunchAfterTurn(folder: folder)

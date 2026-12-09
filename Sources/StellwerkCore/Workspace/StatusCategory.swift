@@ -8,6 +8,7 @@ public enum StatusCategory: Int, CaseIterable, Comparable, Sendable {
     case running
     case done
     case paused
+    case ended
 
     public init(_ status: SessionStatus) {
         switch status {
@@ -17,6 +18,7 @@ public enum StatusCategory: Int, CaseIterable, Comparable, Sendable {
         case .running: self = .running
         case .done: self = .done
         case .paused: self = .paused
+        case .ended: self = .ended
         }
     }
 

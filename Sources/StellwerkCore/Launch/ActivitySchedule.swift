@@ -16,7 +16,7 @@ public enum ActivitySchedule {
     private static func isActive(_ status: SessionStatus) -> Bool {
         switch status {
         case .running, .waiting: true
-        case .done, .paused, .error, .limit: false
+        case .done, .ended, .paused, .error, .limit: false
         }
     }
 }

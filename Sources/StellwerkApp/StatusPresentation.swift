@@ -7,6 +7,7 @@ struct StatusPresentation {
         case filled
         case halo
         case ring
+        case ringDot
         case square
     }
 
@@ -38,6 +39,9 @@ struct StatusPresentation {
             detail = nil
         case .done:
             base = L10n.string("status.done")
+            detail = nil
+        case .ended:
+            base = L10n.string("status.ended")
             detail = nil
         case .paused:
             base = L10n.string("status.paused")
@@ -80,6 +84,7 @@ struct StatusPresentation {
         case .error: Theme.error
         case .running: Theme.accent
         case .done: Theme.done
+        case .ended: Theme.ended
         case .paused: Theme.secondaryText
         }
     }
@@ -90,6 +95,7 @@ struct StatusPresentation {
         case .error: .square
         case .limit, .running: .filled
         case .done, .paused: .ring
+        case .ended: .ringDot
         }
     }
 
@@ -110,6 +116,7 @@ struct StatusPresentation {
         case .limit: L10n.string("status.limit")
         case .running: L10n.string("status.running")
         case .done: L10n.string("status.done")
+        case .ended: L10n.string("status.ended")
         case .paused: L10n.string("status.paused")
         }
     }
@@ -132,6 +139,7 @@ struct StatusPresentation {
         case .limit: L10n.plural("count.limit", count)
         case .running: L10n.plural("count.running", count)
         case .done: L10n.plural("count.done", count)
+        case .ended: L10n.plural("count.ended", count)
         case .paused: L10n.plural("count.paused", count)
         }
     }

@@ -38,7 +38,7 @@ private func message(_ token: String, _ kind: HookEvent.Kind, stamp: UInt64 = 1)
         router.processExited(token: tokenB, .exited(0))
         #expect(router[tokenA]?.status == .running)
         #expect(router[tokenA]?.processRunning == true)
-        #expect(router[tokenB]?.status == .done)
+        #expect(router[tokenB]?.status == .ended)
         #expect(router[tokenB]?.processRunning == false)
     }
 
@@ -170,7 +170,7 @@ private func toolMessage(_ token: String, _ kind: HookEvent.Kind, id: String?, s
         router.requestStop(token: tokenA)
         router.processExited(token: tokenA, .exited(143), now: now)
         router.processExited(token: tokenB, .exited(143), now: now)
-        #expect(router[tokenA]?.status == .done)
+        #expect(router[tokenA]?.status == .ended)
         #expect(router[tokenB]?.status == .error(.exited(143)))
     }
 }

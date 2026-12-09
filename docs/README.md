@@ -146,7 +146,11 @@ repository; website content lives in `site/`.
    `/resume` back to one takes that entry out again. A record's start is the start of its conversation.
    History Resume and Restore start a new row whose first launch is `claude --resume <id> --settings <file>` through
    the same `prepareLaunch` as every launch; an id that `claude agents --json` shows running outside Stellwerk is not
-   started.
+   started. With "Show history in the sidebar" (settings, default on, period Today / 7 days / 30 days / All, default
+   7 days) `SidebarHistory` picks the records ended in the period (re-evaluated every minute, conversations open in a
+   row left out) and `SidebarSections` puts them as "ended" rows below the open rows of their group, Ungrouped,
+   Independent, project or the ended status section. A selected history row (`selectedHistoryID`, exclusive with the
+   session selection) shows `HistoryDetail` with Resume / Start New / Remove from History.
 10. For a session in a git folder `ChangesService` locates the repo and takes a baseline before the PTY starts (at
     most 2 s): `git add -A` and `write-tree` on a copy of the repo's index with the objects in
     `Application Support/Stellwerk/snapshots/<id>` (repo objects as alternate; the repo's attributes, filters, lazy
@@ -198,6 +202,7 @@ repository; website content lives in `site/`.
 | Git resolution, locating, snapshots, diffs and parsers, worktree planning | `Sources/StellwerkCore/Changes/`, `Sources/StellwerkCore/Launch/CommandRunner.swift` (`ErrorReportingCommandRunning`) |
 | Write tools, same-folder conflicts | `Sources/StellwerkCore/Status/WriteTools.swift`, `Sources/StellwerkCore/Workspace/WriteConflicts.swift` |
 | Archive model, history screen, restore | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift` |
+| History rows in the sidebar, detail card | `Sources/StellwerkCore/History/SidebarHistory.swift`, `Sources/StellwerkCore/Workspace/SidebarSections.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/HistoryDetail.swift` |
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
@@ -240,7 +245,8 @@ repository; website content lives in `site/`.
 | pause | pause, paused | pausieren, pausiert |
 | resume | resume | fortsetzen |
 | waiting | waiting | wartet |
-| done | done | fertig |
+| done (turn over, process runs) | done | fertig |
+| ended (process ended) | ended | beendet |
 | error | error | Fehler |
 | independent session | independent session | unabhängige Sitzung |
 | ungrouped, no group | Ungrouped, No group | Ohne Gruppe |

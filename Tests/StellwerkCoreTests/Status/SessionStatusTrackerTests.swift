@@ -476,7 +476,7 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         s.hook(.sessionStart(source: "startup"), session: "00000009-0000-4000-8000-000000000009")
         s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
         s.activity(.busy, secondsLater: 10)
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(!s.tracker.processRunning)
         #expect(s.tracker.currentSessionID == token)
         #expect(s.tracker.latestSnapshot == nil)
@@ -490,11 +490,11 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         #expect(s.status == .error(.exited(143)))
     }
 
-    @Test func cleanExitIsDone() {
+    @Test func cleanExitIsEnded() {
         var s = Session()
         s.hook(.userPromptSubmit)
         s.tracker.processExited(.exited(0))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(!s.tracker.processRunning)
     }
 
@@ -533,7 +533,7 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         var s = Session()
         s.tracker.processExited(.exited(0))
         s.tracker.processExited(.exited(1))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
     }
 }
 
@@ -732,29 +732,29 @@ private func forwarded(_ payload: String) throws -> HookEvent {
         #expect(tracker.statusSince == exit)
     }
 
-    @Test func statusSinceStaysOnACleanExitFromDone() {
+    @Test func statusSinceMovesOnACleanExitFromDone() {
         var tracker = SessionStatusTracker(launchToken: token, now: start)
         tracker.processExited(.exited(0), now: start.addingTimeInterval(5))
-        #expect(tracker.status == .done)
-        #expect(tracker.statusSince == start)
+        #expect(tracker.status == .ended)
+        #expect(tracker.statusSince == start.addingTimeInterval(5))
     }
 
-    @Test func stopRequestThenSigtermIsDoneWithoutActivity() {
+    @Test func stopRequestThenSigtermIsEndedWithoutActivity() {
         var s = Session()
         s.hook(.userPromptSubmit)
         s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
         s.tracker.requestStop()
         #expect(s.status == .running)
         s.tracker.processExited(.exited(143))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.lastActivity == nil)
     }
 
-    @Test func stopRequestThenSignalIsDone() {
+    @Test func stopRequestThenSignalIsEnded() {
         var s = Session()
         s.tracker.requestStop()
         s.tracker.processExited(.signaled(nil))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
     }
 
     @Test func sigtermWithoutStopRequestIsAnError() {
@@ -916,7 +916,7 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.tracker.requestPause()
         #expect(!s.tracker.pausePending)
         #expect(!s.tracker.pauseDue)
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .process)
     }
 
@@ -948,11 +948,11 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         }
     }
 
-    @Test func cleanExitWhileAPauseIsOnlyPendingIsDone() {
+    @Test func cleanExitWhileAPauseIsOnlyPendingIsEnded() {
         var s = Session()
         s.tracker.requestPause()
         s.tracker.processExited(.exited(0))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .process)
     }
 
@@ -976,13 +976,13 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
     }
 
     @Test(arguments: [ProcessExit.exited(143), .exited(1), .exited(0), .signaled(15)])
-    func relaunchExitIsDoneWithoutFailure(exit: ProcessExit) {
+    func relaunchExitIsEndedWithoutFailure(exit: ProcessExit) {
         var s = Session()
         s.hook(.userPromptSubmit)
         s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
         s.tracker.requestRelaunch()
         s.tracker.processExited(exit)
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .relaunch)
         #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "make"))
     }
@@ -1001,7 +1001,7 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.tracker.pauseTerminationSent()
         s.tracker.requestRelaunch()
         s.tracker.processExited(.exited(143))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .relaunch)
     }
 
@@ -1013,7 +1013,7 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.tracker.requestRelaunch()
         s.tracker.requestStop()
         s.tracker.processExited(.exited(143))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .stop)
         #expect(s.tracker.lastActivity == nil)
     }
@@ -1026,7 +1026,7 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.tracker.requestPause()
         #expect(!s.tracker.pausePending)
         s.tracker.processExited(.exited(143))
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
         #expect(s.tracker.endedBy == .stop)
     }
 
@@ -1300,7 +1300,7 @@ private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seco
         s.tracker.requestStop()
         s.tracker.processExited(.exited(143))
         #expect(!s.tracker.stoppedDuringTurn)
-        #expect(s.status == .done)
+        #expect(s.status == .ended)
     }
 
     @Test func exitWhileRunningWithoutAStopRequestIsNotStoppedDuringTurn() {
@@ -1399,5 +1399,78 @@ private func recorded(_ json: String) throws -> HookEvent {
     @Test func resumedLaunchStartsItsConversationAtTheLaunch() {
         let tracker = SessionStatusTracker(launchToken: token, resumedSessionID: resumedID, now: at(7))
         #expect(tracker.conversationStartedAt == at(7))
+    }
+}
+
+@Suite struct EndedStatusTests {
+    @Test func stopHookWithALiveProcessIsDone() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "All green."))
+        #expect(s.status == .done)
+        #expect(s.tracker.processRunning)
+        #expect(s.tracker.endedBy == nil)
+    }
+
+    @Test func cleanExitAfterAStopHookEndsAndKeepsTheAnswer() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "All green."))
+        s.tracker.processExited(.exited(0), now: start.addingTimeInterval(9))
+        #expect(s.status == .ended)
+        #expect(s.tracker.endedBy == .process)
+        #expect(s.tracker.statusSince == start.addingTimeInterval(9))
+        #expect(s.tracker.lastActivity == .answer("All green."))
+        #expect(!s.tracker.stoppedDuringTurn)
+    }
+
+    @Test func stopMidTurnEndsAndMarksTheCutTurn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.tracker.requestStop()
+        s.tracker.processExited(.exited(143))
+        #expect(s.status == .ended)
+        #expect(s.tracker.endedBy == .stop)
+        #expect(s.tracker.stoppedDuringTurn)
+    }
+
+    @Test func relaunchAtIdleEnds() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.requestRelaunch()
+        s.tracker.processExited(.exited(0))
+        #expect(s.status == .ended)
+        #expect(s.tracker.endedBy == .relaunch)
+    }
+
+    @Test func pauseIsPausedNotEnded() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.requestPause()
+        s.tracker.pauseTerminationSent()
+        s.tracker.processExited(.exited(0))
+        #expect(s.status == .paused)
+        #expect(s.tracker.endedBy == .pause)
+    }
+
+    @Test func exitOneIsAnErrorNotEnded() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.stop(lastAssistantMessage: "Done."))
+        s.tracker.processExited(.exited(1))
+        #expect(s.status == .error(.exited(1)))
+        #expect(s.tracker.endedBy == .process)
+    }
+
+    @Test func endedIgnoresLaterProbesAndSnapshots() {
+        var s = Session()
+        s.tracker.processExited(.exited(0))
+        s.activity(.busy, secondsLater: 10)
+        s.activity(.waiting, secondsLater: 10)
+        s.snapshot(snapshot(fiveHour: window(100, resetsIn: 3_600)))
+        #expect(s.status == .ended)
+        #expect(!s.tracker.pauseDue)
     }
 }

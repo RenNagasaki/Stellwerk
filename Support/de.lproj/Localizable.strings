@@ -88,6 +88,7 @@
 "status.waiting.question" = "wartet auf deine Antwort";
 "status.waiting.elicitation" = "wartet auf Eingabe";
 "status.done" = "fertig";
+"status.ended" = "beendet";
 "status.paused" = "pausiert";
 "status.limit" = "Limit";
 "status.error.authentication" = "Fehler: Anmeldung fehlgeschlagen";
@@ -469,3 +470,19 @@
 "settings.designRemoving" = "Wird entfernt …";
 "settings.designRemoved" = "Anmeldedaten entfernt.";
 "settings.designRemoveFailed" = "Die Anmeldedaten konnten nicht entfernt werden.";
+"sidebarHistory.endedAt" = "beendet %@";
+"historyDetail.project" = "Projekt";
+"historyDetail.group" = "Gruppe";
+"historyDetail.started" = "Begonnen";
+"historyDetail.ended" = "Beendet";
+"historyDetail.outcome" = "Ergebnis";
+"historyDetail.lastActivity" = "Letzte Aktivität";
+"historyDetail.notResumable" = "Diese Unterhaltung lässt sich nicht fortsetzen. „Neu beginnen“ öffnet eine neue Sitzung im selben Ordner.";
+"settings.sidebar" = "Seitenleiste";
+"settings.sidebarHistory" = "Verlauf in der Seitenleiste zeigen";
+"settings.sidebarHistoryPeriod" = "Zeitraum";
+"settings.sidebarHistoryHint" = "Beendete Sitzungen erscheinen als Zeilen in ihrer Gruppe oder ihrem Projekt, unter den offenen.";
+"settings.period.today" = "Heute";
+"settings.period.sevenDays" = "7 Tage";
+"settings.period.thirtyDays" = "30 Tage";
+"settings.period.all" = "Alle";

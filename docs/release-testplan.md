@@ -86,6 +86,9 @@ The final release build with the public source URL has not been made yet.
 | History: closed session listed with its last line, Resume continues the conversation | not run (ok 2026-12-07) |
 | Restore offer after a force quit; Select... and Discard | not run (ok 2026-12-07) |
 | `/clear` after a prompt: the history shows the earlier conversation at once, Resume opens it in a new row | not run |
+| `/clear`: the row shows the folder name at once, the next prompt's title names it | not run |
+| An idle session reads "done", after `/exit` or Stop "ended" (own dot and colour) | not run |
+| History rows in the sidebar: ended sessions below the open ones in their group/project, click shows the detail with Resume and Start New, double click resumes; Settings > Sidebar switch off hides them, period picker disabled while off, Save applies at once | not run |
 | Changes view: header totals, Cmd+D, since session start and since last commit | not run (ok 2026-12-07) |
 | Same-folder warning with two sessions; create own worktree | not run (ok 2026-12-07) |
 

@@ -285,12 +285,8 @@ final class SessionController {
         case .stop:
             onEvent(.turnEnded(token))
         case .sessionEnd(reason: "clear"):
-            guard let cleared = tracker?.lastClearedConversation, cleared != clearedBefore,
-                  allPromptedSessionIDs.contains(cleared.sessionID), archivedSessionIDs[cleared.sessionID] == nil
-            else { break }
-            let recordID = UUID().uuidString.lowercased()
-            archivedSessionIDs[cleared.sessionID] = recordID
-            onEvent(.conversationCleared(token: token, recordID: recordID, cleared))
+            archiveClearedConversation(after: clearedBefore)
+            claudeTitle = nil
             onEvent(.recordChanged(token))
         case .sessionStart(source: "resume"):
             guard let recordID = archivedSessionIDs.removeValue(forKey: event.sessionID) else { break }
@@ -298,6 +294,16 @@ final class SessionController {
         default:
             break
         }
+    }
+
+    /// Hands a prompted conversation that `/clear` just ended to the history, under the title it still has.
+    private func archiveClearedConversation(after clearedBefore: ClearedConversation?) {
+        guard let cleared = tracker?.lastClearedConversation, cleared != clearedBefore,
+              allPromptedSessionIDs.contains(cleared.sessionID), archivedSessionIDs[cleared.sessionID] == nil
+        else { return }
+        let recordID = UUID().uuidString.lowercased()
+        archivedSessionIDs[cleared.sessionID] = recordID
+        onEvent(.conversationCleared(token: token, recordID: recordID, cleared))
     }
 
     /// Prompted in any launch of this session, resumed ids included.
@@ -421,7 +427,7 @@ final class SessionController {
             guard tracker.processRunning else { return false }
             switch tracker.status {
             case .done, .limit, .error: return true
-            case .running, .waiting, .paused: return false
+            case .running, .waiting, .paused, .ended: return false
             }
         }
     }
@@ -725,6 +731,7 @@ final class SessionController {
         case .error: .error
         case .limit: .limit
         case .done: !processRunning && tracker.stoppedDuringTurn ? .stopped : .done
+        case .ended: tracker.stoppedDuringTurn ? .stopped : .done
         }
     }
 

@@ -107,6 +107,8 @@ struct HistoryTests {
             h.model.confirm(.stop(busy))
             try await h.waitEnded(idle)
             try await h.waitEnded(busy)
+            #expect(h.model.session(idle)?.status == .ended)
+            #expect(h.model.session(busy)?.status == .ended)
 
             h.model.close(idle)
             h.model.close(busy)

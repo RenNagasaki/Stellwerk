@@ -61,6 +61,39 @@ extension NotificationSettings: Codable {
     }
 }
 
+public enum SidebarHistoryPeriod: String, CaseIterable, Codable, Sendable {
+    case today
+    case sevenDays
+    case thirtyDays
+    case all
+}
+
+/// Whether ended sessions from the history show as rows in the sidebar sections, and how far back.
+public struct SidebarHistorySettings: Equatable, Sendable {
+    public var show: Bool
+    public var period: SidebarHistoryPeriod
+
+    public init(show: Bool = true, period: SidebarHistoryPeriod = .sevenDays) {
+        self.show = show
+        self.period = period
+    }
+}
+
+extension SidebarHistorySettings: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case show, period
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = SidebarHistorySettings()
+        self.init(
+            show: (try? c.decodeIfPresent(Bool.self, forKey: .show)) ?? defaults.show,
+            period: c.decodeLenient(SidebarHistoryPeriod.self, forKey: .period, default: defaults.period)
+        )
+    }
+}
+
 public struct AppSettings: Equatable, Sendable {
     public static let defaultIndependentFolderName = "claude-sessions"
 
@@ -76,6 +109,7 @@ public struct AppSettings: Equatable, Sendable {
     /// Strength of the group colour tint on terminal backgrounds, 0...`TerminalTint.maxStrength`.
     public var terminalTint: Double
     public var designOpening: DesignOpening
+    public var sidebarHistory: SidebarHistorySettings
 
     public init(
         mainFolder: String? = nil,
@@ -86,7 +120,8 @@ public struct AppSettings: Equatable, Sendable {
         showTokens: Bool = true,
         showCost: Bool = false,
         terminalTint: Double = TerminalTint.defaultStrength,
-        designOpening: DesignOpening = .window
+        designOpening: DesignOpening = .window,
+        sidebarHistory: SidebarHistorySettings = SidebarHistorySettings()
     ) {
         self.terminalTint = TerminalTint.clamp(terminalTint)
         self.mainFolder = mainFolder
@@ -97,6 +132,7 @@ public struct AppSettings: Equatable, Sendable {
         self.showTokens = showTokens
         self.showCost = showCost
         self.designOpening = designOpening
+        self.sidebarHistory = sidebarHistory
     }
 
     /// The folder independent sessions are created in.
@@ -111,7 +147,7 @@ public struct AppSettings: Equatable, Sendable {
 extension AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint,
-            designOpening
+            designOpening, sidebarHistory
     }
 
     public init(from decoder: Decoder) throws {
@@ -126,7 +162,9 @@ extension AppSettings: Codable {
             showTokens: (try? c.decodeIfPresent(Bool.self, forKey: .showTokens)) ?? true,
             showCost: (try? c.decodeIfPresent(Bool.self, forKey: .showCost)) ?? false,
             terminalTint: (try? c.decodeIfPresent(Double.self, forKey: .terminalTint)) ?? TerminalTint.defaultStrength,
-            designOpening: c.decodeLenient(DesignOpening.self, forKey: .designOpening, default: .window)
+            designOpening: c.decodeLenient(DesignOpening.self, forKey: .designOpening, default: .window),
+            sidebarHistory: (try? c.decodeIfPresent(SidebarHistorySettings.self, forKey: .sidebarHistory))
+                ?? SidebarHistorySettings()
         )
     }
 
@@ -141,6 +179,7 @@ extension AppSettings: Codable {
         try c.encode(showCost, forKey: .showCost)
         try c.encode(terminalTint, forKey: .terminalTint)
         try c.encode(designOpening, forKey: .designOpening)
+        try c.encode(sidebarHistory, forKey: .sidebarHistory)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

@@ -7,6 +7,8 @@ struct MainArea: View {
     var body: some View {
         if model.mainScreen == .history {
             HistoryScreen(model: model)
+        } else if let record = model.selectedHistoryRecord {
+            HistoryDetail(model: model, record: record)
         } else if model.loginEnvironment == nil {
             LoadingView()
         } else if model.sessions.isEmpty {

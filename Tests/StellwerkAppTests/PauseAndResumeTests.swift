@@ -250,7 +250,7 @@ struct PauseAndResumeTests {
             try await h.waitEnded(errored)
             try await h.waitEnded(exited)
             #expect(h.model.session(errored)?.status == .error(.signaled(nil)))
-            #expect(h.model.session(exited)?.status == .done)
+            #expect(h.model.session(exited)?.status == .ended)
             #expect(h.model.session(exited)?.tracker?.endedBy == .process)
 
             for (token, folder) in [(paused, "paused"), (errored, "errored"), (exited, "exited")] {
@@ -360,7 +360,7 @@ struct PauseAndResumeTests {
             #expect(try h.starts(in: "a").last == ["--resume", a] + h.settingsArgument(a))
             h.model.confirm(.stop(a))
             try await h.waitEnded(a)
-            #expect(h.model.session(a)?.status == .done)
+            #expect(h.model.session(a)?.status == .ended)
             #expect(h.model.session(a)?.resumeAction == .resume)
         }
     }

@@ -36,10 +36,23 @@ enum AccessibilityText {
         L10n.plural("accessibility.linesAdded", added) + ", " + L10n.plural("accessibility.linesDeleted", deleted)
     }
 
-    /// A section header's value: "3 sessions, 1 waiting, 2 running".
-    static func section(sessions: Int, counts: StatusCounts) -> String {
-        ([L10n.plural("overview.sessionCount", sessions)]
-            + counts.nonEmpty.map { StatusPresentation.count($0.count, of: $0.category) })
+    /// A section header's value: "3 sessions, 1 waiting, 2 running". `sessions` is the header number, so it
+    /// includes the `history` rows, which count as ended.
+    static func section(sessions: Int, counts: StatusCounts, history: Int = 0) -> String {
+        ([L10n.plural("overview.sessionCount", sessions)] + rowCounts(counts, history: history).map(\.text))
             .joined(separator: ", ")
+    }
+
+    /// The header's counts: open sessions per category, history rows added to Ended.
+    static func rowCounts(_ counts: StatusCounts, history: Int) -> [(category: StatusCategory, text: String)] {
+        StatusCategory.allCases.compactMap { category in
+            let count = counts[category] + (category == .ended ? history : 0)
+            return count > 0 ? (category, StatusPresentation.count(count, of: category)) : nil
+        }
+    }
+
+    /// A sidebar history row: "api, Ended 14:05, shop"; `endedAt` from `HistoryPresentation.endedAt`.
+    static func historyRow(name: String, endedAt: String, projectLabel: String) -> String {
+        [name, endedAt, projectLabel].joined(separator: ", ")
     }
 }

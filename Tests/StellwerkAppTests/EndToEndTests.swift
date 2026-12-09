@@ -61,7 +61,7 @@ struct EndToEndTests {
             }
             model.confirm(.stop(beta))
             try await waitUntil("beta process ended") { !model.isLive(beta) }
-            #expect(model.session(beta)?.status == .done)
+            #expect(model.session(beta)?.status == .ended)
             #expect(!SessionFiles.processIsAlive(betaPID))
             #expect(model.liveCount == 1)
 

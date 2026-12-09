@@ -71,7 +71,8 @@ private func sampleStateV2() -> WorkspaceState {
         notifications: NotificationSettings(waiting: false, done: true, error: false, limit: true, sound: false,
                                             autoResume: true),
         showTokens: false,
-        showCost: true
+        showCost: true,
+        sidebarHistory: SidebarHistorySettings(show: false, period: .thirtyDays)
     )
     state.knownProjects = [
         KnownProject(path: "/work/clients/shop/api", group: .group(WorkspaceFixtures.groupID(2)),
@@ -154,6 +155,7 @@ private let recordedV2 = """
         var settings = try #require(recorded["settings"] as? [String: Any])
         settings["terminalTint"] = TerminalTint.defaultStrength
         settings["designOpening"] = "window"
+        settings["sidebarHistory"] = ["show": true, "period": "sevenDays"]
         var expected = recorded
         expected["settings"] = settings
         #expect(written == expected as NSDictionary)
@@ -198,6 +200,34 @@ private let recordedV2 = """
         #expect(settings.terminalTint == TerminalTint.defaultStrength)
         #expect(AppSettings().terminalTint == TerminalTint.defaultStrength)
         #expect(AppSettings(terminalTint: .nan).terminalTint == TerminalTint.defaultStrength)
+    }
+
+    @Test func missingSidebarHistoryShowsSevenDays() throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(settings.sidebarHistory == SidebarHistorySettings(show: true, period: .sevenDays))
+        #expect(AppSettings().sidebarHistory == SidebarHistorySettings(show: true, period: .sevenDays))
+    }
+
+    @Test(arguments: [
+        (#"{"show":false,"period":"fortnight"}"#, SidebarHistorySettings(show: false, period: .sevenDays)),
+        (#"{"period":"today"}"#, SidebarHistorySettings(show: true, period: .today)),
+        (#"{"show":"yes","period":"all"}"#, SidebarHistorySettings(show: true, period: .all)),
+        (#"{"show":false,"period":3}"#, SidebarHistorySettings(show: false, period: .sevenDays)),
+        (#""off""#, SidebarHistorySettings(show: true, period: .sevenDays)),
+    ])
+    func sidebarHistoryDecodesLeniently(json: String, expected: SidebarHistorySettings) throws {
+        let data = Data(#"{"showCost":true,"sidebarHistory":\#(json)}"#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: data)
+        #expect(settings.sidebarHistory == expected)
+        #expect(settings.showCost)
+    }
+
+    @Test(arguments: SidebarHistoryPeriod.allCases)
+    func sidebarHistoryRoundTrips(period: SidebarHistoryPeriod) throws {
+        let settings = AppSettings(sidebarHistory: SidebarHistorySettings(show: false, period: period))
+        let json = try #require(String(data: try JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(json.contains(#""period":"\#(period.rawValue)""#))
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) == settings)
     }
 
     @Test func roundTrip() throws {

@@ -44,7 +44,7 @@ struct ContrastTests {
         ("selectedRow", H.selectedRow), ("hover", H.hover),
     ]
     private static let statusColours: [(String, UInt32)] = [
-        ("accent", H.accent), ("waiting", H.waiting), ("done", H.done), ("error", H.error),
+        ("accent", H.accent), ("waiting", H.waiting), ("done", H.done), ("ended", H.ended), ("error", H.error),
         ("secondaryText", H.secondaryText),
     ]
 

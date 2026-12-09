@@ -110,6 +110,9 @@ struct StatusDot: View {
                 .background(Circle().fill(color.opacity(0.25)).frame(width: 16, height: 16))
         case .ring:
             Circle().strokeBorder(color, lineWidth: 2).frame(width: 10, height: 10)
+        case .ringDot:
+            Circle().strokeBorder(color, lineWidth: 2).frame(width: 10, height: 10)
+                .overlay(Circle().fill(color).frame(width: 4, height: 4))
         case .square:
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
         }

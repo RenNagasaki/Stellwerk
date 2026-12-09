@@ -290,7 +290,10 @@ struct UsageAppTests {
             try await h.waitEnded(token)
             try await waitUntil("tick waiting") { h.usageSleeper.waiting == 1 }
             h.usageSleeper.fire()
-            try await waitUntil("final scan") { h.model.summary(of: session).tokens == 150 }
+            try await waitUntil("final scan") {
+                h.model.summary(of: session).tokens == 150 && h.usageSleeper.waiting == 1
+                    && h.model.usage.running.isEmpty && h.model.usage.queued.isEmpty
+            }
             try folder.append(folder.main(), TranscriptFolder.line("after", input: 3))
             try await waitUntil("tick waiting") { h.usageSleeper.waiting == 1 }
             h.usageSleeper.fire()

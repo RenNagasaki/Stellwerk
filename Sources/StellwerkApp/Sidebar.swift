@@ -10,7 +10,7 @@ struct SessionSidebar: View {
 
     var body: some View {
         let sections = model.sections
-        let labels = model.projectLabels
+        let labels = model.sidebarProjectLabels
         let searching = !model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         VStack(alignment: .leading, spacing: 0) {
@@ -34,9 +34,9 @@ struct SessionSidebar: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if model.sessions.isEmpty {
+                        if model.sessions.isEmpty && model.sidebarHistory.isEmpty {
                             SidebarHint(text: L10n.string("sidebar.empty"), systemImage: "apple.terminal")
-                        } else if searching && sections.allSatisfy(\.sessions.isEmpty) {
+                        } else if searching && sections.allSatisfy({ $0.rowCount == 0 }) {
                             SidebarHint(text: L10n.string("sidebar.noMatch"))
                         }
                         ForEach(sections) { section in
@@ -49,6 +49,16 @@ struct SessionSidebar: View {
                                     selected: summary.token == model.selectedToken,
                                     focus: $focus
                                 )
+                            }
+                            ForEach(section.history) { record in
+                                HistorySessionRow(
+                                    model: model,
+                                    record: record,
+                                    projectLabel: HistoryPresentation.projectLabel(record, labels: labels),
+                                    selected: record.id == model.selectedHistoryID,
+                                    focus: $focus
+                                )
+                                .id(Self.historyRowID(record.id))
                             }
                         }
                     }
@@ -163,18 +173,37 @@ struct SessionSidebar: View {
         .padding(.bottom, 12)
     }
 
-    /// Focuses the selected row, else the first one; a lazy row is scrolled into view first so it exists.
+    /// Focuses the selected row, else the first open row, else the first history row; a lazy row is scrolled
+    /// into view first so it exists.
     private func takeSessionListFocusRequest(_ proxy: ScrollViewProxy) {
         guard model.sessionListFocusRequested else { return }
         model.sessionListFocusRequested = false
-        let visible = model.sections.flatMap(\.sessions).map(\.token)
-        guard let token = model.selectedToken.flatMap({ visible.contains($0) ? $0 : nil }) ?? visible.first else {
+        guard let target = Self.focusTarget(in: model.sections, selectedToken: model.selectedToken,
+                                            selectedHistoryID: model.selectedHistoryID) else {
             searchFocused = true
             return
         }
-        proxy.scrollTo(token)
+        switch target {
+        case let .session(token): proxy.scrollTo(token)
+        case let .history(id): proxy.scrollTo(Self.historyRowID(id))
+        case .group: break
+        }
         model.sidebarHoldsFocus = true
-        Task { @MainActor in focus = .session(token) }
+        Task { @MainActor in focus = target }
+    }
+
+    /// Where Move Focus to Session List lands; nil when the sidebar shows no row.
+    static func focusTarget(in sections: [SidebarSection], selectedToken: String?, selectedHistoryID: String?) -> SidebarFocus? {
+        let tokens = sections.flatMap(\.sessions).map(\.token)
+        let records = sections.flatMap(\.history).map(\.id)
+        if let selectedToken, tokens.contains(selectedToken) { return .session(selectedToken) }
+        if let selectedHistoryID, records.contains(selectedHistoryID) { return .history(selectedHistoryID) }
+        if let first = tokens.first { return .session(first) }
+        return records.first.map(SidebarFocus.history)
+    }
+
+    private static func historyRowID(_ id: String) -> String {
+        "history:" + id
     }
 
     private func takeSearchFocusRequest() {

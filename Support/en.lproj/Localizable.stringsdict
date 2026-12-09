@@ -18,6 +18,22 @@
 			<string>%ld done</string>
 		</dict>
 	</dict>
+	<key>count.ended</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>one</key>
+			<string>%ld ended</string>
+			<key>other</key>
+			<string>%ld ended</string>
+		</dict>
+	</dict>
 	<key>count.error</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

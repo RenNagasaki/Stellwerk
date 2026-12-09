@@ -143,6 +143,8 @@ final class AppHarness {
     let gateSleeper = ManualSleeper()
     /// Drives the 5 s usage tick.
     let usageSleeper = ManualSleeper()
+    /// Drives the model's minute tick of the sidebar history period.
+    let minuteSleeper = ManualSleeper()
     let environmentGate: EnvironmentGate
     /// The archive store the next `makeModel()` uses.
     var archiveStore: SessionArchiveStore
@@ -206,7 +208,8 @@ final class AppHarness {
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
             design: (presenter, designRemover),
             environmentGate: environmentGate,
-            usageSleeper: usageSleeper
+            usageSleeper: usageSleeper,
+            minuteSleeper: minuteSleeper
         )
     }
 
@@ -220,7 +223,8 @@ final class AppHarness {
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
             design: (presenter, designRemover),
             environmentGate: environmentGate,
-            usageSleeper: usageSleeper
+            usageSleeper: usageSleeper,
+            minuteSleeper: minuteSleeper
         )
     }
 
@@ -247,7 +251,8 @@ final class AppHarness {
         archive: (store: SessionArchiveStore, sleeper: ManualSleeper, snapshotsRoot: URL, git: ErrorReportingCommandRunning),
         design: (presenter: DesignWindowPresenting, remover: DesignWebDataRemoving),
         environmentGate: EnvironmentGate,
-        usageSleeper: ManualSleeper
+        usageSleeper: ManualSleeper,
+        minuteSleeper: ManualSleeper
     ) -> AppModel {
         AppModel(
             files: files,
@@ -276,6 +281,7 @@ final class AppHarness {
             changesSleep: sleepers.changes.sleep,
             launchGateSleep: sleepers.gate.sleep,
             usageSleep: usageSleeper.sleep,
+            minuteTickSleep: minuteSleeper.sleep,
             notifier: attention.notifier,
             dockBadge: attention.badge,
             appActivity: attention.activity,

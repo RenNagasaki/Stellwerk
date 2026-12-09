@@ -54,6 +54,60 @@ struct ClearHistoryTests {
         }
     }
 
+    @Test("/clear drops the Claude title: the row shows the folder until the new conversation's title arrives")
+    func clearResetsTheRowName() async throws {
+        try await withHarness(live: true) { h in
+            let (a, _) = try await h.startPrompted("a")
+            let session = try #require(h.model.session(a))
+            let folderName = try h.folder("a").lastPathComponent
+            h.setTitle(a, "\u{2733} One")
+            #expect(h.model.displayName(of: session) == "One")
+
+            h.route(a, .sessionEnd(reason: "clear"))
+            h.setTitle(a, "\u{2733} Claude Code")
+            h.route(a, .sessionStart(source: "clear"), sessionID: "after-clear")
+            #expect(h.model.displayName(of: session) == folderName)
+            #expect(h.model.history.map(\.name) == ["One"])
+
+            h.setTitle(a, "\u{2733} Two")
+            #expect(h.model.displayName(of: session) == "Two")
+        }
+    }
+
+    @Test("/clear keeps a name the user gave the row")
+    func clearKeepsTheUserName() async throws {
+        try await withHarness(live: true) { h in
+            let (a, _) = try await h.startPrompted("a")
+            let session = try #require(h.model.session(a))
+            h.setTitle(a, "\u{2733} One")
+            #expect(h.model.rename(.session(a), to: "Night build"))
+
+            h.route(a, .sessionEnd(reason: "clear"))
+            h.setTitle(a, "\u{2733} Claude Code")
+            h.route(a, .sessionStart(source: "clear"), sessionID: "after-clear")
+            #expect(h.model.displayName(of: session) == "Night build")
+            #expect(h.model.history.map(\.name) == ["Night build"])
+
+            h.setTitle(a, "\u{2733} Two")
+            #expect(h.model.displayName(of: session) == "Night build")
+        }
+    }
+
+    @Test("/clear of an unprompted conversation also drops the Claude title")
+    func unpromptedClearResetsTheRowName() async throws {
+        try await withHarness(live: true) { h in
+            let a = try await h.newSession("a")
+            try await h.waitSessionStart(a)
+            let session = try #require(h.model.session(a))
+            h.setTitle(a, "\u{2733} One")
+            #expect(h.model.displayName(of: session) == "One")
+
+            h.clear(a, newID: "after-clear")
+            #expect(h.model.history == [])
+            #expect(h.model.displayName(of: session) == (try h.folder("a").lastPathComponent))
+        }
+    }
+
     @Test("history Resume of a clear record starts --resume <old id> in a new row while the old row keeps running")
     func resumeClearRecord() async throws {
         try await withHarness(live: true) { h in

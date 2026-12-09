@@ -111,6 +111,16 @@ enum HistoryPresentation {
         return formatted(record.endedAt, template: "jmm", timeZone: timeZone, locale: locale)
     }
 
+    /// Date and time of day, for the detail of a sidebar history row.
+    static func dateTime(_ date: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        formatted(date, template: "yMMMdjmm", timeZone: timeZone, locale: locale)
+    }
+
+    /// "Ended 14:05" of a sidebar history row; the weekday is added outside today.
+    static func endedAt(_ record: SessionRecord, now: Date, timeZone: TimeZone, locale: Locale = .current) -> String {
+        L10n.format("sidebarHistory.endedAt", StatusPresentation.time(record.endedAt, now: now, timeZone: timeZone, locale: locale))
+    }
+
     static func duration(_ record: SessionRecord) -> String {
         L10n.format("history.duration", StatusPresentation.duration(from: record.startedAt, to: record.endedAt))
     }

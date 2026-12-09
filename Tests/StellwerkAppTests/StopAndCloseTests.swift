@@ -24,7 +24,7 @@ struct StopAndCloseTests {
         }
     }
 
-    @Test("a confirmed stop ends the process and shows the session as done, not as error")
+    @Test("a confirmed stop ends the process and shows the session as ended, not as error")
     func stopIsDone() async throws {
         try await withHarness(live: true) { h in
             let a = try await h.newSession("a")
@@ -35,7 +35,7 @@ struct StopAndCloseTests {
             h.model.confirm(confirmation)
             #expect(h.model.confirmation == nil)
             try await waitUntil("process ended") { !h.model.isLive(a) }
-            #expect(h.model.session(a)?.status == .done)
+            #expect(h.model.session(a)?.status == .ended)
             #expect(h.model.session(a)?.tracker?.lastActivity == nil)
             #expect(!SessionFiles.processIsAlive(pid))
             #expect(h.model.sessions.map(\.token) == [a])
@@ -105,7 +105,7 @@ struct StopAndCloseTests {
             #expect(tokens == [a, b])
             h.model.confirm(.stopAll(tokens))
             try await waitUntil("group stopped") { !h.model.isLive(a) && !h.model.isLive(b) }
-            #expect([h.model.session(a)?.status, h.model.session(b)?.status] == [.done, .done])
+            #expect([h.model.session(a)?.status, h.model.session(b)?.status] == [.ended, .ended])
             #expect(h.model.isLive(c))
             #expect(h.model.liveCount == 1)
             #expect(h.model.liveTokens(in: .group(shop)).isEmpty)
@@ -132,7 +132,7 @@ struct StopAndCloseTests {
             harness.model.shutdown()
             let model = harness.model
             try await waitUntil("sessions ended") { model.liveCount == 0 }
-            #expect([model.session(a)?.status, model.session(b)?.status] == [.done, .done])
+            #expect([model.session(a)?.status, model.session(b)?.status] == [.ended, .ended])
             #expect(pids.allSatisfy { !SessionFiles.processIsAlive($0) })
             let left = try FileManager.default.contentsOfDirectory(atPath: harness.files.directory)
             #expect(left.isEmpty)

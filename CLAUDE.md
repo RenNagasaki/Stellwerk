@@ -102,7 +102,8 @@ release-check: testplan=docs/release-testplan.md
   subagent files (`TranscriptScanner`, `UsageService`: status line trigger, 5 s tick, final scan after exit); it
   follows `transcript_path` (`/clear` restarts, `--resume` continues). Cost stays the status line's `total_cost_usd`,
   which also holds calls the transcripts miss (compaction, internal agents). Never use `context_window` tokens as usage.
-- Status rules live in `SessionStatusTracker`; hooks miss interrupts and rejected permissions, so the app reconciles
+- Status `done` = turn over with the process alive; `ended` = the process ended by exit 0, Stop or relaunch
+  (elsewhere `ended` acts like `done` did after an exit). Status rules live in `SessionStatusTracker`; hooks miss interrupts and rejected permissions, so the app reconciles
   with `claude agents --json` (applied only 3 s after the last hook). Route messages by launch token, never by
   `session_id` (`/clear` changes it).
 - Hooks are registered in exec form; the status line command is shell-quoted. The helper never blocks `claude`
@@ -134,9 +135,14 @@ release-check: testplan=docs/release-testplan.md
   `--resume` with the old id). The tracker keeps conversations by start stamp, so late hooks land in theirs. Ids
   handed to the history (`archivedSessionIDs`) do not count for the row's record: a row with no other prompted id
   has none. An in-terminal `/resume` back to such an id (`SessionStart` `resume`) takes its record out again.
+  Every `SessionEnd` `clear` drops the Claude title after the clear record took it, so the row shows the folder name
+  until the new conversation's title arrives.
 - Project folders are written only by `git worktree add` and by linking a design (`DesignLinkWriter`: create-only
   `.claude/design.json` with `url` in the main checkout, plus the exclude line). Every other git call goes through `Changes/` with the
   attribute, filter, fetch and split index overrides; decide by exit status, never by git's (localized) messages.
+- Sidebar history rows: `SidebarHistory` + `SidebarSections` (Core), setting `sidebarHistory`; `selectedToken` is
+  computed and its one setter clears `selectedHistoryID` (a history row selection hides the session selection);
+  `historyActions(of:)` runs only on demand (file system check), never per rendered row.
 - Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in
   `~/Library/Application Support/Stellwerk/workspace.json`; membership, user names and tool summaries stay in
   memory. Counted strings go in `Localizable.stringsdict`.

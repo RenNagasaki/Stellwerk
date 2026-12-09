@@ -61,6 +61,7 @@ struct SettingsSheet: View {
                     mainFolderSection
                     independentSection
                     groupsSection
+                    sidebarSection
                     notificationsSection
                     usageSection
                     appearanceSection
@@ -243,6 +244,38 @@ struct SettingsSheet: View {
         switch mode {
         case .folderName: L10n.string("settings.nameFolder")
         case .wholePath: L10n.string("settings.nameWholePath")
+        }
+    }
+
+    // MARK: Sidebar
+
+    private var sidebarSection: some View {
+        SettingsSection(title: L10n.string("settings.sidebar")) {
+            Toggle(L10n.string("settings.sidebarHistory"), isOn: $draft.sidebarHistory.show)
+                .toggleStyle(.switch)
+            HStack(spacing: 12) {
+                Text(L10n.string("settings.sidebarHistoryPeriod"))
+                SegmentedControl(
+                    options: SidebarHistoryPeriod.allCases,
+                    selection: draft.sidebarHistory.period,
+                    label: Self.periodLabel,
+                    onSelect: { draft.sidebarHistory.period = $0 },
+                    accessibilityLabel: L10n.string("settings.sidebarHistoryPeriod")
+                )
+                .frame(width: 300)
+            }
+            .disabled(!draft.sidebarHistory.show)
+            .opacity(draft.sidebarHistory.show ? 1 : 0.5)
+            SettingsHint(text: L10n.string("settings.sidebarHistoryHint"))
+        }
+    }
+
+    static func periodLabel(_ period: SidebarHistoryPeriod) -> String {
+        switch period {
+        case .today: L10n.string("settings.period.today")
+        case .sevenDays: L10n.string("settings.period.sevenDays")
+        case .thirtyDays: L10n.string("settings.period.thirtyDays")
+        case .all: L10n.string("settings.period.all")
         }
     }
 

@@ -118,6 +118,15 @@ private struct SessionMenuItems: View {
             .keyboardShortcut("d")
             .disabled(!model.canViewSelectedChanges)
         DesignMenuItems(model: model)
+        Divider()
+        Button(L10n.string("history.resume")) {
+            Task { await model.resumeSelectedHistory() }
+        }
+        .disabled(!model.canResumeSelectedHistory)
+        Button(L10n.string("history.startNew"), action: model.startNewSelectedHistory)
+            .disabled(!model.canStartNewSelectedHistory)
+        Button(L10n.string("history.remove"), action: model.removeSelectedHistory)
+            .disabled(!model.canRemoveSelectedHistory)
         if let token = model.selectedToken, model.mainScreen == .sessions {
             Divider()
             SessionContextMenu(model: model, token: token, inMenuBar: true)

@@ -74,7 +74,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
         guard pausePending, processRunning else { return false }
         switch status {
         case .done, .limit, .error: return true
-        case .running, .waiting, .paused: return false
+        case .running, .waiting, .paused, .ended: return false
         }
     }
 
@@ -164,16 +164,16 @@ public struct SessionStatusTracker: Equatable, Sendable {
         if stopRequested {
             switch status {
             case .running, .waiting: stoppedDuringTurn = true
-            case .done, .limit, .error, .paused: break
+            case .done, .limit, .error, .paused, .ended: break
             }
             endedBy = .stop
-            status = .done
+            status = .ended
             lastActivity = nil
             return
         }
         if relaunchRequested {
             endedBy = .relaunch
-            status = .done
+            status = .ended
             return
         }
         if pauseTerminated {
@@ -184,7 +184,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
         endedBy = .process
         switch exit {
         case .exited(0):
-            status = .done
+            status = .ended
         case let .exited(code):
             status = .error(.exited(code))
             lastActivity = .failure(.exited(code), text: nil)
@@ -313,7 +313,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
         switch status {
         case .done, .error, .limit: status = .limit(resetsAt: reset)
         case .running, .waiting: turnExhaustedReset = max(turnExhaustedReset ?? reset, reset)
-        case .paused: break
+        case .paused, .ended: break
         }
     }
 

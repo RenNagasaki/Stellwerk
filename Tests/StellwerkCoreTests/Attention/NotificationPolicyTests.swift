@@ -64,6 +64,24 @@ private func evaluate(
         #expect(evaluate(change(.running, .done, processRunning: false, endedBy: .stop)) == [])
     }
 
+    @Test(arguments: [EndCause.process, .stop, .relaunch])
+    func endedNeverDelivers(cause: EndCause) {
+        #expect(evaluate(change(.running, .ended, processRunning: false, endedBy: cause)) == [])
+        #expect(evaluate(change(.done, .ended, processRunning: false, endedBy: cause)) == [])
+    }
+
+    @Test func endedFromWaitingOnlyRemovesTheWaitingNotification() {
+        #expect(evaluate(change(.waiting(.question), .ended, processRunning: false, endedBy: .stop)) == [
+            .removeWaiting(token: "t"),
+        ])
+    }
+
+    @Test func endedFromLimitOnlyRefreshesTheLimitNotification() {
+        #expect(evaluate(change(.limit(resetsAt: nil), .ended, processRunning: false, endedBy: .process)) == [
+            .refreshLimit,
+        ])
+    }
+
     @Test func doneFromOtherCategoriesDoesNotDeliver() {
         #expect(evaluate(change(.paused, .done)) == [])
         #expect(evaluate(change(.error(.exited(1)), .done)) == [])

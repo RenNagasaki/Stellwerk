@@ -20,6 +20,7 @@ enum Theme {
         static let accent: UInt32 = 0x7DB3FF
         static let waiting: UInt32 = 0xF5A623
         static let done: UInt32 = 0x6FCF97
+        static let ended: UInt32 = 0xB39DDB
         static let error: UInt32 = 0xFF8A80
         static let errorBorder: UInt32 = 0x5A3431
         static let warningBackground: UInt32 = 0x1B1810
@@ -42,6 +43,7 @@ enum Theme {
     static let accent = Color(hex: Hex.accent)
     static let waiting = Color(hex: Hex.waiting)
     static let done = Color(hex: Hex.done)
+    static let ended = Color(hex: Hex.ended)
     static let error = Color(hex: Hex.error)
     static let errorBorder = Color(hex: Hex.errorBorder)
     static let warningBackground = Color(hex: Hex.warningBackground)

@@ -16,6 +16,7 @@ public enum SessionStatus: Equatable, Sendable {
     case running
     case waiting(WaitReason)
     case done
+    case ended
     case paused
     case error(SessionFailure)
     case limit(resetsAt: Date?)
