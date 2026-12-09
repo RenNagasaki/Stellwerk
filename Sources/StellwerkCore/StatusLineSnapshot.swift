@@ -22,11 +22,8 @@ public struct StatusLineSnapshot: Equatable, Sendable {
     /// Only present for subscription accounts and only after the first API response.
     public let fiveHour: RateLimitWindow?
     public let sevenDay: RateLimitWindow?
-
-    public var totalTokens: Int? {
-        guard totalInputTokens != nil || totalOutputTokens != nil else { return nil }
-        return (totalInputTokens ?? 0) + (totalOutputTokens ?? 0)
-    }
+    /// The conversation's transcript file; a new one after `/clear`, the same one after `--resume`.
+    public var transcriptPath: String? = nil
 
     public static func decode(_ data: Data) throws -> StatusLineSnapshot {
         let raw: RawStatusLine
@@ -47,7 +44,8 @@ public struct StatusLineSnapshot: Equatable, Sendable {
             totalOutputTokens: raw.context_window?.total_output_tokens,
             contextUsedPercentage: raw.context_window?.used_percentage,
             fiveHour: raw.rate_limits?.five_hour?.window,
-            sevenDay: raw.rate_limits?.seven_day?.window
+            sevenDay: raw.rate_limits?.seven_day?.window,
+            transcriptPath: raw.transcript_path
         )
     }
 }
@@ -80,6 +78,7 @@ private struct RawStatusLine: Decodable {
     }
 
     let session_id: String?
+    let transcript_path: String?
     let model: Model?
     let cost: Cost?
     let context_window: ContextWindow?

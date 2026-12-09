@@ -1,7 +1,8 @@
 import Foundation
 
 public enum UsageDisplay {
-    /// What a view may show of a session's usage: no tokens means no cost either.
+    /// What a view may show of a session's usage: the token switch off hides the cost too; a missing token
+    /// figure keeps the cost.
     public static func visible(tokens: Int?, cost: Double?, settings: AppSettings) -> (tokens: Int?, cost: Double?) {
         guard settings.showTokens else { return (nil, nil) }
         return (tokens, settings.showCost ? cost : nil)

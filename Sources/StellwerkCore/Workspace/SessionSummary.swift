@@ -9,8 +9,12 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
     public var status: SessionStatus
     /// The process runs (as opposed to the status `running`).
     public var isLive: Bool
+    /// All tokens of the current conversation, its subagents included (`usage.combined.total`).
     public var tokens: Int?
     public var cost: Double?
+    public var usage: ConversationUsage?
+    /// The status line's context fill in percent.
+    public var contextUsedPercentage: Double?
     public var statusSince: Date
     public var lastActivity: SessionActivity?
     /// Fixed at launch: started as an independent session, not derived from the path.
@@ -33,6 +37,8 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         isLive: Bool,
         tokens: Int? = nil,
         cost: Double? = nil,
+        usage: ConversationUsage? = nil,
+        contextUsedPercentage: Double? = nil,
         statusSince: Date,
         lastActivity: SessionActivity? = nil,
         isIndependent: Bool = false,
@@ -49,6 +55,8 @@ public struct SessionSummary: Equatable, Sendable, Identifiable {
         self.isLive = isLive
         self.tokens = tokens
         self.cost = cost
+        self.usage = usage
+        self.contextUsedPercentage = contextUsedPercentage
         self.statusSince = statusSince
         self.lastActivity = lastActivity
         self.isIndependent = isIndependent

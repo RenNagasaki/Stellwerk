@@ -234,12 +234,23 @@ private struct PaneHeader: View {
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                (Text(presentation.label).foregroundStyle(presentation.color)
-                    + Text(detail(summary)).foregroundStyle(Theme.secondaryText))
-                    .font(.system(size: 11, design: .monospaced))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .accessibilityLabel(spokenDetail(summary, status: presentation.label))
+                HStack(spacing: 0) {
+                    (Text(presentation.label).foregroundStyle(presentation.color)
+                        + Text(projectDetail(summary)).foregroundStyle(Theme.secondaryText))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if let usage = usageDetail(summary) {
+                        Text(usage)
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .optionalHelp(model.usageHelp(of: summary))
+                    }
+                }
+                .font(.system(size: 11, design: .monospaced))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenDetail(summary, status: presentation.label))
+                .optionalAccessibilityHint(model.usageHelp(of: summary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ChangesButton(model: model, token: session.token, compact: true)
@@ -295,9 +306,14 @@ private struct PaneHeader: View {
         .accessibilityAction { model.select(session.token) }
     }
 
-    /// " · webshop-api · 184k · ≈ $2.41"
-    private func detail(_ summary: SessionSummary) -> String {
-        var parts = [model.projectLabel(of: summary, labels: model.projectLabels)]
+    /// " · webshop-api"
+    private func projectDetail(_ summary: SessionSummary) -> String {
+        " \u{00B7} " + model.projectLabel(of: summary, labels: model.projectLabels)
+    }
+
+    /// " · 184k · ≈ $2.41"; nil when neither is shown.
+    private func usageDetail(_ summary: SessionSummary) -> String? {
+        var parts: [String] = []
         let usage = model.visibleUsage(of: summary)
         if let tokens = usage.tokens {
             parts.append(MetricsFormat.tokens(tokens, locale: .current))
@@ -305,7 +321,7 @@ private struct PaneHeader: View {
         if let cost = usage.cost {
             parts.append(MetricsFormat.cost(cost, locale: .current))
         }
-        return parts.map { " \u{00B7} " + $0 }.joined()
+        return parts.isEmpty ? nil : parts.map { " \u{00B7} " + $0 }.joined()
     }
 
     /// The detail line with the token count spoken as a count: "Running, api, 1.2k tokens, $2.41".

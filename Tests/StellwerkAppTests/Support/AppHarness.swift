@@ -141,6 +141,8 @@ final class AppHarness {
     let changesSleeper = ManualSleeper()
     /// Drives the 2 s launch gate of sessions in git folders; never fired unless a test does.
     let gateSleeper = ManualSleeper()
+    /// Drives the 5 s usage tick.
+    let usageSleeper = ManualSleeper()
     let environmentGate: EnvironmentGate
     /// The archive store the next `makeModel()` uses.
     var archiveStore: SessionArchiveStore
@@ -203,7 +205,8 @@ final class AppHarness {
             attention: (notifier, badge, self.appActivity, urlOpener),
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
             design: (presenter, designRemover),
-            environmentGate: environmentGate
+            environmentGate: environmentGate,
+            usageSleeper: usageSleeper
         )
     }
 
@@ -216,7 +219,8 @@ final class AppHarness {
             attention: (notifier, badge, self.appActivity, urlOpener),
             archive: (archiveStore, archiveSleeper, snapshotsRoot, gitRunner),
             design: (presenter, designRemover),
-            environmentGate: environmentGate
+            environmentGate: environmentGate,
+            usageSleeper: usageSleeper
         )
     }
 
@@ -242,7 +246,8 @@ final class AppHarness {
         attention: (notifier: FakeNotifier, badge: FakeDockBadge, activity: AppActivity, opener: FakeURLOpener),
         archive: (store: SessionArchiveStore, sleeper: ManualSleeper, snapshotsRoot: URL, git: ErrorReportingCommandRunning),
         design: (presenter: DesignWindowPresenting, remover: DesignWebDataRemoving),
-        environmentGate: EnvironmentGate
+        environmentGate: EnvironmentGate,
+        usageSleeper: ManualSleeper
     ) -> AppModel {
         AppModel(
             files: files,
@@ -270,6 +275,7 @@ final class AppHarness {
             archiveSleep: archive.sleeper.sleep,
             changesSleep: sleepers.changes.sleep,
             launchGateSleep: sleepers.gate.sleep,
+            usageSleep: usageSleeper.sleep,
             notifier: attention.notifier,
             dockBadge: attention.badge,
             appActivity: attention.activity,
@@ -362,6 +368,15 @@ final class AppHarness {
         {"session_id":"\(launchToken(of: token))","rate_limits":{"five_hour":{"used_percentage":\(used),\
         "resets_at":\(resetsAt.timeIntervalSince1970)}}}
         """
+        let snapshot = try StatusLineSnapshot.decode(Data(json.utf8))
+        model.deliver(RoutedMessage(token: launchToken(of: token), input: .statusLine(snapshot, Stamp(nanoseconds: stamp))))
+    }
+
+    /// Feeds a status line snapshot that names the conversation's transcript, with an optional context fill.
+    func routeTranscript(_ token: String, _ path: String, contextUsed: Double? = nil) throws {
+        let stamp = nextStamp()
+        let context = contextUsed.map { #","context_window":{"used_percentage":\#($0)}"# } ?? ""
+        let json = #"{"session_id":"\#(launchToken(of: token))","transcript_path":"\#(path)"\#(context)}"#
         let snapshot = try StatusLineSnapshot.decode(Data(json.utf8))
         model.deliver(RoutedMessage(token: launchToken(of: token), input: .statusLine(snapshot, Stamp(nanoseconds: stamp))))
     }

@@ -117,8 +117,12 @@ repository; website content lives in `site/`.
 3. Each hook call sends an envelope with the launch token, a monotonic stamp and a short `tool_summary` (the
    tool input itself is dropped); `AppModel` routes it by token to the session, whose `SessionRouter` feeds the
    `SessionStatusTracker`. It drops stale messages and derives the status, the last activity and `statusSince`.
-4. Each status line refresh sends its JSON; `StatusLineSnapshot` yields tokens, cost and limits, shown through
-   `MetricsFormat` (app, by locale). The wrapper then runs the user's effective status line.
+4. Each status line refresh sends its JSON; `StatusLineSnapshot` yields cost, context fill, limits and the
+   `transcript_path`, shown through `MetricsFormat` (app, by locale). The wrapper then runs the user's effective
+   status line. The refresh, a 5 s tick for live sessions and one final scan after an exit make `UsageService`
+   read the appended part of the conversation's transcript and its `subagents/agent-*.jsonl` files
+   (`TranscriptScanner`, off the main actor, at most two at once): the token figure counts every answer once,
+   subagents included; the header tooltip splits it (`UsagePresentation`).
 5. One shared `claude agents --json` call per tick serves all sessions (catches Esc and rejected permissions,
    which fire no hook): interval 2 s / 5 s / none by `ActivitySchedule`, results matched by pid through
    `ActivityDispatch`. The PTY exit ends the session; Stop requests the stop first, so it ends as done.
@@ -165,7 +169,9 @@ repository; website content lives in `site/`.
 | Concern | Location |
 |---|---|
 | Hook payload parsing | `Sources/StellwerkCore/HookEvent.swift` |
-| Status line parsing (tokens, cost, limits) | `Sources/StellwerkCore/StatusLineSnapshot.swift` |
+| Status line parsing (cost, context, limits, transcript path) | `Sources/StellwerkCore/StatusLineSnapshot.swift` |
+| Token usage from transcripts (reader, scanner, totals) | `Sources/StellwerkCore/Usage/` |
+| Usage service, header tooltip text | `Sources/StellwerkApp/Usage/` |
 | Subscribed hook events | `Sources/StellwerkCore/SubscribedHookEvents.swift` |
 | Status rules, routing, exit mapping | `Sources/StellwerkCore/Status/` |
 | Tokens, cost, percent and reset time by locale | `Sources/StellwerkApp/MetricsFormat.swift` |
@@ -247,3 +253,7 @@ repository; website content lives in `site/`.
 | design view (feature, settings section) | design view | Designansicht |
 | design window | design window | Designfenster |
 | design view sign-in data | design view sign-in data | Anmeldedaten der Designansicht |
+| subagent | subagent | Sub-Agent |
+| main conversation | main conversation | Hauptunterhaltung |
+| cache write, cache read | cache write, cache read | Cache schreiben, Cache lesen |
+| context fill | context fill | Kontextfüllung |

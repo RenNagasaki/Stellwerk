@@ -68,11 +68,22 @@ private struct SessionHeader: View {
                             .help(StatusPresentation.activityText(activity))
                     }
                 }
-                Text(detailLine(summary))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 0) {
+                    Text(placeLine(summary))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let usage = usageLine(summary) {
+                        Text(usage)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .optionalHelp(model.usageHelp(of: summary))
+                    }
+                }
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Theme.secondaryText)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(placeLine(summary) + (usageLine(summary) ?? ""))
+                .optionalAccessibilityHint(model.usageHelp(of: summary))
                 if let problem = session.launchProblem {
                     Text(problem.text)
                         .font(.system(size: 13))
@@ -112,19 +123,25 @@ private struct SessionHeader: View {
         }
     }
 
-    /// "Group / project · since 42 min · 184k tokens · ≈ $2.41"
-    private func detailLine(_ summary: SessionSummary) -> String {
+    /// "Group / project · since 42 min"
+    private func placeLine(_ summary: SessionSummary) -> String {
         let group = model.title(of: model.bucket(of: summary.token))
         let project = model.projectLabel(of: summary, labels: model.projectLabels)
+        return "\(group) / \(project) \u{00B7} "
+            + L10n.format("header.since", StatusPresentation.duration(from: session.startedAt, to: now))
+    }
+
+    /// " · 184k tokens · ≈ $2.41"; nil when neither is shown.
+    private func usageLine(_ summary: SessionSummary) -> String? {
         let usage = model.visibleUsage(of: summary)
-        var parts = ["\(group) / \(project)", L10n.format("header.since", StatusPresentation.duration(from: session.startedAt, to: now))]
+        var parts: [String] = []
         if let tokens = usage.tokens {
             parts.append(L10n.plural("header.tokens", tokens, MetricsFormat.tokens(tokens, locale: .current)))
         }
         if let cost = usage.cost {
             parts.append(MetricsFormat.cost(cost, locale: .current))
         }
-        return parts.joined(separator: " \u{00B7} ")
+        return parts.isEmpty ? nil : parts.map { " \u{00B7} " + $0 }.joined()
     }
 }
 

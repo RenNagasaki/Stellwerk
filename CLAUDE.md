@@ -7,6 +7,8 @@ As of: 2026-12-09
 - **Stack:** Swift 6 / SwiftPM, macOS 15+, SwiftUI app with an embedded SwiftTerm terminal.
 - **System boundary:** launches only the installed official `claude` CLI; observes it through documented hooks
   and the status line command, plus `claude agents --json` as activity probe ([docs/m0-spike.md](docs/m0-spike.md)).
+  For token usage only it reads the session's Claude Code transcript files read-only (`transcript_path` from the
+  status line plus `<path without .jsonl>/subagents/agent-*.jsonl`; undocumented format, m0-spike.md > Session usage).
   Also runs the user's `git` (>= 2.45): read-only towards repos (snapshot objects only in Application Support; the one
   exception is the `.claude/design.json*` line in `<commonDir>/info/exclude` when a design is linked) and
   `git worktree add` when the user creates an own worktree (the repo's hooks then run). The design view (opened by the
@@ -72,6 +74,8 @@ release-check: testplan=docs/release-testplan.md
   keeps the claude.ai sign-in in Stellwerk's own data store (`~/Library/WebKit/<bundle id>/WebsiteDataStore/<uuid>`),
   removable in Settings (not removed with the app); Stellwerk's code never reads cookies or web storage and injects
   no script.
+- Reads Claude Code transcripts only for token usage: regular `.jsonl` files, no links; only `type`, `message.id` and
+  `message.usage` are used; nothing of them is stored or sent.
 - Never writes the user's Claude Code configuration (`.claude/design.json` is Stellwerk's own file). Per-session
   hooks go in via `--settings <json>`; the status line is wrapped, the user's own one keeps running.
 - No telemetry. "Not affiliated with Anthropic" notice; no "Claude" in app name or logo.
@@ -93,6 +97,10 @@ release-check: testplan=docs/release-testplan.md
 - No-go: `.build/`, `.swiftpm/` (generated).
 - New hook event or status line field: extend the parser in `Sources/StellwerkCore/`, add a recorded fixture test.
 - A behaviour that depends on Claude Code: verify it against a real `claude` run first and note it in `docs/m0-spike.md`.
+- Token figure = all assistant usages (each `message.id` once) of the current conversation's transcript and its
+  subagent files (`TranscriptScanner`, `UsageService`: status line trigger, 5 s tick, final scan after exit); it
+  follows `transcript_path` (`/clear` restarts, `--resume` continues). Cost stays the status line's `total_cost_usd`,
+  which also holds calls the transcripts miss (compaction, internal agents). Never use `context_window` tokens as usage.
 - Status rules live in `SessionStatusTracker`; hooks miss interrupts and rejected permissions, so the app reconciles
   with `claude agents --json` (applied only 3 s after the last hook). Route messages by launch token, never by
   `session_id` (`/clear` changes it).

@@ -34,6 +34,7 @@ Download the release ZIP and move `Stellwerk.app` to Applications before the fir
 - Per-session hooks are passed through `--settings`. Your Claude Code configuration is never written.
 - Your own status line command keeps running behind a wrapper.
 - `claude agents --json` serves as an activity probe.
+- For the token figure (including subagents) Stellwerk reads the session's Claude Code transcript files read-only; the path comes from the status line.
 - git is used read-only. Snapshots live only in Stellwerk's own Application Support folder. `git worktree add` runs only when you ask for an own worktree, and then the repository's own hooks run.
 - Linking a design is the only other write to a project: Stellwerk creates `.claude/design.json` (only the `url`) in the main checkout, never overwrites an existing one, and adds one line `.claude/design.json*` to the repository's `info/exclude` so git ignores it. The file is Stellwerk's own, not Claude Code configuration.
 - Under the hardened runtime, `DYLD_*` environment variables are not passed on.
@@ -43,6 +44,7 @@ Download the release ZIP and move `Stellwerk.app` to Applications before the fir
 - No telemetry and no analytics.
 - Stellwerk itself makes no network requests. Network traffic comes from the `claude` CLI, from git commands you trigger and from the design view.
 - Stellwerk never reads, stores or sends login tokens itself and never calls Anthropic endpoints itself.
+- From Claude Code's transcript files Stellwerk takes only the token counts of each answer; it stores and sends nothing of them.
 - Exception, the design view: when you open it, an embedded WebKit view shows the linked `https://claude.ai/artifact/<id>`. The page loads whatever claude.ai loads, third-party content included (for example the artifact sandbox on `claudeusercontent.com` and a sign-in captcha). You sign in by e-mail code inside the view; links to other sites open in your browser. WebKit keeps the claude.ai sign-in in Stellwerk's own data store under `~/Library/WebKit/<Stellwerk's bundle id>/WebsiteDataStore/`. Stellwerk's code never reads cookies or web storage and injects no script. Safe Browsing lookups are off in this view. The store is not removed when you delete the app: use Settings > Remove design view sign-in data first.
 
 Local data in `~/Library/Application Support/Stellwerk/`:

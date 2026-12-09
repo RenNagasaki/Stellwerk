@@ -90,6 +90,8 @@ final class AppModel {
     @ObservationIgnored private(set) var attention: AttentionCenter!
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var colorPanel: GroupColorPanel!
+    /// Set once at the end of `init`; its closures need `self`.
+    @ObservationIgnored private(set) var usage: UsageService!
     @ObservationIgnored private var probe: ActivityProbeService?
     @ObservationIgnored private var server: BridgeServer?
     @ObservationIgnored private var bridgeFailure: String?
@@ -122,6 +124,8 @@ final class AppModel {
         archiveSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         changesSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         launchGateSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        usageSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        transcriptFiles: TranscriptFiles = LocalTranscriptFiles(),
         notifier: Notifying = Notifiers.forCurrentProcess(),
         dockBadge: DockBadging = DockBadge(),
         appActivity: AppActivity = ApplicationActivity(),
@@ -173,6 +177,11 @@ final class AppModel {
             colorOf: { [weak self] id in self?.workspace.state.group(id)?.color },
             apply: { [weak self] color, id in self?.setColor(color, of: id) }
         )
+        usage = UsageService(
+            makeScanner: { TranscriptScanner(files: transcriptFiles) },
+            sleep: usageSleep,
+            targets: { [weak self] in self?.usageTargets ?? [] }
+        )
     }
 
     // MARK: Lifecycle
@@ -198,6 +207,7 @@ final class AppModel {
         self.probe = probe
         probe.start()
         attention.start()
+        usage.start()
         Task {
             loginEnvironment = await loadEnvironment()
         }
@@ -214,6 +224,7 @@ final class AppModel {
         archive.flush()
         archive.freeze()
         probe?.stop()
+        usage.stop()
         attention.shutdown()
         for session in sessions {
             session.shutdown()
@@ -311,6 +322,7 @@ final class AppModel {
         split.removeSession(token, membership: &membership, userNames: &userNames, shown: shown)
         attention.closed(token)
         changes.forget(token)
+        usage.forget(token)
         dropConflicts(of: token)
         everConflicted.remove(token)
         moves[token] = nil
@@ -489,12 +501,28 @@ final class AppModel {
     func deliver(_ message: RoutedMessage) {
         guard let token = launchIndex[message.token] else { return }
         controllers[token]?.receive(message)
+        if case .statusLine = message.input,
+           let path = controllers[token]?.tracker?.latestSnapshot?.transcriptPath {
+            usage.trigger(token, transcriptPath: path)
+        }
+    }
+
+    /// Live sessions and the transcript of their current conversation, for the usage tick.
+    var usageTargets: [UsageService.Target] {
+        sessions.compactMap { session in
+            guard session.processRunning, let path = session.tracker?.latestSnapshot?.transcriptPath else { return nil }
+            return UsageService.Target(token: session.token, transcriptPath: path)
+        }
     }
 
     private func handle(_ event: SessionEvent) {
         if case let .launched(sessionToken, launchToken, previous) = event {
             launchIndex[previous] = nil
             launchIndex[launchToken] = sessionToken
+            usage.rescan(sessionToken)
+        }
+        if case let .statusChanged(change) = event, change.endedBy != nil {
+            usage.rescan(change.token)
         }
         attention.handle(event)
         switch event {
@@ -557,8 +585,10 @@ final class AppModel {
             groupID: groupID(of: session.token),
             status: session.status,
             isLive: session.processRunning,
-            tokens: snapshot?.totalTokens,
+            tokens: usage.usages[session.token]?.combined.total,
             cost: snapshot?.totalCostUSD,
+            usage: usage.usages[session.token],
+            contextUsedPercentage: snapshot?.contextUsedPercentage,
             statusSince: tracker?.statusSince ?? session.startedAt,
             lastActivity: tracker?.lastActivity,
             isIndependent: session.isIndependent,
@@ -591,6 +621,12 @@ final class AppModel {
     /// Tokens and cost as far as the usage switches allow.
     func visibleUsage(of summary: SessionSummary) -> (tokens: Int?, cost: Double?) {
         UsageDisplay.visible(tokens: summary.tokens, cost: summary.cost, settings: workspace.state.settings)
+    }
+
+    /// The split behind the token figure; nil while no figure is shown.
+    func usageHelp(of summary: SessionSummary) -> String? {
+        guard visibleUsage(of: summary).tokens != nil else { return nil }
+        return UsagePresentation.tooltip(usage: summary.usage, contextUsedPercentage: summary.contextUsedPercentage)
     }
 
     var sections: [SidebarSection] {
@@ -712,7 +748,10 @@ final class AppModel {
     /// Resume or Restart of one ended session, which is then shown.
     func resume(_ token: String) {
         raiseMainWindow()
-        guard let session = controllers[token], session.resumeAction != nil else { return }
+        guard let session = controllers[token], let action = session.resumeAction else { return }
+        if action == .restart {
+            usage.reset(token)
+        }
         session.relaunch()
         reveal(token)
     }

@@ -66,6 +66,13 @@
 
 /* Session header */
 "header.since" = "seit %@";
+"usage.main" = "Hauptunterhaltung: %@";
+"usage.subagents" = "Sub-Agents (%1$@): %2$@";
+"usage.input" = "Eingabe: %@";
+"usage.output" = "Ausgabe: %@";
+"usage.cacheWrite" = "Cache schreiben: %@";
+"usage.cacheRead" = "Cache lesen: %@";
+"usage.context" = "Kontextfüllung: %@";
 "header.stop" = "Stoppen";
 "header.noSignals" = "Keine Signale: Verwaltete Einstellungen oder disableAllHooks verhindern Stellwerks Hooks oder Statuszeile. Der angezeigte Status kann falsch sein.";
 "header.bridgeUnavailable" = "Keine Signale: Die Status-Verbindung ist nicht verfügbar (%@). Der angezeigte Status kann falsch sein.";

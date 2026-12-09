@@ -1,7 +1,8 @@
 # M0 spike: how Stellwerk observes Claude Code sessions
 
 Tested 2026-12-05 against Claude Code 2.1.337 by driving the interactive `claude` TUI in a PTY.
-Only documented mechanisms are used: hooks, the status line command, CLI flags.
+Only documented mechanisms are used: hooks, the status line command, CLI flags. One exception, for token usage
+only: the transcript JSONL files (undocumented format; version and fields in "Session usage from transcripts").
 
 ## Results
 
@@ -417,3 +418,28 @@ Not seen in this run: the diff colours of an edit (the edit was shown collapsed 
 blocks drawn by Claude Code and stay untinted. Consequence for the tint: the weakest text colour is `999999`
 (6.6:1 on `0F1115`); at a white tint of 15 % (`333538`) it falls to about 4.3:1, so the maximum strength must stay
 below that point (ContrastTests decide it).
+
+## Session usage from transcripts (2026-12-09)
+
+Claude Code 2.1.340 (model haiku) driven in a PTY from a temp folder, status line JSON and hooks (`SessionStart`,
+`SubagentStart`, `SubagentStop`, `Stop`, `PreCompact`, `PostCompact`, `SessionEnd`) logged through a `--settings`
+file. Probe 1: one prompt with an Agent call. Probe 2: an Agent call whose subagent runs `sleep 20`, `/compact`,
+`/exit`, then `--resume <id>`, a prompt, `/clear`, a prompt.
+
+| Question | Result |
+|---|---|
+| Status line token fields | `context_window.total_input_tokens` / `total_output_tokens` are the most recent main-context API response (input incl. cache; docs agree), not usage. They never contain subagents. |
+| Status line cost | `cost.total_cost_usd` includes subagents and internal helper agents: at exit it equals the `cost-state` transcript record, whose `modelUsage` cache creation 65892 = main 32646 + subagent 32434 + about 800 from internal agents. |
+| Where usage lives | Main transcript at `transcript_path` (status line and every hook; under the Claude config dir, which is not always `~/.claude`). Each subagent: `<transcript path without .jsonl>/subagents/agent-<agent id>.jsonl` plus `agent-<agent id>.meta.json`; also `SubagentStop` `agent_transcript_path`. |
+| Entry shape | One compact JSON object per line (`"type":"assistant"`). Assistant entries carry `message.id`, `message.model`, `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`). The same `message.id` appears up to twice, with identical usage in every case seen. Many other entry types (`user`, `system`, `attachment`, `api-request*`, `cost-state`, ...). |
+| Subagent file while it runs | Written and growing before `SubagentStop` (watched every second during the `sleep 20`). |
+| Subagent turns in the main file | None: the main file had no `isSidechain` entries; the subagent file has them. |
+| Internal agents | `SubagentStop` with `agent_type` "" (several per session); their `agent_transcript_path` does not exist. Counted in the cost only. |
+| `/compact` | Writes a `system` `compact_boundary` entry and a `user` entry with `isCompactSummary`; no assistant entry with usage. Compaction is counted in the cost only. |
+| `--resume <id>` | Same `transcript_path`, old content kept; the first status line's cost continues from the old value. `SessionStart` `source=resume`. |
+| `/clear` | New session id and new `transcript_path`; the cost restarts at 0. `SessionStart` `source=clear`. |
+| Foreground subagent | Not reproducible in the test environment: every Agent call ran with `requestShape: background` (`.meta.json`), also when `run_in_background: false` was asked. File layout as above. |
+
+Consequence: the header token figure is the sum of all assistant usages (each `message.id` once) of the main
+transcript and its `subagents/agent-*.jsonl` files; the cost stays the status line value. Nested subagents were
+not probed.

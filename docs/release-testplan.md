@@ -42,7 +42,8 @@ The final release build with the public source URL has not been made yet.
 |---|---|
 | Claude Code TUI usable in the embedded terminal (typing, dialogs, colours), trust dialog answered in the terminal | not run (ok 2026-12-06) |
 | Status done -> running -> waiting (permission) -> running -> done | ran/ok (running and done); full cycle ok 2026-12-06 |
-| Header: tokens, cost, session and week limit with reset time; user's own status line still renders | ran/ok |
+| Header: cost, session and week limit with reset time; user's own status line still renders | ran/ok |
+| Header tokens include subagents: a session with a (background) subagent grows while it runs; tooltip shows main, subagents (count), input, output, cache write, cache read, context fill | not run |
 | Esc on a permission dialog: waiting -> done | not run (ok 2026-12-06) |
 | `/clear` then a prompt; `/exit` shows "New Session"; `kill -KILL` of `claude` shows error | not run (ok 2026-12-06) |
 

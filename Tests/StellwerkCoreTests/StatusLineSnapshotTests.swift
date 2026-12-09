@@ -22,7 +22,8 @@ private let fullPayload = """
         #expect(s.modelID == "claude-haiku-5-5")
         #expect(s.modelDisplayName == "Haiku 5.5")
         #expect(s.totalCostUSD == 2.4134)
-        #expect(s.totalTokens == 184_123)
+        #expect(s.totalInputTokens == 180_000)
+        #expect(s.totalOutputTokens == 4123)
         #expect(s.contextUsedPercentage == 62)
         #expect(s.fiveHour == RateLimitWindow(usedPercentage: 57, resetsAt: Date(timeIntervalSince1970: 1_796_521_800)))
         #expect(s.sevenDay == RateLimitWindow(usedPercentage: 64.5, resetsAt: Date(timeIntervalSince1970: 1_796_864_400)))
@@ -34,7 +35,8 @@ private let fullPayload = """
         """.utf8))
         #expect(s.fiveHour == nil)
         #expect(s.sevenDay == nil)
-        #expect(s.totalTokens == 12)
+        #expect(s.totalInputTokens == 10)
+        #expect(s.totalOutputTokens == 2)
     }
 
     @Test func eachWindowMayBeAbsentIndependently() throws {
@@ -54,7 +56,7 @@ private let fullPayload = """
 
     @Test func beforeFirstResponseThereAreNoTokens() throws {
         let s = try StatusLineSnapshot.decode(Data(#"{"session_id":"a"}"#.utf8))
-        #expect(s.totalTokens == nil)
+        #expect(s.totalInputTokens == nil)
         #expect(s.totalCostUSD == nil)
     }
 

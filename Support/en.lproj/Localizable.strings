@@ -66,6 +66,13 @@
 
 /* Session header */
 "header.since" = "since %@";
+"usage.main" = "Main conversation: %@";
+"usage.subagents" = "Subagents (%1$@): %2$@";
+"usage.input" = "Input: %@";
+"usage.output" = "Output: %@";
+"usage.cacheWrite" = "Cache write: %@";
+"usage.cacheRead" = "Cache read: %@";
+"usage.context" = "Context fill: %@";
 "header.stop" = "Stop";
 "header.noSignals" = "No signals: managed settings or disableAllHooks keep Stellwerk's hooks or status line from running. The status shown may be wrong.";
 "header.bridgeUnavailable" = "No signals: the status bridge is not available (%@). The status shown may be wrong.";
