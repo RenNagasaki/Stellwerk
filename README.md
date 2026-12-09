@@ -1,4 +1,5 @@
-# <img src="site/images/icon.png" width="48" height="48" alt="" align="center"> Stellwerk
+<p align="center"><img src="site/images/icon.png" width="96" height="96" alt=""></p>
+<h1 align="center">Stellwerk</h1>
 
 Stellwerk is a native macOS app to start, watch and group many Claude Code CLI sessions.
 
