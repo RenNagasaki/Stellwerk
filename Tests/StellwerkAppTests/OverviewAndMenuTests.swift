@@ -114,15 +114,17 @@ struct OverviewAndMenuTests {
         try await withHarness { h in
             let first = try h.addGroup("First")
             let last = try h.addGroup("Last")
-            h.model.setColor(.red, of: last)
+            h.model.setColor(.palette(.red), of: last)
             let state = h.model.workspace.state
             #expect(ContextMenuItem.group(try #require(state.group(first)), in: h.model) == [
-                .rename, .colour(current: .blue), .moveUp(enabled: false), .moveDown(enabled: true), .divider,
+                .rename, .colour(current: .palette(.blue)), .customColour, .moveUp(enabled: false), .moveDown(enabled: true),
+                .divider,
                 .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
                 .divider, .dissolve,
             ])
             #expect(ContextMenuItem.group(try #require(state.group(last)), in: h.model) == [
-                .rename, .colour(current: .red), .moveUp(enabled: true), .moveDown(enabled: false), .divider,
+                .rename, .colour(current: .palette(.red)), .customColour, .moveUp(enabled: true), .moveDown(enabled: false),
+                .divider,
                 .allSideBySide, .pauseAll(enabled: false), .resumeAll(enabled: false), .stopAll(enabled: false),
                 .divider, .dissolve,
             ])

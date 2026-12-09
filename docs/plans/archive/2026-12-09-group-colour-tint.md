@@ -1,6 +1,6 @@
 ---
 title: Terminal background tinted by group colour, free group colour
-status: active
+status: done
 roadmap: Terminal background tinted by its group colour (strength slider in settings); group colour freely choosable
 roadmap_reason: 
 claims: [Sources/StellwerkCore/Workspace/SessionGroup.swift, Sources/StellwerkCore/Workspace/WorkspaceMutations.swift, Sources/StellwerkCore/Workspace/AppSettings.swift, Sources/StellwerkCore/Workspace/FolderGroups.swift, Sources/StellwerkCore/Color/**, Tests/StellwerkCoreTests/Workspace/**, Tests/StellwerkCoreTests/Color/**, Sources/StellwerkApp/Theme.swift, Sources/StellwerkApp/TerminalViews.swift, Sources/StellwerkApp/ContextMenus.swift, Sources/StellwerkApp/Components.swift, Sources/StellwerkApp/SettingsSheet.swift, Sources/StellwerkApp/GroupColorPanel.swift, Sources/StellwerkApp/SplitPanes.swift, Sources/StellwerkApp/TabsView.swift, Tests/StellwerkAppTests/ContrastTests.swift, Tests/StellwerkAppTests/GroupColorAppTests.swift]

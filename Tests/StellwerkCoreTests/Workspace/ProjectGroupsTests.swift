@@ -2,12 +2,12 @@ import Foundation
 import Testing
 @testable import StellwerkCore
 
-private let clients = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "clients", color: .blue,
+private let clients = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "clients", color: .palette(.blue),
                                    origin: .folder(path: "/work/clients", repoCount: 1, customName: false))
-private let shop = SessionGroup(id: WorkspaceFixtures.groupID(2), name: "shop", color: .amber,
+private let shop = SessionGroup(id: WorkspaceFixtures.groupID(2), name: "shop", color: .palette(.amber),
                                 origin: .folder(path: "/work/clients/shop", repoCount: 2, customName: false))
-private let manual = SessionGroup(id: WorkspaceFixtures.groupID(3), name: "Manual", color: .green)
-private let foo = SessionGroup(id: WorkspaceFixtures.groupID(4), name: "foo", color: .red,
+private let manual = SessionGroup(id: WorkspaceFixtures.groupID(3), name: "Manual", color: .palette(.green))
+private let foo = SessionGroup(id: WorkspaceFixtures.groupID(4), name: "foo", color: .palette(.red),
                                origin: .folder(path: "/a/foo", repoCount: 1, customName: false))
 private let groups = [clients, shop, manual, foo]
 private let used = WorkspaceFixtures.start

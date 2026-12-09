@@ -11,6 +11,7 @@ final class SessionTerminalView: LocalProcessTerminalView {
 
     private let onReady: @MainActor () -> Void
     private var reportedReady = false
+    private(set) var appliedBackground = Theme.Hex.background
 
     init(processDelegate: LocalProcessTerminalViewDelegate, onReady: @escaping @MainActor () -> Void) {
         self.onReady = onReady
@@ -41,6 +42,13 @@ final class SessionTerminalView: LocalProcessTerminalView {
         reportReadyIfLaidOut()
     }
 
+    /// Setting SwiftTerm's background redraws the whole terminal, so an unchanged value is not set again.
+    func applyBackground(_ rgb: UInt32) {
+        guard rgb != appliedBackground else { return }
+        appliedBackground = rgb
+        nativeBackgroundColor = NSColor(hex: rgb)
+    }
+
     private func reportReadyIfLaidOut() {
         guard !reportedReady, window != nil, bounds.width > 0, bounds.height > 0 else { return }
         reportedReady = true
@@ -60,8 +68,10 @@ final class SessionTerminalView: LocalProcessTerminalView {
 /// The terminal takes the keyboard focus when placed or newly selected, unless `mayTakeFocus` is false (a sidebar
 /// row keeps it). `onActivate` reports a click into the terminal. A change of `focusRequest` gives the selected
 /// terminal the focus (Move Focus to Terminal). VoiceOver reads the host as `label` with the status as `value`.
+/// `background` is the terminal's surface colour (the group tint).
 struct TerminalHost: NSViewRepresentable {
     let terminalView: SessionTerminalView
+    var background = Theme.Hex.background
     var isSelected = true
     var mayTakeFocus = true
     var focusRequest = 0
@@ -82,6 +92,7 @@ struct TerminalHost: NSViewRepresentable {
     }
 
     private func configure(_ host: TerminalHostView) {
+        terminalView.applyBackground(background)
         host.configure(
             isSelected: isSelected, mayTakeFocus: mayTakeFocus, focusRequest: focusRequest, onActivate: onActivate
         )

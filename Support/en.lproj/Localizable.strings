@@ -99,6 +99,7 @@
 "menu.stop" = "Stop";
 "menu.close" = "Close";
 "menu.colour" = "Colour";
+"menu.customColour" = "Custom Colour…";
 "menu.moveUp" = "Move Up";
 "menu.moveDown" = "Move Down";
 "menu.allSideBySide" = "All Side by Side";
@@ -110,6 +111,7 @@
 "colour.red" = "Red";
 "colour.violet" = "Violet";
 "colour.grey" = "Grey";
+"colour.custom" = "Custom";
 "rename.sessionTitle" = "Rename Session";
 "rename.groupTitle" = "Rename Group";
 "rename.confirm" = "Rename";
@@ -188,7 +190,7 @@
 "independent.start" = "Start Session";
 "independent.failed" = "The session folder could not be created in %1$@: %2$@";
 "newProject.title" = "New project";
-"settings.title" = "Settings · Folders and groups";
+"settings.title" = "Settings";
 "settings.headerHint" = "Applies to new sessions. Open sessions keep running where they are.";
 "settings.save" = "Save";
 "settings.mainFolder" = "Main folder · optional";
@@ -228,6 +230,9 @@
 "settings.showTokens" = "Show token usage";
 "settings.showCost" = "Also convert to dollars";
 "settings.usageHint" = "The dollar value is an estimate at API list price. With a subscription you do not pay this amount.";
+"settings.appearance" = "Appearance";
+"settings.terminalTint" = "Terminal tint by group colour";
+"settings.terminalTintWarning" = "Above %@, Claude Code’s text can be hard to read.";
 "newProject.subtitle" = "Choose a folder once and assign a group. Afterwards the project is right in the plus menu.";
 "newProject.close" = "Close";
 "newProject.folderSection" = "1 · Project folder";

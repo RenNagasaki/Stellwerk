@@ -16,7 +16,7 @@ struct GroupAndSidebarTests {
             let groups = h.model.workspace.state.groups
             #expect(groups.map(\.id) == [first, second])
             #expect(groups.map(\.name) == [L10n.string("group.defaultName"), L10n.format("group.defaultNameNumbered", 2)])
-            #expect(groups.map(\.color) == [.blue, .amber])
+            #expect(groups.map(\.color) == [.palette(.blue), .palette(.amber)])
         }
     }
 
@@ -24,9 +24,9 @@ struct GroupAndSidebarTests {
     func renameAndColour() async throws {
         try await withHarness { h in
             let id = try h.addGroup("Shop")
-            h.model.setColor(.violet, of: id)
+            h.model.setColor(.palette(.violet), of: id)
             #expect(h.model.rename(.group(id), to: " Tooling "))
-            #expect(h.model.workspace.state.groups == [SessionGroup(id: id, name: "Tooling", color: .violet)])
+            #expect(h.model.workspace.state.groups == [SessionGroup(id: id, name: "Tooling", color: .palette(.violet))])
         }
     }
 

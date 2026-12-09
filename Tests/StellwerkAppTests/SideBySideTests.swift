@@ -196,7 +196,7 @@ struct SideBySideTests {
         let store = FileWorkspaceStore(directory: directory)
         try await withHarness(store: store) { h in
             let shop = try h.addGroup("Shop")
-            h.model.setColor(.green, of: shop)
+            h.model.setColor(.palette(.green), of: shop)
             h.model.setArrangement(.sideBySide)
             h.model.setSortMode(.status)
             h.model.setOverviewGrouping(.projects)

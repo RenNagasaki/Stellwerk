@@ -25,7 +25,7 @@ extension WorkspaceState {
     @discardableResult
     public mutating func setColor(_ color: GroupColor, of id: GroupID) -> Bool {
         guard let index = groupIndex(id) else { return false }
-        groups[index].color = color
+        groups[index].color = GroupColor(rgb: color.rgb)
         return true
     }
 

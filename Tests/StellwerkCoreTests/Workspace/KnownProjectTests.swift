@@ -103,7 +103,7 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
     @Test func folderGroupCannotBeDissolved() {
         var state = WorkspaceState(groups: [
-            SessionGroup(id: g1, name: "shop", color: .blue, origin: .folder(path: "/work/shop", repoCount: 2,
+            SessionGroup(id: g1, name: "shop", color: .palette(.blue), origin: .folder(path: "/work/shop", repoCount: 2,
                                                                              customName: false)),
         ])
         state.recordProjectUse(path: "/work/shop/api", group: .group(g1), at: at(1))
@@ -116,9 +116,9 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
     @Test func renamingAFolderGroupPinsItsName() {
         var state = WorkspaceState(groups: [
-            SessionGroup(id: g1, name: "shop", color: .blue, origin: .folder(path: "/work/shop", repoCount: 2,
+            SessionGroup(id: g1, name: "shop", color: .palette(.blue), origin: .folder(path: "/work/shop", repoCount: 2,
                                                                              customName: false)),
-            SessionGroup(id: g2, name: "Manual", color: .amber),
+            SessionGroup(id: g2, name: "Manual", color: .palette(.amber)),
         ])
         let renamedFolder = state.renameGroup(g1, to: " Webshop ")
         let renamedManual = state.renameGroup(g2, to: "Hand")
@@ -138,7 +138,7 @@ private func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 }
 
 @Suite struct BucketMoveTests {
-    private let state = WorkspaceState(groups: [SessionGroup(id: g1, name: "One", color: .blue)])
+    private let state = WorkspaceState(groups: [SessionGroup(id: g1, name: "One", color: .palette(.blue))])
 
     @Test func independentSessionMovesIntoAGroupAndBack() {
         var membership: Membership = [:]

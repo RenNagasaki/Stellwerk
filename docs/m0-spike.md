@@ -348,3 +348,35 @@ Both: notarization Accepted, ticket stapled, `stapler validate` ok, `spctl -a -t
 | 5c: usage limit (`StopFailure` with `rate_limit`, row shows limit status and reset time) | not checkable: no 5-hour or weekly limit was hit before the merge; covered by app tests with status line fixtures |
 | German UI read with the app in German | ok (developer confirmed the terminology) |
 | VoiceOver and Full Keyboard Access walks | not run: moved to the roadmap backlog by developer decision; labels, keyboard paths and contrast are covered by tests |
+
+## Terminal tint probe (2026-12-09)
+
+Claude Code 2.1.340, interactive `claude` driven in a PTY (120x40) with `TERM=xterm-256color`, `COLORTERM=truecolor`
+(as `LaunchCommand` sets them), in a fresh trusted probe folder, active theme: dark (the user's configured theme).
+Run: welcome screen, trust dialog, one prompt that edits a file and answers in one sentence, `/exit`. Two runs, the
+driver ready to answer OSC 11 with `0F1115` and with white.
+
+- Claude Code sent no OSC 10/11 query and drew the same colours in both runs: its colours do not depend on the
+  terminal background, so a tinted background changes nothing in its output.
+- Every colour is 24 bit (`38;2` / `48;2`); no indexed or basic ANSI colours appeared. Text without SGR uses the
+  terminal's default foreground (`Theme.Hex.text`).
+
+| SGR | RGB | Role | Where |
+|---|---|---|---|
+| `38;2;153;153;153` | `999999` | text | hints, footer, "Security guide", tool result lines |
+| `38;2;136;136;136` | `888888` | border | horizontal rules around the input box |
+| `38;2;255;193;7` | `FFC107` | border | rule of the trust dialog |
+| `38;2;215;119;87` | `D77757` | text | logo, accents |
+| `38;2;235;159;127`, `228;144;112`, `223;134;102`, `220;129;97`, `218;124;92`, `230;149;117`, `233;154;122` | `EB9F7F` ... `DA7C5C` | text | spinner word (animated shades) |
+| `38;2;177;185;249` | `B1B9F9` | text | prompt marker `>` and mode line |
+| `38;2;78;186;101` | `4EBA65` | text | status words (`/rc`, ok) |
+| `38;2;255;255;255` | `FFFFFF` | text | the submitted prompt |
+| `38;2;158;158;158` ... `193;193;193` | `9E9E9E` ... `C1C1C1` | text | "thinking" shimmer |
+| `2` (dim) | default foreground at 50 % | dim text | "Try ..." placeholder in the empty input box |
+| `48;2;55;55;55` | `373737` | background block | row of the submitted prompt (not tinted) |
+| `48;2;0;0;0` | `000000` | background block | logo cells (not tinted) |
+
+Not seen in this run: the diff colours of an edit (the edit was shown collapsed in auto mode). They are background
+blocks drawn by Claude Code and stay untinted. Consequence for the tint: the weakest text colour is `999999`
+(6.6:1 on `0F1115`); at a white tint of 15 % (`333538`) it falls to about 4.3:1, so the maximum strength must stay
+below that point (ContrastTests decide it).

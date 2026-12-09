@@ -1,6 +1,6 @@
 import Foundation
 
-public enum GroupColor: String, CaseIterable, Codable, Sendable {
+public enum PaletteColor: String, CaseIterable, Codable, Sendable {
     case blue
     case amber
     case green
@@ -19,12 +19,59 @@ public enum GroupColor: String, CaseIterable, Codable, Sendable {
         case .grey: 0x9AA3B2
         }
     }
+}
+
+/// A group's colour: a palette entry or a custom 0xRRGGBB value, stored as the palette name or `#RRGGBB`.
+public enum GroupColor: Hashable, Sendable {
+    case palette(PaletteColor)
+    case custom(rgb: UInt32)
+
+    /// A value equal to a palette colour becomes that entry, so one colour has one stored form.
+    public init(rgb: UInt32) {
+        let masked = rgb & 0xFFFFFF
+        if let entry = PaletteColor.allCases.first(where: { $0.rgb == masked }) {
+            self = .palette(entry)
+        } else {
+            self = .custom(rgb: masked)
+        }
+    }
+
+    /// 0xRRGGBB
+    public var rgb: UInt32 {
+        switch self {
+        case .palette(let entry): entry.rgb
+        case .custom(let rgb): rgb & 0xFFFFFF
+        }
+    }
 
     /// The least used palette colour, earliest in palette order on a tie, so colours wrap after six groups.
+    /// Custom colours do not count as uses.
     public static func nextUnused(in groups: [SessionGroup]) -> GroupColor {
-        var uses: [GroupColor: Int] = [:]
-        for group in groups { uses[group.color, default: 0] += 1 }
-        return allCases.min { uses[$0, default: 0] < uses[$1, default: 0] } ?? .blue
+        var uses: [PaletteColor: Int] = [:]
+        for group in groups {
+            if case .palette(let entry) = group.color { uses[entry, default: 0] += 1 }
+        }
+        return .palette(PaletteColor.allCases.min { uses[$0, default: 0] < uses[$1, default: 0] } ?? .blue)
+    }
+}
+
+extension GroupColor: RawRepresentable, Codable {
+    public init?(rawValue: String) {
+        if let entry = PaletteColor(rawValue: rawValue) {
+            self = .palette(entry)
+            return
+        }
+        let digits = rawValue.dropFirst()
+        guard rawValue.first == "#", digits.count == 6, digits.allSatisfy(\.isHexDigit),
+              let value = UInt32(digits, radix: 16) else { return nil }
+        self.init(rgb: value)
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .palette(let entry): entry.rawValue
+        case .custom: "#" + String(format: "%06X", rgb)
+        }
     }
 }
 
@@ -104,7 +151,7 @@ extension SessionGroup: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(GroupID.self, forKey: .id) ?? GroupID()
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        color = c.decodeLenient(GroupColor.self, forKey: .color, default: .blue)
+        color = c.decodeLenient(GroupColor.self, forKey: .color, default: .palette(.blue))
         origin = (try? c.decodeIfPresent(GroupOrigin.self, forKey: .origin)) ?? .plain
     }
 }

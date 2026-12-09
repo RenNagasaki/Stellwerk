@@ -73,6 +73,8 @@ public struct AppSettings: Equatable, Sendable {
     public var notifications: NotificationSettings
     public var showTokens: Bool
     public var showCost: Bool
+    /// Strength of the group colour tint on terminal backgrounds, 0...`TerminalTint.maxStrength`.
+    public var terminalTint: Double
 
     public init(
         mainFolder: String? = nil,
@@ -81,8 +83,10 @@ public struct AppSettings: Equatable, Sendable {
         groupNameMode: GroupNameMode = .folderName,
         notifications: NotificationSettings = NotificationSettings(),
         showTokens: Bool = true,
-        showCost: Bool = false
+        showCost: Bool = false,
+        terminalTint: Double = TerminalTint.defaultStrength
     ) {
+        self.terminalTint = TerminalTint.clamp(terminalTint)
         self.mainFolder = mainFolder
         self.independentRoot = independentRoot
         self.groupMode = groupMode
@@ -103,7 +107,7 @@ public struct AppSettings: Equatable, Sendable {
 
 extension AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
-        case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost
+        case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint
     }
 
     public init(from decoder: Decoder) throws {
@@ -116,7 +120,8 @@ extension AppSettings: Codable {
             notifications: (try? c.decodeIfPresent(NotificationSettings.self, forKey: .notifications))
                 ?? NotificationSettings(),
             showTokens: (try? c.decodeIfPresent(Bool.self, forKey: .showTokens)) ?? true,
-            showCost: (try? c.decodeIfPresent(Bool.self, forKey: .showCost)) ?? false
+            showCost: (try? c.decodeIfPresent(Bool.self, forKey: .showCost)) ?? false,
+            terminalTint: (try? c.decodeIfPresent(Double.self, forKey: .terminalTint)) ?? TerminalTint.defaultStrength
         )
     }
 
@@ -129,6 +134,7 @@ extension AppSettings: Codable {
         try c.encode(notifications, forKey: .notifications)
         try c.encode(showTokens, forKey: .showTokens)
         try c.encode(showCost, forKey: .showCost)
+        try c.encode(terminalTint, forKey: .terminalTint)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

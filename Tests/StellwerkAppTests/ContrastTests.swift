@@ -1,11 +1,15 @@
 import AppKit
 @testable import Stellwerk
+import StellwerkCore
 import Testing
 
 /// WCAG 2.x contrast of the Theme colours, measured from their hex values. Text needs 4.5:1; status dots and
-/// markers, focus rings, the meter fill and input field borders need 3:1. Not measured (decorative): card and
-/// panel borders, separators, hover and drop highlights, selected-row and selected-segment fills (selection is
-/// also a trait), group colour dots (the group name stands next to them), the waiting halo; disabled controls.
+/// markers, focus rings, the meter fill, input field borders and group colours (as `Theme.groupDisplay` shows
+/// them) need 3:1. Not measured (decorative): card and panel borders, separators, hover and drop highlights,
+/// selected-row and selected-segment fills (selection is also a trait), the waiting halo; disabled controls.
+///
+/// Tinted terminals: at `TerminalTint.safeStrength` (stronger is the user's choice, Settings warns), with
+/// Claude Code's colours by role (docs/m0-spike.md); dim text held to 3:1, its background blocks not measured.
 @Suite("Contrast")
 struct ContrastTests {
     struct Pair: CustomTestStringConvertible, Sendable {
@@ -18,24 +22,8 @@ struct ContrastTests {
         var testDescription: String { name }
     }
 
-    static func components(_ hex: UInt32) -> [Double] {
-        let color = NSColor(hex: hex)
-        return [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init)
-    }
-
-    static func luminance(_ rgb: [Double]) -> Double {
-        let linear = rgb.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-    }
-
-    /// Composites the foreground over its background per sRGB channel before linearization.
     static func ratio(_ pair: Pair) -> Double {
-        let top = components(pair.foreground)
-        let bottom = components(pair.background)
-        let blended = zip(top, bottom).map { pair.opacity * $0 + (1 - pair.opacity) * $1 }
-        let a = luminance(blended)
-        let b = luminance(bottom)
-        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        Contrast.ratio(foreground: pair.foreground, opacity: pair.opacity, background: pair.background)
     }
 
     private typealias H = Theme.Hex
@@ -81,6 +69,51 @@ struct ContrastTests {
         + pairs("focus ring", [("accent", H.accent)], on: [("sidebar", H.sidebar), ("selectedRow", H.selectedRow)],
                 minimum: nonText, opacity: Theme.focusRingOpacity)
 
+    /// Palette entries and custom colours at the corners of the RGB cube.
+    static let groupColours: [(String, GroupColor)] = PaletteColor.allCases.map { ($0.rawValue, .palette($0)) } + [
+        ("white", .custom(rgb: 0xFFFFFF)), ("black", .custom(rgb: 0x000000)), ("red", .custom(rgb: 0xFF0000)),
+        ("green", .custom(rgb: 0x00FF00)), ("blue", .custom(rgb: 0x0000FF)), ("cyan", .custom(rgb: 0x00FFFF)),
+        ("magenta", .custom(rgb: 0xFF00FF)), ("yellow", .custom(rgb: 0xFFFF00)),
+    ]
+
+    private static let tintedTerminals: [(String, UInt32)] = groupColours.map { name, colour in
+        let background = TerminalTint.background(
+            base: H.background, tint: Theme.groupDisplay(colour), strength: TerminalTint.safeStrength
+        )
+        return ("terminal tinted \(name)", background)
+    }
+
+    /// Colours Claude Code draws, by role (docs/m0-spike.md > Terminal tint probe).
+    static let claudeCodeColours: [Pair] = [
+        0x999999, 0xD77757, 0xEB9F7F, 0xE49070, 0xDF8666, 0xDC8161, 0xDA7C5C, 0xE69575, 0xE99A7A, 0xB1B9F9, 0x4EBA65,
+        0xFFFFFF, 0x9E9E9E, 0xA3A3A3, 0xA8A8A8, 0xB2B2B2, 0xB7B7B7, 0xBCBCBC, 0xC1C1C1, H.text,
+    ].map { Pair(name: "Claude Code text \(String($0, radix: 16))", foreground: $0, opacity: 1, background: H.background,
+                 minimum: text) }
+        + [Pair(name: "Claude Code dim text", foreground: H.text, opacity: 0.5, background: H.background, minimum: nonText)]
+        + [0x888888, 0xFFC107].map {
+            Pair(name: "Claude Code border \(String($0, radix: 16))", foreground: $0, opacity: 1,
+                 background: H.background, minimum: nonText)
+        }
+
+    /// Claude Code colours below their threshold already on the plain background; the tint cannot be held to them.
+    static let claudeCodeNotMeasured = claudeCodeColours.filter { ratio($0) < $0.minimum }
+
+    static let tinted: [Pair] =
+        pairs("tinted terminal text", [("text", H.text), ("secondaryText", H.secondaryText)], on: tintedTerminals,
+              minimum: text)
+        + pairs("selected tab status dot", statusColours, on: tintedTerminals, minimum: nonText)
+        + pairs("selected tab underline", [("accent", H.accent)], on: tintedTerminals, minimum: nonText)
+        + claudeCodeColours.filter { ratio($0) >= $0.minimum }.flatMap { colour in
+            tintedTerminals.map { name, background in
+                Pair(name: "\(colour.name) on \(name)", foreground: colour.foreground, opacity: colour.opacity,
+                     background: background, minimum: colour.minimum)
+            }
+        }
+
+    static let groupDisplayColours: [Pair] = pairs(
+        "group colour", groupColours.map { ($0.0, Theme.groupDisplay($0.1)) }, on: surfaces, minimum: nonText
+    )
+
     /// The search field's border has its own colour: the shared border would need more lightness than a contrast
     /// fix may move a colour.
     static let inputFieldBorders = pairs(
@@ -88,19 +121,33 @@ struct ContrastTests {
         minimum: nonText
     )
 
-    @Test func blackOnWhiteIs21() {
-        let pair = Pair(name: "black on white", foreground: 0x000000, opacity: 1, background: 0xFFFFFF, minimum: 21)
-        #expect(Self.ratio(pair) == 21.0)
-    }
-
-    @Test func halfOpaqueWhiteOverBlackIsCompositedBeforeLinearization() {
-        let pair = Pair(name: "white 50% on black", foreground: 0xFFFFFF, opacity: 0.5, background: 0x000000, minimum: 0)
-        #expect(abs(Self.ratio(pair) - 5.28) < 0.01)
-    }
-
     @Test(arguments: measured)
     func pairMeetsItsThreshold(_ pair: Pair) {
         #expect(Self.ratio(pair) >= pair.minimum, "\(pair.name): \(Self.ratio(pair))")
+    }
+
+    @Test(arguments: tinted)
+    func tintedTerminalPairMeetsItsThreshold(_ pair: Pair) {
+        #expect(Self.ratio(pair) >= pair.minimum, "\(pair.name): \(Self.ratio(pair))")
+    }
+
+    @Test func everyClaudeCodeColourReachesItsThresholdOnThePlainBackground() {
+        #expect(Self.claudeCodeNotMeasured.map { "\($0.name): \(Self.ratio($0))" } == [])
+    }
+
+    @Test(arguments: groupDisplayColours)
+    func groupColourMeetsThreeToOne(_ pair: Pair) {
+        #expect(Self.ratio(pair) >= pair.minimum, "\(pair.name): \(Self.ratio(pair))")
+    }
+
+    @Test(arguments: PaletteColor.allCases)
+    func paletteColoursAreShownUnchanged(_ entry: PaletteColor) {
+        #expect(Theme.groupDisplay(.palette(entry)) == entry.rgb)
+    }
+
+    @Test func aCustomColourTooDarkIsLightened() {
+        #expect(Theme.groupDisplay(.custom(rgb: 0x000000)) == 0x757575)
+        #expect(Theme.groupDisplay(.custom(rgb: 0x0000FF)) == 0x6161FF)
     }
 
     @Test(arguments: inputFieldBorders)

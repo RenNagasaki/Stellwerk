@@ -1,4 +1,5 @@
 import AppKit
+import StellwerkCore
 import SwiftUI
 
 /// Colours of the design canvas (docs/design/Main.dc.html).
@@ -54,6 +55,14 @@ enum Theme {
     static let backgroundNS = NSColor(hex: Hex.background)
     static let textNS = NSColor(hex: Hex.text)
     static let accentNS = NSColor(hex: Hex.accent)
+
+    /// A group colour as dots, headers and the terminal tint show it: lightened until it reaches 3:1 on every
+    /// surface it is drawn on. Palette entries already do and stay as they are.
+    static func groupDisplay(_ color: GroupColor) -> UInt32 {
+        Contrast.lightened(
+            color.rgb, toReach: 3.0, against: [Hex.background, Hex.sidebar, Hex.surface, Hex.selectedRow, Hex.hover]
+        )
+    }
 }
 
 extension Color {

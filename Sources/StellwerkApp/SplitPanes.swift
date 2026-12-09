@@ -180,8 +180,10 @@ private struct SplitPane: View {
                 }
                 if let terminalView = session.terminalView {
                     let summary = model.summary(of: session)
+                    let background = model.terminalBackground(for: token)
                     TerminalHost(
                         terminalView: terminalView,
+                        background: background,
                         isSelected: selected,
                         mayTakeFocus: !model.sidebarHoldsFocus,
                         focusRequest: model.terminalFocusRequest,
@@ -193,7 +195,7 @@ private struct SplitPane: View {
                     .padding(.leading, 6)
                     .padding(.trailing, 4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.background)
+                    .background(Color(hex: background))
                 } else {
                     Text(session.launchProblem?.text ?? "")
                         .font(.system(size: 13))

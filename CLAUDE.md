@@ -42,7 +42,13 @@ release-check: testplan=docs/release-testplan.md
   keys equal and used, rejects user-text literals in views and AppKit calls, integer specifiers outside a small
   allowlist, and any localization call in Core). Core returns typed values; text is made in the app. Dates, times,
   tokens and cost follow `Locale.current` through `MetricsFormat` and the presentation types (locale injectable).
-  German terms: the table in `docs/README.md` > Localization. No SwiftPM resources in the app: strings come from `Bundle.main`.
+  German terms: the table in `docs/README.md` > Localization. No SwiftPM resources in the app: strings come from
+  `Bundle.main`.
+- Group colour is `GroupColor` (palette name or `#RRGGBB` in `workspace.json`, lenient to blue, normalized to the
+  palette). Computed colours come only from `Theme.groupDisplay` (lightened to 3:1) and
+  `AppModel.terminalBackground` (tint by `TerminalTint`: `ContrastTests` prove `safeStrength` incl. Claude Code's
+  own colours from `docs/m0-spike.md`; the slider reaches `maxStrength` and warns above `safeStrength`); the
+  terminal, its padding and the selected tab share that value.
 - Accessibility: icon-only controls get an `L10n` label, decorative images and status dots are hidden (the row names
   the status, texts in `AccessibilityText`), click targets are Buttons or focusable with Return/Space, every context
   menu action also has a menu bar path. Colours come from `Theme.Hex`; `ContrastTests` holds every pair (text 4.5:1,

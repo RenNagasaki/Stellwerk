@@ -174,5 +174,5 @@ struct RailSeparator: View {
 }
 
 extension GroupColor {
-    var color: Color { Color(hex: rgb) }
+    var color: Color { Color(hex: Theme.groupDisplay(self)) }
 }

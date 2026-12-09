@@ -179,6 +179,8 @@ with `spctl`, plus a record of commit and tree hash.
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
+| Contrast math, terminal tint | `Sources/StellwerkCore/Color/` |
+| Custom group colour panel | `Sources/StellwerkApp/GroupColorPanel.swift` |
 | Reduce motion, accessibility texts | `Sources/StellwerkApp/Motion.swift`, `Sources/StellwerkApp/AccessibilityText.swift` |
 | Tests | `Tests/StellwerkCoreTests/` (core), `Tests/StellwerkAppTests/` (app model and end to end with a stub `claude`) |
 | Check command | `.claude/verify.js` |
@@ -218,3 +220,6 @@ with `spctl`, plus a record of commit and tree hash.
 | ungrouped, no group | Ungrouped, No group | Ohne Gruppe |
 | turn | turn | Antwort |
 | notification | notification | Mitteilung (as in the macOS settings) |
+| colour, custom colour | colour, Custom Colour… | Farbe, Eigene Farbe … |
+| terminal tint | terminal tint | Terminal-Tönung |
+| appearance (settings section) | Appearance | Darstellung |

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import StellwerkCore
 
-private let backend = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Backend", color: .blue)
+private let backend = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Backend", color: .palette(.blue))
 private let gone = WorkspaceFixtures.groupID(9)
 private let groups = [backend]
 

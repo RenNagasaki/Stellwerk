@@ -21,8 +21,10 @@ struct TabsView: View {
             TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
             if let terminalView = session.terminalView {
                 let summary = model.summary(of: session)
+                let background = model.terminalBackground(for: session.token)
                 TerminalHost(
                     terminalView: terminalView,
+                    background: background,
                     mayTakeFocus: !model.sidebarHoldsFocus,
                     focusRequest: model.terminalFocusRequest,
                     label: AccessibilityText.terminal(name: summary.name),
@@ -32,7 +34,7 @@ struct TabsView: View {
                     .id("\(session.token)-\(session.launchGeneration)")
                     .padding(.leading, 8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.background)
+                    .background(Color(hex: background))
             } else {
                 Spacer()
             }
@@ -131,6 +133,7 @@ private struct TabBar: View {
     let selected: String
 
     var body: some View {
+        let selectedBackground = Color(hex: model.terminalBackground(for: selected))
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 ForEach(model.sessions(in: bucket), id: \.token) { session in
@@ -148,7 +151,7 @@ private struct TabBar: View {
                         }
                         .padding(.horizontal, 16)
                         .frame(minHeight: 40)
-                        .background(isSelected ? Theme.background : Color.clear)
+                        .background(isSelected ? selectedBackground : Color.clear)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(isSelected ? Theme.accent : Color.clear).frame(height: 2)
                         }

@@ -13,7 +13,7 @@ private let summaries = [
     WorkspaceFixtures.summary("e", status: .paused),
 ]
 private let membership: Membership = ["a": g1, "c": g1, "d": g2]
-private let groups = [SessionGroup(id: g1, name: "One", color: .blue), SessionGroup(id: g2, name: "Two", color: .amber)]
+private let groups = [SessionGroup(id: g1, name: "One", color: .palette(.blue)), SessionGroup(id: g2, name: "Two", color: .palette(.amber))]
 
 private func resolve(
     _ source: LayoutSource,

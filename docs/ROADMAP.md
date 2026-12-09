@@ -50,6 +50,7 @@
 - [x] Keep conversations ended by `/clear` in the history (resume via `claude --resume <old id>`)
 - [ ] Sidebar: double click on a session that is not visible opens the view that holds it; sidebar name follows the terminal title
 - [ ] Design view: show the Claude Design artifact linked in `.claude/design.json` in an embedded web view; link it from the UI (writes `design.json` with the URL); hard limits and privacy statement amended for it
+- [x] Terminal background tinted by its group colour (strength slider in settings); group colour freely choosable
 - [ ] Signed and notarized build
 
 ## Backlog

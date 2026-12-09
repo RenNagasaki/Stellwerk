@@ -317,6 +317,23 @@ struct ProjectsAndSettingsTests {
         }
     }
 
+    @Test("the terminal tint is saved, survives a restart and is clamped to the maximum strength")
+    func terminalTintSetting() async throws {
+        try await withHarness { h in
+            #expect(h.model.workspace.state.settings.terminalTint == TerminalTint.defaultStrength)
+            var draft = h.model.workspace.state.settings
+            draft.terminalTint = 0.03
+            h.model.saveSettings(draft)
+            #expect(h.model.workspace.state.settings.terminalTint == 0.03)
+            let restarted = try await h.restart()
+            #expect(restarted.workspace.state.settings.terminalTint == 0.03)
+
+            draft.terminalTint = 0.9
+            restarted.saveSettings(draft)
+            #expect(restarted.workspace.state.settings.terminalTint == TerminalTint.maxStrength)
+        }
+    }
+
     @Test("removing the main folder while detecting switches to manual and turns folder groups manual")
     func removeMainFolder() async throws {
         try await withHarness { h in

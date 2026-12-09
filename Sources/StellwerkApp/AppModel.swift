@@ -82,6 +82,8 @@ final class AppModel {
     @ObservationIgnored let gitRunner: ErrorReportingCommandRunning
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var attention: AttentionCenter!
+    /// Set once at the end of `init`; its closures need `self`.
+    @ObservationIgnored private(set) var colorPanel: GroupColorPanel!
     @ObservationIgnored private var probe: ActivityProbeService?
     @ObservationIgnored private var server: BridgeServer?
     @ObservationIgnored private var bridgeFailure: String?
@@ -156,6 +158,10 @@ final class AppModel {
             snapshotsRoot: snapshotsRoot,
             isVisible: { [weak self] token in self?.changesVisible(token) ?? false },
             target: { [weak self] token in self?.changesTarget(token) }
+        )
+        colorPanel = GroupColorPanel(
+            colorOf: { [weak self] id in self?.workspace.state.group(id)?.color },
+            apply: { [weak self] color, id in self?.setColor(color, of: id) }
         )
     }
 
@@ -856,6 +862,22 @@ final class AppModel {
         workspace.update { $0.setColor(color, of: id) }
     }
 
+    func openColorPanel(for id: GroupID) {
+        colorPanel.open(for: id)
+    }
+
+    /// The tinted surface of a grouped session's terminal; Ungrouped and Independent keep the plain background.
+    func terminalBackground(for token: String) -> UInt32 {
+        guard case let .group(id) = bucket(of: token), let group = workspace.state.group(id) else {
+            return Theme.Hex.background
+        }
+        return TerminalTint.background(
+            base: Theme.Hex.background,
+            tint: Theme.groupDisplay(group.color),
+            strength: workspace.state.settings.terminalTint
+        )
+    }
+
     func moveGroupUp(_ id: GroupID) {
         workspace.update { $0.moveGroupUp(id) }
     }
@@ -1369,6 +1391,7 @@ final class AppModel {
         var settings = draft
         settings.mainFolder = settings.mainFolder.map(ProjectPath.standardize)
         settings.independentRoot = settings.independentRoot.map(ProjectPath.standardize)
+        settings.terminalTint = TerminalTint.clamp(settings.terminalTint)
         let previousNotifications = workspace.state.settings.notifications
         if settings.mainFolder == nil {
             settings.groupMode = .manual

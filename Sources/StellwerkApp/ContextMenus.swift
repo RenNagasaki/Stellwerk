@@ -71,6 +71,7 @@ enum ContextMenuItem: Equatable {
     case stop(enabled: Bool)
     case close
     case colour(current: GroupColor)
+    case customColour
     case moveUp(enabled: Bool)
     case moveDown(enabled: Bool)
     case allSideBySide
@@ -108,6 +109,7 @@ enum ContextMenuItem: Equatable {
         var items: [ContextMenuItem] = [
             .rename,
             .colour(current: group.color),
+            .customColour,
             .moveUp(enabled: groups.first?.id != group.id),
             .moveDown(enabled: groups.last?.id != group.id),
             .divider,
@@ -189,7 +191,7 @@ struct SessionContextMenu: View {
                 }
             case .divider:
                 Divider()
-            case .colour, .moveUp, .moveDown, .allSideBySide, .stopAll, .pauseAll, .resumeAll, .dissolve:
+            case .colour, .customColour, .moveUp, .moveDown, .allSideBySide, .stopAll, .pauseAll, .resumeAll, .dissolve:
                 EmptyView()
             }
         }
@@ -201,6 +203,12 @@ struct GroupContextMenu: View {
     let model: AppModel
     let group: SessionGroup
 
+    /// The palette, plus a custom current colour at the end so the picker always has it selected.
+    static func colourChoices(current: GroupColor) -> [GroupColor] {
+        let palette = PaletteColor.allCases.map(GroupColor.palette)
+        return palette.contains(current) ? palette : palette + [current]
+    }
+
     var body: some View {
         ForEach(Array(ContextMenuItem.group(group, in: model).enumerated()), id: \.offset) { _, item in
             switch item {
@@ -211,11 +219,13 @@ struct GroupContextMenu: View {
                     L10n.string("menu.colour"),
                     selection: Binding(get: { current }, set: { model.setColor($0, of: group.id) })
                 ) {
-                    ForEach(GroupColor.allCases, id: \.self) { color in
+                    ForEach(Self.colourChoices(current: current), id: \.self) { color in
                         Text(color.name).tag(color)
                     }
                 }
                 .pickerStyle(.menu)
+            case .customColour:
+                Button(L10n.string("menu.customColour")) { model.openColorPanel(for: group.id) }
             case let .moveUp(enabled):
                 Button(L10n.string("menu.moveUp")) { model.moveGroupUp(group.id) }
                     .disabled(!enabled)
@@ -279,7 +289,7 @@ private struct BucketActionButton: View {
     }
 }
 
-extension GroupColor {
+extension PaletteColor {
     var name: String {
         switch self {
         case .blue: L10n.string("colour.blue")
@@ -288,6 +298,15 @@ extension GroupColor {
         case .red: L10n.string("colour.red")
         case .violet: L10n.string("colour.violet")
         case .grey: L10n.string("colour.grey")
+        }
+    }
+}
+
+extension GroupColor {
+    var name: String {
+        switch self {
+        case let .palette(entry): entry.name
+        case .custom: L10n.string("colour.custom")
         }
     }
 }

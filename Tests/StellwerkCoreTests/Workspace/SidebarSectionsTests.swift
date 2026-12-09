@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import StellwerkCore
 
-private let backend = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Backend", color: .blue)
-private let docs = SessionGroup(id: WorkspaceFixtures.groupID(2), name: "Übersicht", color: .amber)
-private let empty = SessionGroup(id: WorkspaceFixtures.groupID(3), name: "Empty", color: .green)
+private let backend = SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Backend", color: .palette(.blue))
+private let docs = SessionGroup(id: WorkspaceFixtures.groupID(2), name: "Übersicht", color: .palette(.amber))
+private let empty = SessionGroup(id: WorkspaceFixtures.groupID(3), name: "Empty", color: .palette(.green))
 private let groups = [backend, docs, empty]
 
 private let summaries = [

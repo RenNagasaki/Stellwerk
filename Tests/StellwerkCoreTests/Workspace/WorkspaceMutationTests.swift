@@ -20,23 +20,32 @@ private func applied(_ result: Bool) -> Bool { result }
 
 @Suite struct GroupColorTests {
     @Test func paletteValues() {
-        #expect(GroupColor.allCases.map(\.rgb) == [0x7DB3FF, 0xF5A623, 0x6FCF97, 0xFF8A80, 0xB39DFF, 0x9AA3B2])
+        #expect(PaletteColor.allCases.map(\.rgb) == [0x7DB3FF, 0xF5A623, 0x6FCF97, 0xFF8A80, 0xB39DFF, 0x9AA3B2])
+    }
+
+    @Test func nextUnusedIgnoresCustomColours() {
+        let groups = [
+            SessionGroup(name: "a", color: .palette(.blue)),
+            SessionGroup(name: "b", color: .custom(rgb: 0x123456)),
+            SessionGroup(name: "c", color: .custom(rgb: 0x654321)),
+        ]
+        #expect(GroupColor.nextUnused(in: groups) == .palette(.amber))
     }
 
     @Test func nextUnusedSkipsUsedColours() {
         let groups = [
-            SessionGroup(name: "a", color: .blue),
-            SessionGroup(name: "b", color: .green),
+            SessionGroup(name: "a", color: .palette(.blue)),
+            SessionGroup(name: "b", color: .palette(.green)),
         ]
-        #expect(GroupColor.nextUnused(in: groups) == .amber)
-        #expect(GroupColor.nextUnused(in: []) == .blue)
+        #expect(GroupColor.nextUnused(in: groups) == .palette(.amber))
+        #expect(GroupColor.nextUnused(in: []) == .palette(.blue))
     }
 
     @Test func nextUnusedWrapsAfterSixGroups() {
-        var groups = GroupColor.allCases.map { SessionGroup(name: $0.rawValue, color: $0) }
-        #expect(GroupColor.nextUnused(in: groups) == .blue)
-        groups.append(SessionGroup(name: "7", color: .blue))
-        #expect(GroupColor.nextUnused(in: groups) == .amber)
+        var groups = PaletteColor.allCases.map { SessionGroup(name: $0.rawValue, color: .palette($0)) }
+        #expect(GroupColor.nextUnused(in: groups) == .palette(.blue))
+        groups.append(SessionGroup(name: "7", color: .palette(.blue)))
+        #expect(GroupColor.nextUnused(in: groups) == .palette(.amber))
     }
 }
 
@@ -48,8 +57,8 @@ private func applied(_ result: Bool) -> Bool { result }
         #expect(first == g1)
         #expect(second == g2)
         #expect(state.groups == [
-            SessionGroup(id: g1, name: "Backend", color: .blue),
-            SessionGroup(id: g2, name: "Frontend", color: .amber),
+            SessionGroup(id: g1, name: "Backend", color: .palette(.blue)),
+            SessionGroup(id: g2, name: "Frontend", color: .palette(.amber)),
         ])
     }
 
@@ -71,9 +80,16 @@ private func applied(_ result: Bool) -> Bool { result }
 
     @Test func setColor() {
         var state = threeGroups()
-        #expect(applied(state.setColor(.violet, of: g1)))
-        #expect(!applied(state.setColor(.red, of: WorkspaceFixtures.groupID(9))))
-        #expect(state.groups.map(\.color) == [.violet, .amber, .green])
+        #expect(applied(state.setColor(.palette(.violet), of: g1)))
+        #expect(!applied(state.setColor(.palette(.red), of: WorkspaceFixtures.groupID(9))))
+        #expect(state.groups.map(\.color) == [.palette(.violet), .palette(.amber), .palette(.green)])
+    }
+
+    @Test func setColorStoresAPaletteValueAsItsPaletteEntry() {
+        var state = threeGroups()
+        #expect(applied(state.setColor(.custom(rgb: 0x7DB3FF), of: g2)))
+        #expect(applied(state.setColor(.custom(rgb: 0x12AB34), of: g3)))
+        #expect(state.groups.map(\.color) == [.palette(.blue), .palette(.blue), .custom(rgb: 0x12AB34)])
     }
 
     @Test func moveUpAndDownSwapNeighbours() {

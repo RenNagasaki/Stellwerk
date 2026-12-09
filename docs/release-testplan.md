@@ -52,6 +52,7 @@ The final release build with the public source URL has not been made yet.
 | Ctrl+Tab and F2 with a focused terminal; dividers usable; terminals render after switching arrangements | not run (ok 2026-12-06) |
 | 8 busy sessions side by side | not run (ok 2026-12-06) |
 | Claude Code's title becomes the session name | not run (ok 2026-12-06) |
+| Group colour tint at the safe strength (11 %) with each palette colour and one custom colour: Claude Code's own TUI (dim hint, spinner, input box rules) stays readable, the pane header stays distinct, padding and selected tab are tinted like the terminal (Tabs and Side by side); above 11 % Settings shows the readability warning; slider applies on Save; custom colour panel drag is smooth, a click anywhere in Stellwerk closes it and stops changes, it rebinds for another group | ok 2026-12-09 (developer, verify bundle) |
 
 ## Projects and settings (M3)
 

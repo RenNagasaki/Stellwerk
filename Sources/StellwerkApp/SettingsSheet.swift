@@ -63,6 +63,7 @@ struct SettingsSheet: View {
                     groupsSection
                     notificationsSection
                     usageSection
+                    appearanceSection
                 }
                 .padding(20)
             }
@@ -272,6 +273,39 @@ struct SettingsSheet: View {
             SettingsHint(text: L10n.string("settings.usageHint"))
         }
         .toggleStyle(.switch)
+    }
+
+    // MARK: Appearance
+
+    private var appearanceSection: some View {
+        let value = Self.tintText(draft.terminalTint, locale: .current)
+        return SettingsSection(title: L10n.string("settings.appearance")) {
+            HStack(spacing: 12) {
+                Text(L10n.string("settings.terminalTint"))
+                Slider(value: $draft.terminalTint, in: 0...TerminalTint.maxStrength, step: 0.01)
+                    .tint(Theme.accent)
+                    .accessibilityLabel(L10n.string("settings.terminalTint"))
+                    .accessibilityValue(value)
+                Text(value)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(minWidth: 40, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
+            if TerminalTint.exceedsSafeStrength(draft.terminalTint) {
+                Text(Self.tintWarning(locale: .current))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.waiting)
+            }
+        }
+    }
+
+    static func tintWarning(locale: Locale) -> String {
+        L10n.format("settings.terminalTintWarning", tintText(TerminalTint.safeStrength, locale: locale))
+    }
+
+    static func tintText(_ strength: Double, locale: Locale) -> String {
+        MetricsFormat.percent(strength * 100, locale: locale)
     }
 
     private func abbreviate(_ path: String) -> String {

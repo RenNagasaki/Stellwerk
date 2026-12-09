@@ -18,12 +18,12 @@ private func state(mode: GroupNameMode = .folderName, groups: [SessionGroup] = [
 
 @Suite struct FolderGroupsReconcileTests {
     @Test func newFoldersAreAppendedInPathOrderWithNextColours() {
-        var s = state(groups: [SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Mine", color: .blue)])
+        var s = state(groups: [SessionGroup(id: WorkspaceFixtures.groupID(1), name: "Mine", color: .palette(.blue))])
         let changed = FolderGroups.reconcile(state: &s, result: scan([("/work/web", 1), ("/work/clients/shop", 3)]),
                                              mainFolder: main)
         #expect(changed)
         #expect(s.groups.map(\.name) == ["Mine", "shop", "web"])
-        #expect(s.groups.map(\.color) == [.blue, .amber, .green])
+        #expect(s.groups.map(\.color) == [.palette(.blue), .palette(.amber), .palette(.green)])
         #expect(s.groups.map(\.origin) == [.plain, folder("/work/clients/shop", 3), folder("/work/web", 1)])
     }
 
@@ -33,7 +33,7 @@ private func state(mode: GroupNameMode = .folderName, groups: [SessionGroup] = [
         let id = s.groups[0].id
         s.settings.groupNameMode = .wholePath
         #expect(FolderGroups.reconcile(state: &s, result: scan([("/work/clients/shop", 5)]), mainFolder: main))
-        #expect(s.groups == [SessionGroup(id: id, name: "clients/shop", color: .blue,
+        #expect(s.groups == [SessionGroup(id: id, name: "clients/shop", color: .palette(.blue),
                                           origin: folder("/work/clients/shop", 5))])
     }
 

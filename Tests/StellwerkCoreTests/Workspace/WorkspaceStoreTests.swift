@@ -41,7 +41,7 @@ private func store(_ dir: TempDirectory) -> FileWorkspaceStore {
 
 private func sampleState() -> WorkspaceState {
     WorkspaceState(
-        groups: [SessionGroup(id: g1, name: "Backend", color: .violet)],
+        groups: [SessionGroup(id: g1, name: "Backend", color: .palette(.violet))],
         layouts: [SavedLayout(id: l1, name: "Backend 4", source: .group(g1), columns: 4, rows: 2, equalWidths: false),
                   SavedLayout(id: WorkspaceFixtures.layoutID(2), name: "Waiting", source: .waitingOnly, columns: 3)],
         activeLayoutID: l1,
@@ -56,11 +56,11 @@ private func sampleState() -> WorkspaceState {
 private func sampleStateV2() -> WorkspaceState {
     var state = sampleState()
     state.groups.append(SessionGroup(
-        id: WorkspaceFixtures.groupID(2), name: "Shop", color: .green,
+        id: WorkspaceFixtures.groupID(2), name: "Shop", color: .palette(.green),
         origin: .folder(path: "/work/clients/shop", repoCount: 3, customName: true)
     ))
     state.groups.append(SessionGroup(
-        id: WorkspaceFixtures.groupID(3), name: "Old", color: .red, origin: .manual(formerFolder: "/work/old")
+        id: WorkspaceFixtures.groupID(3), name: "Old", color: .palette(.red), origin: .manual(formerFolder: "/work/old")
     ))
     state.layouts.append(SavedLayout(id: WorkspaceFixtures.layoutID(3), name: "Loose", source: .independent))
     state.settings = AppSettings(
@@ -150,8 +150,53 @@ private let recordedV2 = """
         let s = store(dir)
         try s.save(s.load())
         let written = try #require(JSONSerialization.jsonObject(with: Data(try dir.read().utf8)) as? NSDictionary)
-        let recorded = try #require(JSONSerialization.jsonObject(with: Data(recordedV2.utf8)) as? NSDictionary)
-        #expect(written == recorded)
+        let recorded = try #require(JSONSerialization.jsonObject(with: Data(recordedV2.utf8)) as? [String: Any])
+        var settings = try #require(recorded["settings"] as? [String: Any])
+        settings["terminalTint"] = TerminalTint.defaultStrength
+        var expected = recorded
+        expected["settings"] = settings
+        #expect(written == expected as NSDictionary)
+    }
+
+    @Test func recordedPaletteNamesLoadUnchangedAndInvalidColoursReadAsBlue() throws {
+        let names = PaletteColor.allCases.map(\.rawValue)
+        let invalid = ["\"teal\"", "\"#12\"", "\"#12AB3G\"", "42"]
+        let entries = names.map { "\"\($0)\"" } + invalid + ["\"#12ab34\"", "\"#7db3ff\""]
+        let groups = entries.enumerated().map { index, color in
+            #"{"id":"00000000-0000-4000-8000-0000000000\#(String(format: "%02d", index + 10))","name":"G","color":\#(color)}"#
+        }
+        let dir = try TempDirectory()
+        try dir.write(#"{"version":2,"groups":[\#(groups.joined(separator: ","))]}"#)
+        let colors = store(dir).load().groups.map(\.color)
+        #expect(colors == PaletteColor.allCases.map { GroupColor.palette($0) }
+            + Array(repeating: .palette(.blue), count: invalid.count)
+            + [.custom(rgb: 0x12AB34), .palette(.blue)])
+    }
+
+    @Test func customColourRoundTripsThroughTheStore() throws {
+        let dir = try TempDirectory()
+        let state = WorkspaceState(groups: [SessionGroup(id: g1, name: "Mine", color: .custom(rgb: 0x12AB34))])
+        try store(dir).save(state)
+        #expect(try dir.read().contains("\"color\" : \"#12AB34\""))
+        #expect(store(dir).load() == state)
+    }
+
+    @Test(arguments: [
+        ("0.9", TerminalTint.maxStrength),
+        ("-1", 0),
+        ("0.1", 0.1),
+        (#""strong""#, TerminalTint.defaultStrength),
+    ])
+    func terminalTintDecodesClamped(json: String, expected: Double) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"terminalTint":\#(json)}"#.utf8))
+        #expect(settings.terminalTint == expected)
+    }
+
+    @Test func missingTerminalTintIsTheDefault() throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(settings.terminalTint == TerminalTint.defaultStrength)
+        #expect(AppSettings().terminalTint == TerminalTint.defaultStrength)
+        #expect(AppSettings(terminalTint: .nan).terminalTint == TerminalTint.defaultStrength)
     }
 
     @Test func roundTrip() throws {
@@ -328,7 +373,7 @@ private let recordedV2 = """
         """)
         let state = store(dir).load()
         #expect(state == WorkspaceState(
-            groups: [SessionGroup(id: g1, name: "Backend", color: .blue)],
+            groups: [SessionGroup(id: g1, name: "Backend", color: .palette(.blue))],
             layouts: [SavedLayout(id: l1, name: "L", source: .allOpen, columns: 3, rows: 1)],
             activeLayoutID: l1,
             leftCollapsed: true

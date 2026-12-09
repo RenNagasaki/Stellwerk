@@ -99,6 +99,7 @@
 "menu.stop" = "Stoppen";
 "menu.close" = "Schließen";
 "menu.colour" = "Farbe";
+"menu.customColour" = "Eigene Farbe …";
 "menu.moveUp" = "Nach oben";
 "menu.moveDown" = "Nach unten";
 "menu.allSideBySide" = "Alle nebeneinander öffnen";
@@ -110,6 +111,7 @@
 "colour.red" = "Rot";
 "colour.violet" = "Violett";
 "colour.grey" = "Grau";
+"colour.custom" = "Eigene";
 "rename.sessionTitle" = "Sitzung umbenennen";
 "rename.groupTitle" = "Gruppe umbenennen";
 "rename.confirm" = "Umbenennen";
@@ -188,7 +190,7 @@
 "independent.start" = "Sitzung starten";
 "independent.failed" = "Der Sitzungsordner konnte in %1$@ nicht angelegt werden: %2$@";
 "newProject.title" = "Neues Projekt";
-"settings.title" = "Einstellungen · Ordner und Gruppen";
+"settings.title" = "Einstellungen";
 "settings.headerHint" = "Gilt für neue Sitzungen. Offene Sitzungen laufen dort weiter, wo sie sind.";
 "settings.save" = "Speichern";
 "settings.mainFolder" = "Hauptordner · optional";
@@ -228,6 +230,9 @@
 "settings.showTokens" = "Tokenverbrauch anzeigen";
 "settings.showCost" = "Zusätzlich in Dollar umrechnen";
 "settings.usageHint" = "Der Dollarwert ist eine Schätzung zum API-Listenpreis. Im Abo zahlst du diesen Betrag nicht.";
+"settings.appearance" = "Darstellung";
+"settings.terminalTint" = "Terminal-Tönung nach Gruppenfarbe";
+"settings.terminalTintWarning" = "Über %@ kann der Text von Claude Code schwer lesbar sein.";
 "newProject.subtitle" = "Wähle einmal einen Ordner und ordne ihn einer Gruppe zu. Danach steht das Projekt direkt im Plus-Menü.";
 "newProject.close" = "Schließen";
 "newProject.folderSection" = "1 · Projektordner";
