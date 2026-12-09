@@ -227,6 +227,7 @@ private struct PaneHeader: View {
     var body: some View {
         let summary = model.summary(of: session)
         let presentation = StatusPresentation(summary: summary, now: now, timeZone: model.zone)
+        let activityHelp = summary.lastActivity.map(StatusPresentation.activityText) ?? presentation.label
         HStack(spacing: 8) {
             StatusDot(style: presentation.dot, color: presentation.color)
             VStack(alignment: .leading, spacing: 1) {
@@ -234,11 +235,13 @@ private struct PaneHeader: View {
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .help(activityHelp)
                 HStack(spacing: 0) {
                     (Text(presentation.label).foregroundStyle(presentation.color)
                         + Text(projectDetail(summary)).foregroundStyle(Theme.secondaryText))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .help(activityHelp)
                     if let usage = usageDetail(summary) {
                         Text(usage)
                             .foregroundStyle(Theme.secondaryText)
@@ -299,7 +302,6 @@ private struct PaneHeader: View {
             return .handled
         }
         .contextMenu { SessionContextMenu(model: model, token: session.token) }
-        .help(summary.lastActivity.map(StatusPresentation.activityText) ?? presentation.label)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary.name)
         .accessibilityAddTraits(model.selectedToken == session.token ? [.isButton, .isSelected] : .isButton)

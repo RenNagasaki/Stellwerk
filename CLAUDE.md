@@ -61,7 +61,8 @@ release-check: testplan=docs/release-testplan.md
   terminal, its padding and the selected tab share that value.
 - Accessibility: icon-only controls get an `L10n` label, decorative images and status dots are hidden (the row names
   the status, texts in `AccessibilityText`), click targets are Buttons or focusable with Return/Space, every context
-  menu action also has a menu bar path. Colours come from `Theme.Hex`; `ContrastTests` holds every pair (text 4.5:1,
+  menu action also has a menu bar path. An outer `.help` on a container covers every inner `.help`: put tooltips on the
+  leaf views. Colours come from `Theme.Hex`; `ContrastTests` holds every pair (text 4.5:1,
   status/focus/input borders 3:1). Animations only through `Motion` (Reduce Motion; a test scans for others).
 - Tests use Swift Testing (`import Testing`); fixtures are payloads recorded from a real Claude Code run, paths anonymized.
 
