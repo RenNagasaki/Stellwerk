@@ -57,4 +57,5 @@
 - [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit (moved from M6, 2026-12-08)
 - [ ] GUI automation of the remaining manual checks (drag on a terminal, keys with a focused terminal, dividers) via the Accessibility API or XCUITest
 - [ ] Manual accessibility walk of the release build: VoiceOver over all screens (no unlabeled element, status and terminal announcements) and Full Keyboard Access (every action, Cmd+L / Cmd+Return out of and into the terminal)
+- [ ] Full Disk Access hint: macOS asks again for every protected location a session first touches (Documents, Desktop, Downloads, iCloud, volumes, other apps' data), because `claude` runs as Stellwerk's child; detect missing Full Disk Access in Core (probe injectable, yes/no only), show a dismissable hint with a button to the System Settings pane, re-check on app activation; README setup section and release testplan item (after design-view; settings UI is shared with running plans)
 - [ ] Public GitHub mirror (privacy gate, `site/`, mirror CI job) that gives the AGPL source URL for README and release
