@@ -262,12 +262,56 @@ private func window(_ used: Double, resetsIn seconds: TimeInterval) -> RateLimit
         #expect(done.status == .waiting(.permission(tool: nil)))
     }
 
-    @Test func activityBusyDoesNotOverrideWaiting() {
+    @Test func activityBusyShortlyAfterTheDialogKeepsWaiting() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_q")
+        s.activity(.busy, secondsLater: 2)
+        #expect(s.status == .waiting(.question))
+    }
+
+    @Test func activityBusyAfterQuietPeriodEndsAnAnsweredQuestion() {
         var s = Session()
         s.hook(.userPromptSubmit)
         s.hook(.preToolUse(tool: "AskUserQuestion"), id: "toolu_q")
         s.activity(.busy, secondsLater: 4)
-        #expect(s.status == .waiting(.question))
+        #expect(s.status == .running)
+    }
+
+    @Test func permissionRejectedWithAReasonRunsWhileClaudeWorksOn() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Read", summary: "/Users/example/a"), id: "toolu_0")
+        s.hook(.postToolUse(tool: "Read"), id: "toolu_0")
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash", summary: "make"))
+        s.activity(.busy, secondsLater: 5)
+        #expect(s.status == .running)
+        #expect(s.tracker.lastActivity == .tool(name: "Bash", summary: "make"))
+        #expect(s.tracker.waitingSince == nil)
+
+        s.hook(.preToolUse(tool: "Edit", summary: "/Users/example/b"), id: "toolu_2")
+        #expect(s.status == .running)
+        #expect(s.tracker.lastActivity == .tool(name: "Edit", summary: "/Users/example/b"))
+    }
+
+    @Test func approvedLongToolRunsBeforeItsPostToolUse() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.preToolUse(tool: "Bash", summary: "make"), id: "toolu_1")
+        s.hook(.permissionRequest(tool: "Bash", summary: "make"))
+        s.activity(.busy, secondsLater: 10)
+        #expect(s.status == .running)
+        s.hook(.postToolUse(tool: "Bash"), id: "toolu_1")
+        #expect(s.status == .running)
+    }
+
+    @Test func activityBusyKeepsAnElicitationWaiting() {
+        var s = Session()
+        s.hook(.userPromptSubmit)
+        s.hook(.notification(.elicitationDialog, message: "MCP server needs input"))
+        s.activity(.busy, secondsLater: 4)
+        #expect(s.status == .waiting(.elicitation))
     }
 
     @Test(arguments: [AgentStatus.idle, .busy, .waiting])

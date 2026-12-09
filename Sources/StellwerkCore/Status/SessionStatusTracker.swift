@@ -335,6 +335,12 @@ public struct SessionStatusTracker: Equatable, Sendable {
             turnExhaustedReset = nil
             turnStartedAt = now
             status = .running
+        // An open dialog reports `waiting`, so `busy` means it was answered; "No" with a reason fires no hook.
+        // Elicitation is kept: its probe status was never measured.
+        case let (.busy, .waiting(reason)) where reason != .elicitation:
+            pendingWaits.removeAll()
+            status = .running
+            lastActivity = turnLastTool
         case (.waiting, .running), (.waiting, .done):
             status = .waiting(.permission(tool: nil))
             lastActivity = .waiting(.permission(tool: nil), summary: nil)
