@@ -145,6 +145,8 @@ final class AppHarness {
     let usageSleeper = ManualSleeper()
     /// Drives the model's minute tick of the sidebar history period.
     let minuteSleeper = ManualSleeper()
+    /// Drives the 2 s re-check of a restored row whose id runs in the previous run's still exiting process.
+    let restoreSleeper = ManualSleeper()
     let environmentGate: EnvironmentGate
     /// The archive store the next `makeModel()` uses.
     var archiveStore: SessionArchiveStore
@@ -209,7 +211,8 @@ final class AppHarness {
             design: (presenter, designRemover),
             environmentGate: environmentGate,
             usageSleeper: usageSleeper,
-            minuteSleeper: minuteSleeper
+            minuteSleeper: minuteSleeper,
+            restoreSleeper: restoreSleeper
         )
     }
 
@@ -224,7 +227,8 @@ final class AppHarness {
             design: (presenter, designRemover),
             environmentGate: environmentGate,
             usageSleeper: usageSleeper,
-            minuteSleeper: minuteSleeper
+            minuteSleeper: minuteSleeper,
+            restoreSleeper: restoreSleeper
         )
     }
 
@@ -252,7 +256,8 @@ final class AppHarness {
         design: (presenter: DesignWindowPresenting, remover: DesignWebDataRemoving),
         environmentGate: EnvironmentGate,
         usageSleeper: ManualSleeper,
-        minuteSleeper: ManualSleeper
+        minuteSleeper: ManualSleeper,
+        restoreSleeper: ManualSleeper
     ) -> AppModel {
         AppModel(
             files: files,
@@ -282,6 +287,7 @@ final class AppHarness {
             launchGateSleep: sleepers.gate.sleep,
             usageSleep: usageSleeper.sleep,
             minuteTickSleep: minuteSleeper.sleep,
+            restoreSleep: restoreSleeper.sleep,
             notifier: attention.notifier,
             dockBadge: attention.badge,
             appActivity: attention.activity,
@@ -296,10 +302,11 @@ final class AppHarness {
         return model
     }
 
+    /// Starts the model and waits for the login environment and the automatic restore.
     func start() async throws {
         model.start()
         let model = model
-        try await waitUntil("login environment") { model.loginEnvironment != nil }
+        try await waitUntil("login environment and restore") { model.loginEnvironment != nil && !model.isRestoring }
     }
 
     func folder(_ name: String) throws -> URL {

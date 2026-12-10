@@ -2,9 +2,9 @@ import Foundation
 import Observation
 import StellwerkCore
 
-/// Side by side state in memory: the "All open" grid used while no saved layout is active, the temporary layout
-/// of "All side by side", added and closed columns, the sticky pane and the shown page. Saved layouts and the
-/// active layout id live in the workspace.
+/// Side by side state: the "All open" grid used while no saved layout is active, the temporary layout of "All side
+/// by side", added and closed columns, the sticky pane and the shown page; sessions.json keeps them for the next
+/// start (`RunView`). Saved layouts and the active layout id live in the workspace.
 @MainActor
 @Observable
 final class SplitModel {
@@ -71,7 +71,7 @@ final class SplitModel {
         resetContent()
     }
 
-    /// "All side by side": an unsaved layout that is gone after a restart.
+    /// "All side by side": a layout that is not saved in the workspace.
     func showTemporary(source: LayoutSource, columns count: Int) {
         temporaryLayout = SavedLayout(name: "", source: source, columns: count, rows: 1, equalWidths: true)
         resetContent()
@@ -155,6 +155,34 @@ final class SplitModel {
             token, membership: &membership, userNames: &userNames, columns: &columns, sticky: &stickyToken,
             shown: shown
         )
+    }
+
+    // MARK: Saved view
+
+    /// The side-by-side part of the view state the next start restores.
+    func view(selectedToken: String?) -> RunView {
+        RunView(
+            selectedToken: selectedToken, columns: columns, temporaryLayout: temporaryLayout,
+            allOpenLayout: allOpenLayout, page: page, stickyToken: stickyToken
+        )
+    }
+
+    /// Applies a saved view; tokens of rows that were not restored are dropped (`order` is the saved row order,
+    /// so columns anchored on a dropped row keep their place).
+    func restore(_ view: RunView, restored: Set<String>, order: [String]) {
+        var columns = view.columns
+        let mentioned = Set(columns.added.flatMap { [$0.token] + ($0.after.map { [$0] } ?? []) })
+            .union(columns.closed)
+        for token in mentioned.subtracting(restored).sorted() {
+            columns.remove(token, shown: order)
+        }
+        self.columns = columns
+        temporaryLayout = view.temporaryLayout
+        if let allOpen = view.allOpenLayout {
+            allOpenLayout = allOpen
+        }
+        page = max(view.page, 0)
+        stickyToken = view.stickyToken.flatMap { restored.contains($0) ? $0 : nil }
     }
 
     private func resetContent() {

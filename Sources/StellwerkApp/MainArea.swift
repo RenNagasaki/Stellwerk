@@ -9,9 +9,9 @@ struct MainArea: View {
             HistoryScreen(model: model)
         } else if let record = model.selectedHistoryRecord {
             HistoryDetail(model: model, record: record)
-        } else if model.loginEnvironment == nil {
-            LoadingView()
-        } else if model.sessions.isEmpty {
+        } else if model.isLoading {
+            LoadingView(restoring: model.loginEnvironment != nil)
+        } else if model.showsStartScreen {
             StartScreen(model: model)
         } else {
             switch model.workspace.state.arrangement {
@@ -79,11 +79,14 @@ struct PlaceholderView: View {
 }
 
 private struct LoadingView: View {
+    /// The login environment is there and the previous run's rows are being restored.
+    let restoring: Bool
+
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.small)
-            Text(L10n.string("loading.environment"))
+            Text(restoring ? L10n.string("loading.restore") : L10n.string("loading.environment"))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.secondaryText)
         }

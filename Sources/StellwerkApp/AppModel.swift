@@ -24,6 +24,8 @@ final class AppModel {
     private(set) var newProject: NewProjectModel?
     /// A start is creating its folder or launching; the start buttons are disabled meanwhile.
     private(set) var isStarting = false
+    /// From `start()` until the previous run's rows exist again; start, history and offer actions wait for it.
+    private(set) var isRestoring = false
     /// Why the last independent start failed, shown in its sheet.
     private(set) var independentError: String?
     var searchQuery = ""
@@ -87,6 +89,13 @@ final class AppModel {
     @ObservationIgnored let designPresenter: DesignWindowPresenting
     @ObservationIgnored let designDataRemover: DesignWebDataRemoving
     @ObservationIgnored private let launchGateSleep: ActivityProbeService.Sleep
+    @ObservationIgnored private let restoreSleep: ActivityProbeService.Sleep
+    /// The open rows and view state are written to the archive on every change while this is set.
+    @ObservationIgnored private var savesOpenRows = false
+    /// Counts the snapshot writes, so a test knows the snapshot after a change was taken.
+    @ObservationIgnored private(set) var openRowsWrites = 0
+    /// Dormant rows whose running-elsewhere check before their first launch is under way.
+    @ObservationIgnored private var dormantChecks: Set<String> = []
     @ObservationIgnored private let minuteTickSleep: ActivityProbeService.Sleep
     @ObservationIgnored private var minuteTickTask: Task<Void, Never>?
     /// Set once at the end of `init`; its closures need `self`.
@@ -132,6 +141,7 @@ final class AppModel {
         launchGateSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         usageSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         minuteTickSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        restoreSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         transcriptFiles: TranscriptFiles = LocalTranscriptFiles(),
         notifier: Notifying = Notifiers.forCurrentProcess(),
         dockBadge: DockBadging = DockBadge(),
@@ -157,6 +167,7 @@ final class AppModel {
         self.gitRunner = gitRunner
         self.launchGateSleep = launchGateSleep
         self.minuteTickSleep = minuteTickSleep
+        self.restoreSleep = restoreSleep
         minuteTick = clock()
         archive = SessionArchiveModel(store: archiveStore, clock: clock, sleep: archiveSleep)
         let workspace = WorkspaceModel(store: workspaceStore)
@@ -199,7 +210,8 @@ final class AppModel {
         guard !started else { return }
         started = true
         archive.update { $0.beginRun() }
-        if !archive.archive.restoreOffer.isEmpty {
+        isRestoring = archive.archive.pendingRestore != nil
+        if !isRestoring, !archive.archive.restoreOffer.isEmpty {
             mainScreen = .history
         }
         startBridge()
@@ -219,6 +231,10 @@ final class AppModel {
         usage.start()
         Task {
             loginEnvironment = await loadEnvironment()
+            await applyRestore()
+        }
+        if !isRestoring {
+            watchOpenRows()
         }
         rescanFolderGroups()
         pruneSnapshots(removeCurrent: true)
@@ -240,11 +256,15 @@ final class AppModel {
         }
     }
 
-    /// Writes the open sessions as the current run, then closes every session before the socket and settings
-    /// files are removed, so no relaunch starts. The archive is frozen, so late exits cannot overwrite it.
+    /// Writes the open rows and view (not while restoring: the pending restore stays for the next start), then
+    /// closes every session before the socket and settings files are removed, so no relaunch starts. The archive
+    /// is frozen, so late exits cannot overwrite it.
     func shutdown() {
         workspace.flush()
-        refreshCurrentRun()
+        if started, !isRestoring {
+            writeOpenRows()
+        }
+        savesOpenRows = false
         archive.flush()
         archive.freeze()
         probe?.stop()
@@ -268,16 +288,30 @@ final class AppModel {
 
     /// Cmd+O, Cmd+N and the plus menu.
     var canOpenStartCommands: Bool {
-        loginEnvironment != nil && !isModalActive
+        loginEnvironment != nil && !isRestoring && !isModalActive
     }
 
-    /// The start buttons in the plus menu and the sheets.
+    /// The start buttons in the plus menu and the sheets, and every history and offer action.
     var canStartSession: Bool {
-        loginEnvironment != nil && !isStarting && !isPickingFolder
+        loginEnvironment != nil && !isRestoring && !isStarting && !isPickingFolder
+    }
+
+    /// The main area shows a loading state instead of the start screen or the sessions.
+    var isLoading: Bool {
+        loginEnvironment == nil || isRestoring
+    }
+
+    var showsStartScreen: Bool {
+        !isLoading && sessions.isEmpty
     }
 
     var liveCount: Int {
         sessions.filter(\.processRunning).count
+    }
+
+    /// Sessions whose process runs a turn or a subagent; quitting asks only while there are any.
+    var workingCount: Int {
+        sessions.filter { $0.processRunning && $0.tracker?.isWorking == true }.count
     }
 
     /// The one setter of the session selection; every write ends a history selection.
@@ -367,10 +401,11 @@ final class AppModel {
         }
         archive.update { archive in
             if let record {
-                archive.close(record)
+                archive.closeOpen(token: token, record: record)
+            } else {
+                archive.openRows.removeAll { $0.token == token }
             }
         }
-        refreshCurrentRun()
         pruneSnapshots()
     }
 
@@ -393,34 +428,13 @@ final class AppModel {
     ) -> String? {
         guard let environment = loginEnvironment else { return nil }
         let token = UUID().uuidString.lowercased()
-        let session = SessionController(
-            token: token,
-            folder: folder,
-            isIndependent: isIndependent,
-            environment: environment,
-            files: files,
-            helperPath: helperPath,
-            bridge: { [weak self] in self?.bridgeAvailability ?? .unavailable("") },
-            clock: clock,
-            pauseSleep: pauseSleep,
-            changes: changes,
-            gateSleep: launchGateSleep,
-            initialResume: resume,
-            baseline: baseline,
-            onEvent: { [weak self] event in self?.handle(event) }
+        let session = makeSession(
+            token: token, folder: folder, isIndependent: isIndependent, environment: environment, resume: resume,
+            baseline: baseline
         )
         let anchor = focusedPane
         mainScreen = .sessions
-        defer { refreshCurrentRun() }
-        controllers[token] = session
-        launchIndex[token] = token
-        sessions.append(session)
-        if let group, workspace.state.group(group) != nil {
-            membership[token] = group
-        }
-        if let name = userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            userNames[token] = name
-        }
+        add(session, group: group, userName: userName)
         if openAs == .columnBeside {
             openAsColumnBeside(token)
             return token
@@ -437,6 +451,52 @@ final class AppModel {
             setArrangement(.tabs)
         }
         return token
+    }
+
+    private func makeSession(
+        token: String,
+        folder: URL,
+        isIndependent: Bool,
+        environment: [String: String],
+        resume: ResumeRequest?,
+        baseline: ChangesBaseline?,
+        launchToken: String? = nil,
+        restored: OpenSession? = nil,
+        dormant: DormantStatus? = nil
+    ) -> SessionController {
+        SessionController(
+            token: token,
+            folder: folder,
+            isIndependent: isIndependent,
+            environment: environment,
+            files: files,
+            helperPath: helperPath,
+            bridge: { [weak self] in self?.bridgeAvailability ?? .unavailable("") },
+            clock: clock,
+            pauseSleep: pauseSleep,
+            changes: changes,
+            gateSleep: launchGateSleep,
+            initialResume: resume,
+            baseline: baseline,
+            launchToken: launchToken,
+            restored: restored,
+            dormant: dormant,
+            onEvent: { [weak self] event in self?.handle(event) }
+        )
+    }
+
+    /// A new row at the end of the session order; only its current launch token routes bridge messages.
+    private func add(_ session: SessionController, group: GroupID?, userName: String?) {
+        let token = session.token
+        controllers[token] = session
+        launchIndex[session.launchToken] = token
+        sessions.append(session)
+        if let group, workspace.state.group(group) != nil {
+            membership[token] = group
+        }
+        if let name = userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            userNames[token] = name
+        }
     }
 
     /// The group a new project session joins: the known project's choice or the folder group
@@ -575,7 +635,8 @@ final class AppModel {
                     cleared, id: recordID, name: displayName(of: session), groupID: groupID(of: token),
                     userName: userNames[token]
                 )
-                archive.update { $0.close(record) }
+                // No open row has a fresh record id as its token, so this only prepends the record to the history.
+                archive.update { $0.closeOpen(token: recordID, record: record) }
             }
         case let .clearRecordReentered(_, recordID):
             removeFromHistory(recordID)
@@ -584,7 +645,6 @@ final class AppModel {
         }
         noteConflicts()
         settleMoves()
-        refreshCurrentRun()
     }
 
     private var bridgeAvailability: SessionController.Bridge {
@@ -798,15 +858,36 @@ final class AppModel {
         controllers[token]?.cancelPause()
     }
 
-    /// Resume or Restart of one ended session, which is then shown.
+    /// Resume or Restart of one ended session, which is then shown. A dormant row checks first that its Claude
+    /// session does not run elsewhere.
     func resume(_ token: String) {
         raiseMainWindow()
         guard let session = controllers[token], let action = session.resumeAction else { return }
+        if session.isDormant {
+            Task { await launchDormant(token, prompt: nil, reveal: true) }
+            return
+        }
         if action == .restart {
             usage.reset(token)
         }
         session.relaunch()
         reveal(token)
+    }
+
+    /// The first launch of a dormant row: a prompted one is not started while `claude agents --json` shows its
+    /// Claude session running outside Stellwerk (the placeholder names the pid).
+    func launchDormant(_ token: String, prompt: String?, reveal shows: Bool) async {
+        guard let session = controllers[token], session.isDormant, !dormantChecks.contains(token) else { return }
+        if session.canResume, let record = record(of: session) {
+            dormantChecks.insert(token)
+            let elsewhere = await checkRunningElsewhere([record])
+            dormantChecks.remove(token)
+            guard elsewhere[token] == nil, controllers[token] === session, session.isDormant else { return }
+        }
+        session.relaunch(prompt: prompt)
+        if shows {
+            reveal(token)
+        }
     }
 
     /// The bucket's live sessions that can pause and have no pause pending yet.
@@ -830,19 +911,29 @@ final class AppModel {
     func resumeAll(_ bucket: SessionBucket) {
         raiseMainWindow()
         for token in pausedTokens(in: bucket) {
-            controllers[token]?.relaunch()
+            if controllers[token]?.isDormant == true {
+                Task { await launchDormant(token, prompt: nil, reveal: false) }
+            } else {
+                controllers[token]?.relaunch()
+            }
         }
     }
 
-    /// The limit cut the session's turn short and its process still runs.
+    /// The limit cut the session's turn short and its process still runs, or it is a dormant limit row.
     func canContinueNow(_ token: String) -> Bool {
-        guard let session = controllers[token], session.processRunning, case .limit = session.status else { return false }
+        guard let session = controllers[token], session.processRunning || session.isDormant,
+              case .limit = session.status
+        else { return false }
         return session.tracker?.limitInterruptedTurn ?? false
     }
 
     /// Relaunches an interrupted limit session with the continue prompt and shows it.
     func continueNow(_ token: String) {
         guard canContinueNow(token) else { return }
+        if controllers[token]?.isDormant == true {
+            Task { await launchDormant(token, prompt: continuePrompt, reveal: true) }
+            return
+        }
         controllers[token]?.relaunch(prompt: continuePrompt)
         reveal(token)
     }
@@ -876,6 +967,10 @@ final class AppModel {
     }
 
     private func autoResume(_ token: String) {
+        if controllers[token]?.isDormant == true {
+            Task { await launchDormant(token, prompt: continuePrompt, reveal: false) }
+            return
+        }
         controllers[token]?.relaunch(prompt: continuePrompt)
     }
 
@@ -886,7 +981,8 @@ final class AppModel {
             processRunning: session.processRunning,
             interrupted: session.tracker?.limitInterruptedTurn ?? false,
             pausePending: session.pausePending,
-            reset: LimitTiming.reset(for: session.status, account: account, now: clock())
+            reset: LimitTiming.reset(for: session.status, account: account, now: clock()),
+            dormant: session.isDormant
         )
     }
 
@@ -1013,7 +1109,6 @@ final class AppModel {
         guard workspace.update({ $0.dissolveGroup(id, membership: &membership) }) else { return }
         self.membership = membership
         split.groupDissolved(id)
-        refreshCurrentRun()
     }
 
     /// Ungrouped and Independent both put the session back where its launch decided; a project session cannot
@@ -1022,7 +1117,6 @@ final class AppModel {
     func moveSession(_ token: String, to bucket: SessionBucket) -> Bool {
         raiseMainWindow()
         guard let session = controllers[token] else { return false }
-        defer { refreshCurrentRun() }
         return workspace.state.moveSession(
             token, isIndependent: session.isIndependent, to: bucket, membership: &membership
         )
@@ -1066,7 +1160,6 @@ final class AppModel {
     private func reorder(_ token: String, to placement: SessionOrder.Placement) {
         guard let order = SessionOrder.moving(token, to: placement, in: sessions.map(\.token)) else { return }
         sessions = order.compactMap { controllers[$0] }
-        refreshCurrentRun()
     }
 
     private func nextGroupName() -> String {
@@ -1201,7 +1294,6 @@ final class AppModel {
             userNames[token] = SessionNaming.userName(
                 current: userNames[token], renamedTo: name, shown: displayName(of: session)
             )
-            refreshCurrentRun()
         case let .group(id):
             guard workspace.update({ $0.renameGroup(id, to: name) }) else { return false }
         }
@@ -1322,10 +1414,43 @@ final class AppModel {
         )
     }
 
-    /// The archive's current run follows the open sessions in session order.
-    private func refreshCurrentRun() {
-        let records = sessions.compactMap(record(of:))
-        archive.update { $0.currentRun = records }
+    /// The open rows in session order and the view state, as the next start restores them.
+    func openRowsSnapshot() -> (rows: [OpenSession], view: RunView) {
+        let account = accountLimits
+        let now = clock()
+        let rows = sessions.compactMap { session in
+            session.openSession(
+                name: displayName(of: session),
+                groupID: groupID(of: session.token),
+                userName: userNames[session.token],
+                optedOut: attention.optedOut.contains(session.token),
+                limitResetsAt: LimitTiming.reset(for: session.status, account: account, now: now)
+            )
+        }
+        return (rows, split.view(selectedToken: sessionSelection))
+    }
+
+    private func writeOpenRows() {
+        let snapshot = openRowsSnapshot()
+        archive.update { archive in
+            archive.openRows = snapshot.rows
+            archive.currentView = snapshot.view
+        }
+        openRowsWrites += 1
+    }
+
+    /// Writes the snapshot after every change of a field it reads; the archive saves only what differs.
+    private func watchOpenRows() {
+        savesOpenRows = true
+        withObservationTracking {
+            _ = openRowsSnapshot()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, savesOpenRows, !isRestoring, !archive.isFrozen else { return }
+                writeOpenRows()
+                watchOpenRows()
+            }
+        }
     }
 
     var history: [SessionRecord] { archive.archive.history }
@@ -1507,16 +1632,7 @@ final class AppModel {
     /// runs the record's Claude session. When the probe fails the resume proceeds (empty result).
     private func checkRunningElsewhere(_ records: [SessionRecord]) async -> [String: Int32] {
         let candidates = records.filter { $0.resumeSessionID != nil }
-        guard !candidates.isEmpty, let environment = loginEnvironment,
-              let claude = LaunchCommand.resolve("claude", searchPath: environment["PATH"] ?? "")
-        else { return [:] }
-        let runner = probeRunner
-        let output = await Task.detached(priority: .userInitiated) {
-            runner.run(
-                executable: claude, arguments: ["agents", "--json"], environment: environment, timeout: AgentActivity.timeout
-            )
-        }.value
-        guard let output, output.exitStatus == 0, let entries = AgentActivity.parse(output.stdout) else { return [:] }
+        guard !candidates.isEmpty, let entries = await agentEntries() else { return [:] }
         let own = Set(sessions.compactMap { $0.probeTarget?.pid })
         var result: [String: Int32] = [:]
         for record in candidates {
@@ -1526,6 +1642,129 @@ final class AppModel {
             runningElsewhere[record.id] = result[record.id]
         }
         return result
+    }
+
+    /// `claude agents --json`; nil when it cannot run or its output is unreadable.
+    private func agentEntries() async -> [AgentEntry]? {
+        guard let environment = loginEnvironment,
+              let claude = LaunchCommand.resolve("claude", searchPath: environment["PATH"] ?? "")
+        else { return nil }
+        let runner = probeRunner
+        let output = await Task.detached(priority: .userInitiated) {
+            runner.run(
+                executable: claude, arguments: ["agents", "--json"], environment: environment, timeout: AgentActivity.timeout
+            )
+        }.value
+        guard let output, output.exitStatus == 0 else { return nil }
+        return AgentActivity.parse(output.stdout)
+    }
+
+    // MARK: Automatic restore
+
+    /// A process of the previous run may still be exiting; an entry with the row's saved pid counts only if it
+    /// still runs this long after.
+    static let exitingProcessRecheck: Duration = .seconds(2)
+
+    /// After the login environment: the previous run's rows come back in order with their tokens, groups, names,
+    /// view state and selection; running rows launch, the others stay dormant (`RestorePlan`). Leftovers go to
+    /// the offer or the history in the same archive mutation that writes the new open rows.
+    private func applyRestore() async {
+        guard isRestoring else { return }
+        guard let pending = archive.archive.pendingRestore, let environment = loginEnvironment, !archive.isFrozen else {
+            return
+        }
+        let lister = folderLister
+        let folderExists = { (path: String) in lister.exists(URL(fileURLWithPath: path, isDirectory: true)) }
+        let elsewhere = await runningElsewhereAtRestore(pending.rows, folderExists: folderExists)
+        guard isRestoring, !archive.isFrozen else { return }
+        let plan = RestorePlan.make(
+            rows: pending.rows, folderExists: folderExists, runningElsewhere: Set(elsewhere.keys),
+            savedSelection: pending.view?.selectedToken
+        )
+        var offer: [SessionRecord] = []
+        var history: [SessionRecord] = []
+        for (row, step) in zip(pending.rows, plan.steps) {
+            switch step {
+            case let .launch(resume):
+                restoreRow(row, environment: environment, resume: resume, dormant: nil)
+            case let .dormant(status):
+                restoreRow(row, environment: environment, resume: nil, dormant: status)
+            case .toOffer:
+                offer.append(row.record)
+                runningElsewhere[row.record.id] = row.record.resumeSessionID.flatMap { elsewhere[$0] }
+            case .toHistory:
+                history.append(row.record)
+            case .drop:
+                break
+            }
+        }
+        let restored = Set(sessions.map(\.token))
+        attention.restored(optedOut: Set(pending.rows.filter { $0.autoResumeOptedOut }.map(\.token)).intersection(restored))
+        split.restore(pending.view ?? RunView(), restored: restored, order: pending.rows.map(\.token))
+        selectedToken = plan.selection
+        let snapshot = openRowsSnapshot()
+        archive.update {
+            $0.restoreApplied(openRows: snapshot.rows, view: snapshot.view, offer: offer, history: history)
+        }
+        isRestoring = false
+        if plan.selection == nil, !restoreOffer.isEmpty {
+            mainScreen = .history
+        }
+        watchOpenRows()
+        pruneSnapshots()
+    }
+
+    /// A restored row keeps its session token and gets a fresh launch token, so messages of a process that
+    /// outlived a crash are dropped. It is not revealed: its PTY starts through the terminal's safety net.
+    private func restoreRow(
+        _ row: OpenSession, environment: [String: String], resume: String?, dormant: DormantStatus?
+    ) {
+        let record = row.record
+        let session = makeSession(
+            token: row.token,
+            folder: URL(fileURLWithPath: record.folder, isDirectory: true),
+            isIndependent: record.isIndependent,
+            environment: environment,
+            resume: resume.map { ResumeRequest(sessionID: $0) },
+            baseline: record.baseline,
+            launchToken: UUID().uuidString.lowercased(),
+            restored: row,
+            dormant: dormant
+        )
+        add(session, group: record.groupID, userName: record.userName)
+    }
+
+    /// Resume id -> pid of the process outside Stellwerk that runs it, for the rows that would launch with a
+    /// resume id. An entry with the row's saved `lastPid` is checked once more after `exitingProcessRecheck`.
+    private func runningElsewhereAtRestore(
+        _ rows: [OpenSession], folderExists: (String) -> Bool
+    ) async -> [String: Int32] {
+        let candidates = rows.filter { row in
+            row.wasRunning && !row.pausePending && !row.limitInterrupted && row.record.resumeSessionID != nil
+                && folderExists(row.record.folder)
+        }
+        guard !candidates.isEmpty, let entries = await agentEntries() else { return [:] }
+        var found: [String: Int32] = [:]
+        var exiting: [String] = []
+        for row in candidates {
+            guard let id = row.record.resumeSessionID, let entry = entries.first(where: { $0.sessionID == id }) else {
+                continue
+            }
+            if entry.pid == row.lastPid {
+                exiting.append(id)
+            } else {
+                found[id] = entry.pid
+            }
+        }
+        guard !exiting.isEmpty else { return found }
+        await restoreSleep(Self.exitingProcessRecheck)
+        guard let again = await agentEntries() else { return found }
+        for id in exiting {
+            if let entry = again.first(where: { $0.sessionID == id }) {
+                found[id] = entry.pid
+            }
+        }
+        return found
     }
 
     // MARK: Known projects

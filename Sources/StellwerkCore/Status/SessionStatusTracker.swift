@@ -28,6 +28,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public private(set) var status: SessionStatus = .done {
         didSet {
             guard status != oldValue else { return }
+            endedSubagentWait = false
             statusSince = eventTime
             if !status.isWaiting {
                 waitingSince = nil
@@ -37,6 +38,8 @@ public struct SessionStatusTracker: Equatable, Sendable {
         }
     }
     public private(set) var statusSince: Date
+    /// The last status change returned from a subagent's dialog to the status before it.
+    public private(set) var endedSubagentWait = false
     public private(set) var lastActivity: SessionActivity?
     public private(set) var processRunning = true
     public private(set) var currentSessionID: String
@@ -66,6 +69,19 @@ public struct SessionStatusTracker: Equatable, Sendable {
     public private(set) var stoppedDuringTurn = false
     /// Set by each `SessionEnd` `reason=clear` while the process runs.
     public private(set) var lastClearedConversation: ClearedConversation?
+    /// Ids of the subagents that run: those of the last `background_tasks` list of `Stop`/`SubagentStop`, plus
+    /// every `SubagentStart` since. Internal agents (empty `agent_type`) never count.
+    public private(set) var runningSubagents: Set<String> = []
+    /// The last activity probe result that arrived after the last hook; a hook resets it.
+    public private(set) var lastProbe: AgentStatus?
+    /// Set for a tracker of a restored row that has no launch yet.
+    public let dormant: DormantStatus?
+
+    /// The process runs and a turn or a subagent is under way.
+    public var isWorking: Bool {
+        guard processRunning else { return false }
+        return status == .running || !runningSubagents.isEmpty || lastProbe == .busy
+    }
 
     /// The start of the current conversation: the launch, or the newest `SessionStart` `source=clear`.
     public var conversationStartedAt: Date { conversations[conversations.count - 1].startedAt }
@@ -87,6 +103,25 @@ public struct SessionStatusTracker: Equatable, Sendable {
     private var openCalls: [OpenCall] = []
     private var pendingWaits: [PendingWait] = []
     private var turnLastTool: SessionActivity?
+    /// The last `background_tasks` list had a running shell or monitor.
+    private var otherBackgroundTasksRunning = false
+    /// The status a subagent's wait interrupted while no main turn ran; it returns when the wait ends.
+    private var beforeSubagentWait: SavedStatus?
+
+    private struct SavedStatus: Equatable, Sendable {
+        let status: SessionStatus
+        let activity: SessionActivity?
+    }
+
+    private var backgroundRunning: Bool { !runningSubagents.isEmpty || otherBackgroundTasksRunning }
+
+    private var mainTurnOpen: Bool {
+        switch status {
+        case .running: true
+        case .waiting: beforeSubagentWait == nil
+        case .done, .ended, .paused, .error, .limit: false
+        }
+    }
     /// Ordered by start stamp; the first one starts with the launch.
     private var conversations: [Conversation]
 
@@ -115,6 +150,26 @@ public struct SessionStatusTracker: Equatable, Sendable {
         statusSince = now
         eventTime = now
         conversations = [Conversation(startStamp: nil, startedAt: now, answer: nil)]
+        dormant = nil
+    }
+
+    /// A restored row without a process: it keeps the given status until its first launch replaces the tracker.
+    public init(launchToken: String, resumedSessionID: String? = nil, now: Date = Date(), dormant: DormantStatus) {
+        currentSessionID = resumedSessionID ?? launchToken
+        statusSince = now
+        eventTime = now
+        conversations = [Conversation(startStamp: nil, startedAt: now, answer: nil)]
+        self.dormant = dormant
+        processRunning = false
+        switch dormant {
+        case .paused:
+            status = .paused
+        case let .limit(resetsAt):
+            status = .limit(resetsAt: resetsAt)
+            limitInterruptedTurn = true
+        case .ended:
+            status = .ended
+        }
     }
 
     public mutating func apply(_ input: TrackerInput, now: Date) {
@@ -161,6 +216,8 @@ public struct SessionStatusTracker: Equatable, Sendable {
         pausePending = false
         clearTurn()
         clearLimitInterruption()
+        clearSubagents()
+        lastProbe = nil
         if stopRequested {
             switch status {
             case .running, .waiting: stoppedDuringTurn = true
@@ -196,6 +253,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
 
     private mutating func applyHook(_ event: HookEvent, stamp: Stamp, now: Date) {
         lastHookAt = now
+        lastProbe = nil
         if case let .sessionEnd(reason) = event.kind {
             endReason = reason
         }
@@ -224,9 +282,12 @@ public struct SessionStatusTracker: Equatable, Sendable {
         if let lastStamp, stamp < lastStamp { return }
         lastStamp = stamp
 
+        if event.agentID != nil, !mainTurnOpen, applySubagentHookOutsideTurn(event) { return }
+
         switch event.kind {
-        case .sessionStart:
+        case let .sessionStart(source):
             currentSessionID = event.sessionID
+            if source == "clear" || source == "resume" { clearSubagents() }
         case .userPromptSubmit:
             clearTurn()
             clearLimitInterruption()
@@ -275,6 +336,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
         case let .postCompact(trigger):
             if trigger == "manual" { status = .done }
         case let .stop(message):
+            if let tasks = event.backgroundTasks { applyBackgroundTasks(tasks) }
             clearTurn()
             clearLimitInterruption()
             status = .done
@@ -293,10 +355,85 @@ public struct SessionStatusTracker: Equatable, Sendable {
                 status = .error(failure)
                 lastActivity = .failure(failure, text: details ?? message)
             }
+        case .subagentStart:
+            if let id = event.agentID, event.agentType?.isEmpty == false {
+                runningSubagents.insert(id)
+            }
+        case .subagentStop:
+            if let tasks = event.backgroundTasks {
+                applyBackgroundTasks(tasks)
+            } else if let id = event.agentID {
+                runningSubagents.remove(id)
+            }
+        case .sessionEnd:
+            clearSubagents()
         // PermissionDenied and Elicitation are not subscribed; the activity probe covers them.
-        case .sessionEnd, .other, .permissionDenied, .elicitation:
+        case .other, .permissionDenied, .elicitation:
             break
         }
+    }
+
+    /// A subagent's hook while no main turn runs (T0: background subagents work on after the main `Stop`):
+    /// it moves the status only into a wait and back. False for the kinds the main switch handles.
+    private mutating func applySubagentHookOutsideTurn(_ event: HookEvent) -> Bool {
+        switch event.kind {
+        case .subagentStart, .subagentStop, .sessionStart, .sessionEnd:
+            return false
+        case let .preToolUse(tool, summary):
+            if let id = event.toolUseID {
+                openCalls.append(OpenCall(id: id, tool: tool))
+            }
+            if tool == Self.questionTool {
+                addWait(key: event.toolUseID ?? tool, reason: .question, summary: summary)
+            }
+        case let .permissionRequest(tool, summary):
+            let key = event.toolUseID ?? openCalls.last(where: { $0.tool == tool })?.id ?? tool
+            let reason: WaitReason = tool == Self.questionTool ? .question : .permission(tool: tool)
+            addWait(key: key, reason: reason, summary: summary)
+        case let .postToolUse(tool), let .postToolUseFailure(tool, _, _):
+            finishCall(id: event.toolUseID, tool: tool)
+        case .notification(.elicitationDialog, _):
+            addWait(key: Self.elicitationKey, reason: .elicitation, summary: nil)
+        default:
+            return true
+        }
+        settleSubagentWait()
+        return true
+    }
+
+    private mutating func settleSubagentWait() {
+        if let oldest = pendingWaits.first {
+            if beforeSubagentWait == nil {
+                beforeSubagentWait = SavedStatus(status: status, activity: lastActivity)
+            }
+            status = .waiting(oldest.reason)
+            lastActivity = oldest.activity
+        } else {
+            endSubagentWait()
+        }
+    }
+
+    private mutating func endSubagentWait() {
+        guard let saved = beforeSubagentWait else { return }
+        beforeSubagentWait = nil
+        pendingWaits.removeAll()
+        let changes = status != saved.status
+        status = saved.status
+        lastActivity = saved.activity
+        if changes {
+            endedSubagentWait = true
+        }
+    }
+
+    private mutating func applyBackgroundTasks(_ tasks: [BackgroundTask]) {
+        let running = tasks.filter(\.isRunning)
+        runningSubagents = Set(running.filter { $0.kind == .subagent && $0.agentType?.isEmpty != true }.map(\.id))
+        otherBackgroundTasksRunning = running.contains { $0.kind != .subagent }
+    }
+
+    private mutating func clearSubagents() {
+        runningSubagents.removeAll()
+        otherBackgroundTasksRunning = false
     }
 
     private mutating func applySnapshot(_ snapshot: StatusLineSnapshot, stamp: Stamp, now: Date) {
@@ -320,6 +457,18 @@ public struct SessionStatusTracker: Equatable, Sendable {
     private mutating func applyActivity(_ activity: AgentStatus, now: Date) {
         guard processRunning else { return }
         if let lastHookAt, now.timeIntervalSince(lastHookAt) < Self.activityQuietPeriod { return }
+        lastProbe = activity
+        if activity == .idle {
+            clearSubagents()
+        }
+        if beforeSubagentWait != nil, case let .waiting(reason) = status {
+            switch activity {
+            case .idle: endSubagentWait()
+            case .busy where reason != .elicitation: endSubagentWait()
+            case .busy, .waiting: break
+            }
+            return
+        }
         switch (activity, status) {
         case (.idle, .running), (.idle, .waiting):
             lastActivity = turnLastTool
@@ -331,7 +480,8 @@ public struct SessionStatusTracker: Equatable, Sendable {
             } else {
                 status = .done
             }
-        case (.busy, .done):
+        // T0: the probe stays `busy` while background tasks run after the main `Stop`; no turn is open.
+        case (.busy, .done) where !backgroundRunning:
             turnExhaustedReset = nil
             turnStartedAt = now
             status = .running
@@ -341,6 +491,10 @@ public struct SessionStatusTracker: Equatable, Sendable {
             pendingWaits.removeAll()
             status = .running
             lastActivity = turnLastTool
+        case (.waiting, .done) where backgroundRunning:
+            beforeSubagentWait = SavedStatus(status: status, activity: lastActivity)
+            status = .waiting(.permission(tool: nil))
+            lastActivity = .waiting(.permission(tool: nil), summary: nil)
         case (.waiting, .running), (.waiting, .done):
             status = .waiting(.permission(tool: nil))
             lastActivity = .waiting(.permission(tool: nil), summary: nil)
@@ -350,6 +504,7 @@ public struct SessionStatusTracker: Equatable, Sendable {
     }
 
     private static let questionTool = "AskUserQuestion"
+    private static let elicitationKey = "elicitation"
 
     static func answer(from message: String) -> String? {
         ToolSummary.firstLine(of: message).map { String($0.prefix(maxAnswerCharacters)) }
@@ -414,7 +569,16 @@ public struct SessionStatusTracker: Equatable, Sendable {
         openCalls.removeAll()
         pendingWaits.removeAll()
         turnLastTool = nil
+        beforeSubagentWait = nil
     }
+}
+
+/// The status a restored row without a launch shows.
+public enum DormantStatus: Equatable, Sendable {
+    case paused
+    /// Only for a turn the limit cut short: Continue now and auto resume continue it.
+    case limit(resetsAt: Date?)
+    case ended
 }
 
 private extension SessionStatus {

@@ -52,7 +52,7 @@ import Testing
             startedAt: Date(timeIntervalSince1970: 1_800_000_000), endedAt: Date(timeIntervalSince1970: 1_800_000_900),
             baseline: baseline
         )
-        let archive = SessionArchive(history: [record], currentRun: [], restoreOffer: [])
+        let archive = SessionArchive(history: [record], restoreOffer: [])
         let decoded = try JSONDecoder().decode(SessionArchive.self, from: JSONEncoder().encode(archive))
         #expect(decoded.history.first?.baseline?.takenAt == Date(timeIntervalSince1970: 1_800_000_500))
     }

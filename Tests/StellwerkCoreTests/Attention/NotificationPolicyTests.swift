@@ -9,7 +9,8 @@ private func change(
     _ from: SessionStatus,
     _ to: SessionStatus,
     processRunning: Bool = true,
-    endedBy: EndCause? = nil
+    endedBy: EndCause? = nil,
+    endsSubagentWait: Bool = false
 ) -> SessionStatusChange {
     SessionStatusChange(
         token: "t",
@@ -18,7 +19,8 @@ private func change(
         processRunning: processRunning,
         endedBy: endedBy,
         turnStartedAt: at.addingTimeInterval(-90),
-        at: at
+        at: at,
+        endsSubagentWait: endsSubagentWait
     )
 }
 
@@ -56,6 +58,12 @@ private func evaluate(
         #expect(evaluate(change(.waiting(.question), .done)) == [
             .removeWaiting(token: "t"),
             .deliver(.done, token: "t"),
+        ])
+    }
+
+    @Test func answeredSubagentWaitBackToDoneOnlyRemovesTheWaitingNotification() {
+        #expect(evaluate(change(.waiting(.permission(tool: "Bash")), .done, endsSubagentWait: true)) == [
+            .removeWaiting(token: "t"),
         ])
     }
 

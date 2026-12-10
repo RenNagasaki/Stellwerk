@@ -62,6 +62,9 @@ public struct HookEvent: Equatable, Sendable {
         case stop(lastAssistantMessage: String?)
         case stopFailure(StopFailureReason, details: String?, lastAssistantMessage: String? = nil)
         case sessionEnd(reason: String)
+        /// Carries `agentID` and `agentType`; an internal agent has an empty `agentType`.
+        case subagentStart
+        case subagentStop
         case other(name: String)
     }
 
@@ -71,13 +74,31 @@ public struct HookEvent: Equatable, Sendable {
     public let kind: Kind
     /// Present on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`; not on `PermissionRequest`.
     public let toolUseID: String?
+    /// Set on every hook fired from inside a subagent and on `SubagentStart`/`SubagentStop` (docs/m0-spike.md,
+    /// "Subagents (T0)").
+    public let agentID: String?
+    public let agentType: String?
+    /// The background tasks still running, on `Stop` and `SubagentStop` only; nil when the payload has none.
+    public let backgroundTasks: [BackgroundTask]?
 
-    public init(sessionID: String, cwd: String?, permissionMode: String?, kind: Kind, toolUseID: String? = nil) {
+    public init(
+        sessionID: String,
+        cwd: String?,
+        permissionMode: String?,
+        kind: Kind,
+        toolUseID: String? = nil,
+        agentID: String? = nil,
+        agentType: String? = nil,
+        backgroundTasks: [BackgroundTask]? = nil
+    ) {
         self.sessionID = sessionID
         self.cwd = cwd
         self.permissionMode = permissionMode
         self.kind = kind
         self.toolUseID = toolUseID
+        self.agentID = agentID
+        self.agentType = agentType
+        self.backgroundTasks = backgroundTasks
     }
 
     public static func decode(_ data: Data) throws -> HookEvent {
@@ -93,12 +114,20 @@ public struct HookEvent: Equatable, Sendable {
         guard let name = raw.hook_event_name, !name.isEmpty else {
             throw HookEventError.missingField("hook_event_name")
         }
+        let kind = try kind(named: name, from: raw)
+        let carriesTasks: Bool = switch kind {
+        case .stop, .subagentStop: true
+        default: false
+        }
         return HookEvent(
             sessionID: sessionID,
             cwd: raw.cwd,
             permissionMode: raw.permission_mode,
-            kind: try kind(named: name, from: raw),
-            toolUseID: raw.tool_use_id
+            kind: kind,
+            toolUseID: raw.tool_use_id,
+            agentID: raw.agent_id.flatMap { $0.isEmpty ? nil : $0 },
+            agentType: raw.agent_type,
+            backgroundTasks: carriesTasks ? raw.background_tasks?.tasks : nil
         )
     }
 
@@ -136,6 +165,8 @@ public struct HookEvent: Equatable, Sendable {
                 lastAssistantMessage: raw.last_assistant_message
             )
         case "SessionEnd": return .sessionEnd(reason: raw.reason ?? "other")
+        case "SubagentStart": return .subagentStart
+        case "SubagentStop": return .subagentStop
         default: return .other(name: name)
         }
     }
@@ -159,4 +190,73 @@ private struct RawHookPayload: Decodable {
     let error: String?
     let error_details: String?
     let reason: String?
+    let agent_id: String?
+    let agent_type: String?
+    let background_tasks: LossyBackgroundTasks?
+}
+
+/// One entry of `background_tasks`.
+public struct BackgroundTask: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case subagent
+        case shell
+        case monitor
+        case other(String)
+
+        init(raw: String) {
+            switch raw {
+            case "subagent": self = .subagent
+            case "shell": self = .shell
+            case "monitor": self = .monitor
+            default: self = .other(raw)
+            }
+        }
+    }
+
+    public let id: String
+    public let kind: Kind
+    /// `running` in every recorded payload; kept raw because other values were never observed.
+    public let status: String
+    public let agentType: String?
+
+    public init(id: String, kind: Kind, status: String, agentType: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.status = status
+        self.agentType = agentType
+    }
+
+    public var isRunning: Bool { status == "running" }
+}
+
+// A value that is no list reads as no list; an entry without id, type or status is dropped.
+private struct LossyBackgroundTasks: Decodable {
+    let tasks: [BackgroundTask]?
+
+    init(from decoder: Decoder) throws {
+        tasks = (try? decoder.singleValueContainer().decode([LossyBackgroundTask].self))?.compactMap(\.task)
+    }
+}
+
+private struct LossyBackgroundTask: Decodable {
+    let task: BackgroundTask?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, type, status, agent_type
+    }
+
+    init(from decoder: Decoder) throws {
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self),
+              let id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? nil, !id.isEmpty,
+              let type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? nil,
+              let status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? nil
+        else {
+            task = nil
+            return
+        }
+        task = BackgroundTask(
+            id: id, kind: BackgroundTask.Kind(raw: type), status: status,
+            agentType: (try? c.decodeIfPresent(String.self, forKey: .agent_type)) ?? nil
+        )
+    }
 }

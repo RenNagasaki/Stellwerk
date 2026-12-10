@@ -125,9 +125,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Quitting ends %ld Claude Code process.</string>
+			<string>Quitting stops the current turn of %ld session.</string>
 			<key>other</key>
-			<string>Quitting ends %ld Claude Code processes.</string>
+			<string>Quitting stops the current turn of %ld sessions.</string>
 		</dict>
 	</dict>
 	<key>quit.title</key>
@@ -141,9 +141,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld session is still running</string>
+			<string>%ld session is still working</string>
 			<key>other</key>
-			<string>%ld sessions are still running</string>
+			<string>%ld sessions are still working</string>
 		</dict>
 	</dict>
 	<key>sidebar.openCount</key>

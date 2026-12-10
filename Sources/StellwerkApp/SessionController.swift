@@ -103,6 +103,10 @@ final class SessionController {
     private(set) var unresumableSessionIDs: Set<String> = []
     /// Claude session id -> history record id, for conversations a `/clear` handed to the history.
     private(set) var archivedSessionIDs: [String: String] = [:]
+    /// The saved record of a restored row that has not launched yet; its first launch clears it.
+    private(set) var dormantRecord: SessionRecord?
+    /// A restored row without a launch had a prompted conversation outside the history.
+    private var dormantPrompted = false
 
     @ObservationIgnored private var launch: LaunchCommand?
     @ObservationIgnored private var resumedSessionID: String?
@@ -127,7 +131,9 @@ final class SessionController {
     @ObservationIgnored private let onEvent: @MainActor (SessionEvent) -> Void
 
     /// `bridge` is asked at every launch, so a later launch uses the bridge as it is then. With `initialResume`
-    /// the first launch continues that Claude session (history, restore); its id counts as prompted.
+    /// the first launch continues that Claude session (history, restore); its id counts as prompted. A restored
+    /// row brings its saved state (`restored`) and a fresh `launchToken`; with `dormant` it does not launch until
+    /// Resume, Restart or Continue now.
     init(
         token: String,
         folder: URL,
@@ -142,6 +148,9 @@ final class SessionController {
         gateSleep: @escaping Sleep = ActivityProbeService.taskSleep,
         initialResume: ResumeRequest? = nil,
         baseline: ChangesBaseline? = nil,
+        launchToken: String? = nil,
+        restored: OpenSession? = nil,
+        dormant: DormantStatus? = nil,
         onEvent: @escaping @MainActor (SessionEvent) -> Void = { _ in }
     ) {
         self.token = token
@@ -157,21 +166,33 @@ final class SessionController {
         self.changes = changes
         self.gateSleep = gateSleep
         self.baseline = baseline
-        launchToken = token
-        startedAt = clock()
-        router.register(token: token, resumedSessionID: initialResume?.sessionID, now: startedAt)
-        resumedSessionID = initialResume?.sessionID
-        if let resumed = initialResume?.sessionID {
-            promptedSessionIDs = [resumed]
-        }
-        let hint = currentSignalsHint()
-        signalsHint = hint
-        switch prepareLaunch(token: token, resume: initialResume) {
-        case let .success(command):
-            launch = command
-            terminalView = makeTerminalView(generation: launchGeneration)
-        case let .failure(problem):
-            launchProblem = problem
+        let firstLaunch = launchToken ?? token
+        self.launchToken = firstLaunch
+        startedAt = restored?.since ?? clock()
+        claudeTitle = restored?.claudeTitle
+        archivedSessionIDs = restored?.archivedSessionIDs ?? [:]
+        signalsHint = currentSignalsHint()
+        if let dormant, let restored {
+            let resumeID = restored.isPrompted ? restored.record.resumeSessionID : nil
+            router.register(token: firstLaunch, resumedSessionID: resumeID, now: restored.record.endedAt, dormant: dormant)
+            dormantRecord = restored.record
+            dormantPrompted = restored.isPrompted
+            if let resumeID {
+                promptedSessionIDs = [resumeID]
+            }
+        } else {
+            router.register(token: firstLaunch, resumedSessionID: initialResume?.sessionID, now: startedAt)
+            resumedSessionID = initialResume?.sessionID
+            if let resumed = initialResume?.sessionID {
+                promptedSessionIDs = [resumed]
+            }
+            switch prepareLaunch(token: firstLaunch, resume: initialResume) {
+            case let .success(command):
+                launch = command
+                terminalView = makeTerminalView(generation: launchGeneration)
+            case let .failure(problem):
+                launchProblem = problem
+            }
         }
         prepareChanges()
     }
@@ -188,6 +209,15 @@ final class SessionController {
     }
 
     var pausePending: Bool { tracker?.pausePending ?? false }
+
+    /// A restored row that has not launched yet: no process, no terminal view.
+    var isDormant: Bool { tracker?.dormant != nil }
+
+    /// The current process's pid once its PTY started.
+    var processID: Int32? {
+        guard processStarted, let pid = terminalView?.process?.shellPid, pid > 0 else { return nil }
+        return pid
+    }
 
     /// Without signals Stellwerk cannot tell an idle prompt from a fresh turn, so it cannot pause.
     var canPause: Bool {
@@ -221,6 +251,9 @@ final class SessionController {
     /// The ended launch's Claude session id had a prompt and its resume never failed; without signals that
     /// cannot be known, so it counts as resumable.
     var canResume: Bool {
+        if isDormant {
+            return dormantPrompted && dormantRecord?.resumeSessionID != nil
+        }
         guard launch != nil, let tracker else { return false }
         if signalsHint != nil { return true }
         let id = tracker.currentSessionID
@@ -230,10 +263,9 @@ final class SessionController {
     /// What the shared activity probe needs; nil once the process has ended.
     var probeTarget: ActivityProbeService.Target? {
         guard let launch, processRunning else { return nil }
-        let pid = processStarted ? terminalView?.process?.shellPid : nil
         return ActivityProbeService.Target(
             token: token,
-            pid: pid.flatMap { $0 > 0 ? $0 : nil },
+            pid: processID,
             status: status,
             pausePending: pausePending,
             executable: launch.executable,
@@ -317,7 +349,7 @@ final class SessionController {
         case .sessionStart, .userPromptSubmit, .preToolUse, .postToolUse, .postToolUseFailure, .stop, .stopFailure:
             true
         case .permissionRequest, .permissionDenied, .preCompact, .postCompact, .elicitation, .notification, .sessionEnd,
-             .other:
+             .subagentStart, .subagentStop, .other:
             false
         }
     }
@@ -544,6 +576,8 @@ final class SessionController {
         router.register(token: next, resumedSessionID: resume?.sessionID, now: now)
         launchToken = next
         launch = command
+        dormantRecord = nil
+        dormantPrompted = false
         resumedSessionID = resume?.sessionID
         signalsHint = hint
         launchProblem = nil
@@ -662,8 +696,15 @@ final class SessionController {
     /// prompted conversation is left outside the history.
     func record(name: String, groupID: GroupID?, userName: String?, now: Date) -> SessionRecord? {
         guard let tracker else { return nil }
-        let unarchived = allPromptedSessionIDs.subtracting(archivedSessionIDs.keys)
-        guard signalsHint != nil || !unarchived.isEmpty else { return nil }
+        if let saved = dormantRecord {
+            guard dormantPrompted else { return nil }
+            return makeRecord(
+                id: token, resumeSessionID: canResume ? saved.resumeSessionID : nil, name: name, groupID: groupID,
+                userName: userName, lastActivity: saved.lastActivity, outcome: saved.outcome,
+                startedAt: saved.startedAt, endedAt: now
+            )
+        }
+        guard isPrompted else { return nil }
         let outcome = recordedOutcome(tracker)
         return makeRecord(
             id: token,
@@ -675,6 +716,61 @@ final class SessionController {
             outcome: outcome,
             startedAt: tracker.conversationStartedAt,
             endedAt: now
+        )
+    }
+
+    /// Without signals any conversation may have had a prompt, so it counts as prompted.
+    private var isPrompted: Bool {
+        signalsHint != nil || !allPromptedSessionIDs.subtracting(archivedSessionIDs.keys).isEmpty
+    }
+
+    /// The row as sessions.json keeps it for the next start; `endedAt` is the status's start, so an unchanged row
+    /// gives the same value.
+    func openSession(
+        name: String, groupID: GroupID?, userName: String?, optedOut: Bool, limitResetsAt: Date?
+    ) -> OpenSession? {
+        guard let tracker else { return nil }
+        if let saved = dormantRecord {
+            let isLimit = if case .limit = tracker.dormant { true } else { false }
+            let record = makeRecord(
+                id: token, resumeSessionID: canResume ? saved.resumeSessionID : nil, name: name, groupID: groupID,
+                userName: userName, lastActivity: saved.lastActivity,
+                outcome: tracker.dormant == .paused ? .paused : saved.outcome,
+                startedAt: saved.startedAt, endedAt: tracker.statusSince
+            )
+            // A dormant limit row saves as a running interrupted one: RestorePlan restores only those as limit rows.
+            return OpenSession(
+                token: token, record: record, wasRunning: isLimit, isPrompted: dormantPrompted,
+                limitInterrupted: isLimit, limitResetsAt: isLimit ? limitResetsAt : nil, autoResumeOptedOut: optedOut,
+                claudeTitle: claudeTitle, archivedSessionIDs: archivedSessionIDs, since: startedAt
+            )
+        }
+        let outcome = recordedOutcome(tracker)
+        let record = makeRecord(
+            id: token,
+            resumeSessionID: canResume ? tracker.currentSessionID : nil,
+            name: name,
+            groupID: groupID,
+            userName: userName,
+            lastActivity: recordedActivity(tracker, outcome: outcome),
+            outcome: outcome,
+            startedAt: tracker.conversationStartedAt,
+            endedAt: tracker.statusSince
+        )
+        let limitInterrupted = if case .limit = tracker.status { tracker.limitInterruptedTurn } else { false }
+        return OpenSession(
+            token: token,
+            record: record,
+            lastPid: processID,
+            wasRunning: processRunning,
+            isPrompted: isPrompted,
+            pausePending: pausePending,
+            limitInterrupted: limitInterrupted,
+            limitResetsAt: limitInterrupted ? limitResetsAt : nil,
+            autoResumeOptedOut: optedOut,
+            claudeTitle: claudeTitle,
+            archivedSessionIDs: archivedSessionIDs,
+            since: startedAt
         )
     }
 
@@ -764,7 +860,8 @@ final class SessionController {
             processRunning: processRunning,
             endedBy: endedBy,
             turnStartedAt: tracker?.turnStartedAt,
-            at: clock()
+            at: clock(),
+            endsSubagentWait: tracker?.endedSubagentWait ?? false
         )))
     }
 }

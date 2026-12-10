@@ -21,6 +21,7 @@
 
 /* Start and empty state */
 "loading.environment" = "Reading the login environment…";
+"loading.restore" = "Restoring the last sessions…";
 "empty.title" = "Start your first session";
 
 /* Left sidebar */
@@ -290,6 +291,12 @@
 "session.dontPause" = "Don't Pause";
 "session.resume" = "Resume";
 "session.restart" = "Restart";
+"dormant.paused" = "This session is paused.";
+"dormant.ended" = "This session has ended.";
+"dormant.limit" = "The usage limit cut this session's turn short.";
+"dormant.resumeHint" = "Resume continues its conversation.";
+"dormant.restartHint" = "Restart starts a new conversation in its folder.";
+"dormant.continueHint" = "Continue Now picks the turn up again.";
 "session.pauseNeedsSignals" = "Pause needs Claude Code's hooks, and this session has no signals.";
 "menu.pauseAll" = "Pause All";
 "menu.resumeAll" = "Resume All";
@@ -355,7 +362,7 @@
 "restore.hint" = "Sessions you do not choose move to the history.";
 "sidebar.history" = "History";
 "menu.closeHint" = "stays in history";
-"quit.restoreHint" = "Open sessions can be restored at the next start.";
+"quit.restoreHint" = "Every session comes back at the next start; a stopped turn does not continue by itself.";
 "changes.button" = "Changes";
 "changes.title" = "Changes";
 "changes.subtitle" = "All changes in %@ since %@";

@@ -469,7 +469,7 @@ struct ChangesTests {
             baseline: ChangesBaseline(snapshotID: "archived", tree: String(repeating: "d", count: 40), workingRoot: "/tmp/x")
         )
         var archive = SessionArchive()
-        archive.close(record)
+        archive.closeOpen(token: record.id, record: record)
         let harness = try AppHarness(archiveStore: RecordingArchiveStore(archive), gitRunner: git)
         let snapshots = harness.snapshotsRoot
         for name in ["current-left", "orphan", "archived"] {

@@ -111,7 +111,9 @@ release-check: testplan=docs/release-testplan.md
 - Hooks are registered in exec form; the status line command is shell-quoted. The helper never blocks `claude`
   and never prints for hooks.
 - A session's terminal view lives in one `TerminalHost` at a time and every host carries `.id("<token>-<launchGeneration>")` (a new launch gets a fresh host); the PTY starts
-  only once the view has a window (safety net after 1 s with 120x32). A new session is always made visible.
+  only once the view has a window (safety net after 1 s with 120x32). A new session is always made visible; rows
+  restored at start are not (their PTY starts through the safety net). A dormant row has no launch and no terminal
+  view until Resume / Restart / Continue now; views show `DormantPlaceholder`, never the launch problem area.
 - A session (session token: row, layouts, membership) has one launch at a time; each launch has its own launch token
   (bridge routing, settings file). `AppModel.deliver` routes through `launchIndex`; the probe matches by pid and is
   re-keyed to the current launch; callbacks of an older terminal view are ignored. Resume = `claude --resume <id>`
@@ -133,8 +135,12 @@ release-check: testplan=docs/release-testplan.md
 - Setting `acceptFirstClick` (default on) applies `.allowsWindowActivationEvents` on RootView, every sheet and the
   plus popover (a new sheet or popover needs it too). The terminal keeps `acceptsFirstMouse` false: the click
   monitor already selects on the activating click, and passing it to SwiftTerm would clear a selection.
-- Session records (history, current run, restore offer) live in `sessions.json` (version 1, own store and rules,
-  next to `workspace.json`); one app instance holds `sessions.lock`. History resume and restore are a new row whose
+- Session records (history, open rows + view state, pending restore, restore offer) live in `sessions.json`
+  (version 2, own store and rules, next to `workspace.json`; a v1 `currentRun` becomes the offer); one app instance
+  holds `sessions.lock`. Every start restores the open rows by `RestorePlan` (Core) after the login environment;
+  `pendingRestore` stays saved until `restoreApplied`, and nothing writes open rows while `isRestoring`. Rows keep
+  their session token, each gets a fresh launch token. The open-row snapshot is observation driven and holds no
+  changing time (`endedAt` = `statusSince`), so status line refreshes do not save. History resume and restore are a new row whose
   first launch carries a `ResumeRequest` through `prepareLaunch` (no second launch path); check `claude agents
   --json` first. App tests never touch the real archive or snapshot folders (`AppModel` takes them by init).
   A record's `startedAt` is the start of the current conversation (`SessionStatusTracker.conversationStartedAt`:
@@ -161,6 +167,9 @@ release-check: testplan=docs/release-testplan.md
   ("No group") differs from `unset`; in `recordProjectUse` a nil group keeps the stored choice.
 - Shortcuts: Cmd+O new project, Cmd+N independent session, Cmd+, settings, Cmd+L focus session list, Cmd+Return
   focus the selected session's terminal; disabled while a sheet is open.
+- Quit and main window close ask only while a session is working (`tracker.isWorking`: status running, a running
+  subagent from `background_tasks`/`SubagentStart`, or a `busy` probe; `QuitAlert.texts(working:)` nil = no dialog).
+  Hooks with `agent_id` come from a subagent and never set running (m0-spike.md > Subagents).
 - Design view: closing the main window quits (`DesignQuit`); design windows are never restored and never keep the
   app alive. Never cache a `WKWebsiteDataStore`; removal needs released web views on the main thread, and WebKit must
   have run once in the process (else `remove(forIdentifier:)` crashes). Link folder = main checkout; a bare repo with

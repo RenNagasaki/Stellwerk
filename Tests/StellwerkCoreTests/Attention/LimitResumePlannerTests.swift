@@ -13,7 +13,8 @@ private func candidate(
     pausePending: Bool = false,
     reset candidateReset: Date? = reset,
     optedOut: Bool = false,
-    lastAutoResumeReset: Date? = nil
+    lastAutoResumeReset: Date? = nil,
+    dormant: Bool = false
 ) -> LimitCandidate {
     LimitCandidate(
         token: token,
@@ -23,7 +24,8 @@ private func candidate(
         pausePending: pausePending,
         reset: candidateReset,
         optedOut: optedOut,
-        lastAutoResumeReset: lastAutoResumeReset
+        lastAutoResumeReset: lastAutoResumeReset,
+        dormant: dormant
     )
 }
 
@@ -102,5 +104,27 @@ private func candidate(
             due: ["c", "a"],
             scheduled: ["c": resumeAt, "a": resumeAt, "later": later.addingTimeInterval(60)]
         ))
+    }
+
+    @Test func dormantInterruptedLimitRowIsPlannedAtResetPlusGrace() {
+        let row = candidate("d", processRunning: false, dormant: true)
+        let before = LimitResumePlanner.evaluate(sessions: [row], autoResume: true, now: resumeAt.addingTimeInterval(-1))
+        let at = LimitResumePlanner.evaluate(sessions: [row], autoResume: true, now: resumeAt)
+
+        #expect(before == LimitResumePlan(due: [], scheduled: ["d": resumeAt]))
+        #expect(at == LimitResumePlan(due: ["d"], scheduled: ["d": resumeAt]))
+    }
+
+    @Test func dormantRowFollowsTheSameRulesAsARunningOne() {
+        let rows = [
+            candidate("opted", processRunning: false, optedOut: true, dormant: true),
+            candidate("done", processRunning: false, lastAutoResumeReset: reset, dormant: true),
+            candidate("noReset", processRunning: false, reset: nil, dormant: true),
+            candidate("paused", status: .paused, processRunning: false, dormant: true),
+            candidate("idle", processRunning: false, interrupted: false, dormant: true),
+        ]
+        let plan = LimitResumePlanner.evaluate(sessions: rows, autoResume: true, now: resumeAt)
+
+        #expect(plan == LimitResumePlan(due: [], scheduled: [:]))
     }
 }

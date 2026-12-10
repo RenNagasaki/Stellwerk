@@ -117,6 +117,10 @@ repository; website content lives in `site/`.
 3. Each hook call sends an envelope with the launch token, a monotonic stamp and a short `tool_summary` (the
    tool input itself is dropped); `AppModel` routes it by token to the session, whose `SessionRouter` feeds the
    `SessionStatusTracker`. It drops stale messages and derives the status, the last activity and `statusSince`.
+   The envelope also keeps `agent_id`/`agent_type` and the `background_tasks` of `Stop`/`SubagentStop` (id, type,
+   status): hooks from inside a subagent never turn a done session into running, and the running subagents (last
+   task list plus `SubagentStart`) make the session **working** (`isWorking`: status running, a running subagent,
+   or a `busy` probe result).
 4. Each status line refresh sends its JSON; `StatusLineSnapshot` yields cost, context fill, limits and the
    `transcript_path`, shown through `MetricsFormat` (app, by locale). The wrapper then runs the user's effective
    status line. The refresh, a 5 s tick for live sessions and one final scan after an exit make `UsageService`
@@ -136,11 +140,23 @@ repository; website content lives in `site/`.
 8. `AttentionCenter` applies `NotificationPolicy` to every status change: notifications only while the app is not
    active and per the settings switches, one shared limit notification; the Dock badge and the waiting list count
    the waiting sessions. A click on a notification reveals the session.
-9. `SessionArchiveModel` keeps `~/Library/Application Support/Stellwerk/sessions.json` (version 1, its own file; one
-   app instance holds `sessions.lock`, a second runs on a transient archive): the history (closed sessions, at most
-   500), the current run (rebuilt on every session event, saved 0.5 s after the last change and at the latest 2 s
-   after the first) and the restore offer (earlier runs, at most 50). Closing a session records it; at start the
-   current run of the last run becomes the offer and the history screen shows "Restore all / Select... / Discard".
+9. `SessionArchiveModel` keeps `~/Library/Application Support/Stellwerk/sessions.json` (version 2, its own file; one
+   app instance holds `sessions.lock`, a second starts with an empty archive and restores nothing): the history
+   (closed sessions, at most 500), the **open rows** (`OpenSession` per row in session order: record, launch state,
+   prompted, pending pause, limit interruption, auto resume opt-out, Claude title, clear-record ids, row start) with
+   the **view state** (`RunView`: selection, side-by-side columns, temporary and "all open" layout, page, sticky pane),
+   both written by one observation-driven snapshot (saved 0.5 s after the last change and at the latest 2 s after the
+   first, and on quit), and the restore offer (at most 50). At start `beginRun` moves the open rows into
+   `pendingRestore`, which stays saved until the rows exist again (a quit or crash meanwhile keeps them; the start
+   prune keeps their baselines). Once the login environment is loaded, `RestorePlan` decides per row: a row whose
+   process ran launches at once (`--resume <id>` with its baseline, or plainly when unprompted); a pending pause, a
+   limit-interrupted turn and an ended process come back as **dormant rows** (no process, a placeholder with Resume,
+   Restart or Continue now; auto resume works on a dormant limit row); a launching row whose id runs outside
+   Stellwerk goes to the offer (a pid of the previous run is checked again after 2 s); a missing folder sends a
+   prompted row to the history. Every row keeps its session token and gets a fresh launch token; restored rows are
+   not revealed one by one. While restoring, start, history and offer actions wait. The history screen with
+   "Restore all / Select... / Discard" shows only when nothing was restored and an offer exists (leftovers, or a
+   version 1 file whose `currentRun` becomes the offer). Closing a row records it in the history.
    A `/clear` after a prompt adds the ended conversation to the history at once (resume with its old id); a row whose
    prompted conversations are all there has no record of its own until the next prompt, and an in-terminal
    `/resume` back to one takes that entry out again. A record's start is the start of its conversation.
@@ -190,7 +206,7 @@ repository; website content lives in `site/`.
 | Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `Sources/StellwerkCore/Workspace/KnownProject.swift`, `Sources/StellwerkCore/Workspace/FolderGroups.swift`, `Sources/StellwerkCore/Workspace/ProjectGroups.swift`, `Sources/StellwerkCore/Workspace/SessionBucket.swift`, `Sources/StellwerkCore/Workspace/UsageDisplay.swift` |
 | Folder scan, folder listing, independent folders, path standardizing | `Sources/StellwerkCore/Projects/` |
 | Helper CLI | `Sources/StellwerkBridge/main.swift` |
-| App entry, window, menu commands, quit confirmation | `Sources/StellwerkApp/StellwerkApp.swift`, `Sources/StellwerkApp/AppDelegate.swift`, `Sources/StellwerkApp/RootView.swift` |
+| App entry, window, menu commands, quit confirmation (working sessions only) | `Sources/StellwerkApp/StellwerkApp.swift`, `Sources/StellwerkApp/AppDelegate.swift`, `Sources/StellwerkApp/RootView.swift` |
 | Status labels, colours, shared components, string lookup | `Sources/StellwerkApp/StatusPresentation.swift`, `Sources/StellwerkApp/Components.swift`, `Sources/StellwerkApp/Theme.swift`, `Sources/StellwerkApp/L10n.swift` |
 | App model, workspace model, shared probe | `Sources/StellwerkApp/AppModel.swift`, `Sources/StellwerkApp/WorkspaceModel.swift`, `Sources/StellwerkApp/ActivityProbeService.swift` |
 | Sidebar and rails | `Sources/StellwerkApp/Sidebar.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/Rails.swift`, `Sources/StellwerkApp/LimitViews.swift` |
@@ -202,7 +218,7 @@ repository; website content lives in `site/`.
 | Session records, archive and store, history sections and filters | `Sources/StellwerkCore/History/`, `Sources/StellwerkCore/Persistence/StoredFile.swift` (broken-file rename shared with the workspace store) |
 | Git resolution, locating, snapshots, diffs and parsers, worktree planning | `Sources/StellwerkCore/Changes/`, `Sources/StellwerkCore/Launch/CommandRunner.swift` (`ErrorReportingCommandRunning`) |
 | Write tools, same-folder conflicts | `Sources/StellwerkCore/Status/WriteTools.swift`, `Sources/StellwerkCore/Workspace/WriteConflicts.swift` |
-| Archive model, history screen, restore | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift` |
+| Archive model, history screen, restore, dormant rows | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift`, `Sources/StellwerkApp/DormantPlaceholder.swift`, `Sources/StellwerkCore/History/RestorePlan.swift`, `Sources/StellwerkCore/History/OpenSession.swift` |
 | History rows in the sidebar, detail card | `Sources/StellwerkCore/History/SidebarHistory.swift`, `Sources/StellwerkCore/Workspace/SidebarSections.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/HistoryDetail.swift` |
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |

@@ -12,6 +12,8 @@ public struct LimitCandidate: Equatable, Sendable {
     public let optedOut: Bool
     /// The reset a previous automatic resume was made for; one automatic resume per reset.
     public let lastAutoResumeReset: Date?
+    /// A restored row without a process; its first launch continues the interrupted turn.
+    public let dormant: Bool
 
     public init(
         token: String,
@@ -21,7 +23,8 @@ public struct LimitCandidate: Equatable, Sendable {
         pausePending: Bool,
         reset: Date?,
         optedOut: Bool,
-        lastAutoResumeReset: Date?
+        lastAutoResumeReset: Date?,
+        dormant: Bool = false
     ) {
         self.token = token
         self.status = status
@@ -31,6 +34,7 @@ public struct LimitCandidate: Equatable, Sendable {
         self.reset = reset
         self.optedOut = optedOut
         self.lastAutoResumeReset = lastAutoResumeReset
+        self.dormant = dormant
     }
 }
 
@@ -64,7 +68,7 @@ public enum LimitResumePlanner {
 
     private static func resumeTime(of candidate: LimitCandidate) -> Date? {
         guard case .limit = candidate.status,
-              candidate.processRunning,
+              candidate.processRunning || candidate.dormant,
               candidate.interrupted,
               !candidate.pausePending,
               !candidate.optedOut,

@@ -40,8 +40,8 @@ private func store(_ dir: TempDirectory) -> FileSessionArchiveStore {
 private func sample() -> SessionArchive {
     SessionArchive(
         history: [HistoryFixtures.record("h1", ended: 1_800_000_000, resume: "r1", snapshot: "s1")],
-        currentRun: [HistoryFixtures.record("c1", ended: 1_800_000_100, resume: "r2")],
-        restoreOffer: [HistoryFixtures.record("o1", ended: 1_799_000_000, independent: true)]
+        restoreOffer: [HistoryFixtures.record("o1", ended: 1_799_000_000, independent: true),
+                       HistoryFixtures.record("c1", ended: 1_800_000_100, resume: "r2")]
     )
 }
 
@@ -111,7 +111,7 @@ private let storedV1 = """
 
     @Test func newerVersionIsReadOnlyAndNeverOverwritten() throws {
         let dir = try TempDirectory()
-        let future = #"{"version":2,"history":[]}"#
+        let future = #"{"version":3,"history":[]}"#
         try dir.write(future)
         let s = store(dir)
         #expect(s.load() == SessionArchive())

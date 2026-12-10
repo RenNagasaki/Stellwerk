@@ -21,6 +21,7 @@
 
 /* Start and empty state */
 "loading.environment" = "Login-Umgebung wird gelesen …";
+"loading.restore" = "Die letzten Sitzungen werden wiederhergestellt …";
 "empty.title" = "Starte deine erste Sitzung";
 
 /* Left sidebar */
@@ -290,6 +291,12 @@
 "session.dontPause" = "Nicht pausieren";
 "session.resume" = "Fortsetzen";
 "session.restart" = "Neu starten";
+"dormant.paused" = "Diese Sitzung ist pausiert.";
+"dormant.ended" = "Diese Sitzung ist beendet.";
+"dormant.limit" = "Das Nutzungslimit hat die Antwort dieser Sitzung abgebrochen.";
+"dormant.resumeHint" = "Fortsetzen macht mit ihrer Unterhaltung weiter.";
+"dormant.restartHint" = "Neu starten beginnt eine neue Unterhaltung in ihrem Ordner.";
+"dormant.continueHint" = "Jetzt fortsetzen nimmt die Antwort wieder auf.";
 "session.pauseNeedsSignals" = "Pausieren braucht die Hooks von Claude Code, und diese Sitzung hat keine Signale.";
 "menu.pauseAll" = "Alle pausieren";
 "menu.resumeAll" = "Alle fortsetzen";
@@ -355,7 +362,7 @@
 "restore.hint" = "Nicht gewählte Sitzungen kommen in den Verlauf.";
 "sidebar.history" = "Verlauf";
 "menu.closeHint" = "bleibt im Verlauf";
-"quit.restoreHint" = "Offene Sitzungen lassen sich beim nächsten Start wiederherstellen.";
+"quit.restoreHint" = "Alle Sitzungen kommen beim nächsten Start zurück; eine abgebrochene Antwort wird nicht von selbst fortgesetzt.";
 "changes.button" = "Änderungen";
 "changes.title" = "Änderungen";
 "changes.subtitle" = "Alle Änderungen in %@ seit %@";

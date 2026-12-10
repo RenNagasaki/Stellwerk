@@ -101,11 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         quit.mainWindowShouldClose()
     }
 
-    /// True when no session is live or the user agreed to end them all. Asked once for quit and window close.
+    /// True when no session is working or the user agreed to cut their turns. Asked once for quit and window close.
     private func confirmEndingSessions() -> Bool {
-        let live = model.liveCount
-        guard live > 0 else { return true }
-        let texts = QuitAlert.texts(live: live)
+        guard let texts = QuitAlert.texts(working: model.workingCount) else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = texts.title
@@ -152,12 +150,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
-/// Texts of the confirmation before quitting with live sessions.
+/// Texts of the confirmation before quitting while sessions work; nil when none works, so no dialog is shown.
 enum QuitAlert {
-    static func texts(live: Int) -> (title: String, message: String) {
-        (
-            L10n.plural("quit.title", live),
-            L10n.plural("quit.message", live) + "\n\n" + L10n.string("quit.restoreHint")
+    static func texts(working: Int) -> (title: String, message: String)? {
+        guard working > 0 else { return nil }
+        return (
+            L10n.plural("quit.title", working),
+            L10n.plural("quit.message", working) + "\n\n" + L10n.string("quit.restoreHint")
         )
     }
 }

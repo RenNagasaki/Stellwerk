@@ -87,6 +87,8 @@ private let recordedPayloadPerEvent: [String: String] = [
     "SessionEnd": recordedSessionEndClear,
     "PreCompact": recordedPreCompact,
     "PostCompact": recordedPostCompact,
+    "SubagentStart": recordedSubagentStart,
+    "SubagentStop": recordedSubagentStopWaiting,
 ]
 
 @Suite struct HookEventTests {
@@ -271,9 +273,9 @@ private let recordedPayloadPerEvent: [String: String] = [
 
     @Test func unknownEventNameIsKept() throws {
         let event = try decode("""
-        {"session_id":"\(sid)","hook_event_name":"SubagentStop"}
+        {"session_id":"\(sid)","hook_event_name":"TaskCompleted"}
         """)
-        #expect(event.kind == .other(name: "SubagentStop"))
+        #expect(event.kind == .other(name: "TaskCompleted"))
     }
 
     @Test func missingSessionIDIsRejected() {

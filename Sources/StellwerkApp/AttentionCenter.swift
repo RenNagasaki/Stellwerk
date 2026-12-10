@@ -4,7 +4,7 @@ import StellwerkCore
 
 /// Takes in every session event and closed session and decides what needs the user or happens on its own:
 /// notifications, the Dock badge, clicks on notifications and the automatic resume after a usage limit. Keeps
-/// the per-session opt-outs and the reset each automatic resume was made for, in memory only.
+/// the per-session opt-outs (saved with the open rows) and the reset each automatic resume was made for.
 @MainActor
 @Observable
 final class AttentionCenter {
@@ -16,6 +16,8 @@ final class AttentionCenter {
         let interrupted: Bool
         let pausePending: Bool
         let reset: Date?
+        /// A restored row without a launch yet.
+        var dormant = false
     }
 
     /// What the center reads from and does to the app.
@@ -120,6 +122,12 @@ final class AttentionCenter {
         }
         refreshLimit(summaries, allowNew: allowNewLimit)
         updateBadge(summaries)
+    }
+
+    /// The restore created its rows: their saved opt-outs apply again, and badge and limit timers follow them.
+    func restored(optedOut tokens: Set<String>) {
+        optedOut.formUnion(tokens)
+        refresh(allowNewLimit: false)
     }
 
     func closed(_ token: String) {
@@ -330,7 +338,8 @@ final class AttentionCenter {
             pausePending: session.pausePending,
             reset: session.reset,
             optedOut: optedOut.contains(session.token),
-            lastAutoResumeReset: lastAutoResumeReset[session.token]
+            lastAutoResumeReset: lastAutoResumeReset[session.token],
+            dormant: session.dormant
         )
     }
 

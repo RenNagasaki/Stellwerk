@@ -33,6 +33,19 @@ private func decode(_ json: String) throws -> SessionArchive {
     try JSONDecoder().decode(SessionArchive.self, from: Data(json.utf8))
 }
 
+/// A version 1 file as an older build wrote it: `currentRun` next to history and offer.
+private func decodeVersionOne(
+    history: [SessionRecord] = [], currentRun: [SessionRecord], restoreOffer: [SessionRecord] = []
+) throws -> SessionArchive {
+    let encoder = JSONEncoder()
+    var object = try #require(
+        JSONSerialization.jsonObject(with: encoder.encode(SessionArchive(history: history, restoreOffer: restoreOffer)))
+            as? [String: Any]
+    )
+    object["currentRun"] = try JSONSerialization.jsonObject(with: encoder.encode(currentRun))
+    return try JSONDecoder().decode(SessionArchive.self, from: JSONSerialization.data(withJSONObject: object))
+}
+
 @Suite struct SessionArchiveTests {
     @Test func roundTripKeepsEveryFieldAndWritesVersion1() throws {
         let failed = SessionRecord(
@@ -45,7 +58,7 @@ private func decode(_ json: String) throws -> SessionArchive {
             lastActivity: .waiting(reason: "permission", summary: "rm -rf build"), outcome: .paused,
             startedAt: Date(timeIntervalSince1970: 1_800_000_030), endedAt: Date(timeIntervalSince1970: 1_800_000_040)
         )
-        let archive = SessionArchive(history: [fullRecord()], currentRun: [failed], restoreOffer: [waiting])
+        let archive = SessionArchive(history: [fullRecord(), failed], restoreOffer: [waiting])
         let data = try JSONEncoder().encode(archive)
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(object["version"] as? Int == 1)
@@ -67,51 +80,40 @@ private func decode(_ json: String) throws -> SessionArchive {
         #expect(archive.history[0].outcome == .done)
         #expect(archive.history[1].name == "e")
         #expect(archive.history[1].lastActivity == nil)
-        #expect(archive.currentRun == [])
         #expect(archive.restoreOffer == [])
     }
 
-    @Test func beginRunMovesTheCurrentRunIntoTheOfferAndTheNewerRecordWins() {
-        var archive = SessionArchive(
+    @Test func versionOneCurrentRunJoinsTheOfferAndTheNewerRecordWins() throws {
+        let archive = try decodeVersionOne(
             currentRun: [record("c", 300, "X"), record("d", 400), record("e", 50, "Y")],
             restoreOffer: [record("a", 100, "X"), record("b", 200), record("f", 90, "Y")]
         )
-        archive.beginRun()
         #expect(ids(archive.restoreOffer) == ["b", "f", "c", "d"])
-        #expect(archive.currentRun == [])
         #expect(archive.history == [])
+        #expect(archive.openRows == [])
+        #expect(archive.pendingRestore == nil)
     }
 
-    @Test func recordsWithoutResumeIDAreNeverMerged() {
-        var archive = SessionArchive(currentRun: [record("b", 20)], restoreOffer: [record("a", 10)])
-        archive.beginRun()
+    @Test func recordsWithoutResumeIDAreNeverMerged() throws {
+        let archive = try decodeVersionOne(currentRun: [record("b", 20)], restoreOffer: [record("a", 10)])
         #expect(ids(archive.restoreOffer) == ["a", "b"])
     }
 
-    @Test func offerAboveFiftyMovesTheOldestToTheHistory() {
+    @Test func offerAboveFiftyMovesTheOldestToTheHistory() throws {
         let offer = (0..<49).map { record("o\($0)", Double(1_000 + $0)) }
-        var archive = SessionArchive(
+        let archive = try decodeVersionOne(
             history: [record("h0", 40), record("h1", 20)],
             currentRun: [record("c0", 10), record("c1", 2_000), record("c2", 1_000.5)],
             restoreOffer: offer
         )
-        archive.beginRun()
         #expect(archive.restoreOffer.count == 50)
         #expect(ids(archive.restoreOffer) == ids(Array(offer.dropFirst())) + ["c1", "c2"])
         #expect(ids(archive.history) == ["o0", "h0", "h1", "c0"])
     }
 
-    @Test func closePrependsAndLeavesTheCurrentRun() {
-        var archive = SessionArchive(history: [record("h0", 500)], currentRun: [record("a", 100), record("b", 200)])
-        archive.close(record("a", 50))
-        #expect(ids(archive.history) == ["a", "h0"])
-        #expect(archive.history[0].endedAt == Date(timeIntervalSince1970: 50))
-        #expect(ids(archive.currentRun) == ["b"])
-    }
-
     @Test func historyKeepsTheNewest500() {
         var archive = SessionArchive(history: (0..<500).map { record("h\($0)", Double(10_000 - $0)) })
-        archive.close(record("new", 20_000))
+        archive.closeOpen(token: "new", record: record("new", 20_000))
         #expect(archive.history.count == 500)
         #expect(archive.history.first?.id == "new")
         #expect(archive.history.last?.id == "h498")
@@ -162,13 +164,12 @@ private func decode(_ json: String) throws -> SessionArchive {
         #expect(ids(archive.history) == ["b"])
     }
 
-    @Test func snapshotIDsInUseCoverHistoryCurrentRunAndOffer() {
+    @Test func snapshotIDsInUseCoverHistoryAndOffer() {
         let archive = SessionArchive(
             history: [record("a", 1, snapshot: "s1"), record("b", 2)],
-            currentRun: [record("c", 3, snapshot: "s2")],
             restoreOffer: [record("d", 4, snapshot: "s3"), record("e", 5, snapshot: "s1")]
         )
-        #expect(archive.snapshotIDsInUse == ["s1", "s2", "s3"])
+        #expect(archive.snapshotIDsInUse == ["s1", "s3"])
         #expect(SessionArchive().snapshotIDsInUse == [])
     }
 }

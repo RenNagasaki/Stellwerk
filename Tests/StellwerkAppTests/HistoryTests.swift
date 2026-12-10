@@ -57,13 +57,14 @@ struct HistoryTests {
             let (a, _) = try await h.startPrompted("a")
             h.model.moveSession(a, to: .group(shop))
             #expect(h.model.rename(.session(a), to: "Fix checkout"))
-            #expect(h.model.archive.archive.currentRun.map(\.id) == [a])
-            #expect(h.model.archive.archive.currentRun.first?.name == "Fix checkout")
+            let open = try await h.savedOpenRows()
+            #expect(open.map(\.record.id) == [a])
+            #expect(open.first?.record.name == "Fix checkout")
             h.clock.advance(by: 600)
 
             h.model.close(a)
             let folder = ProjectPath.standardize(try h.folder("a").path)
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(h.model.archive.archive.openRows == [])
             #expect(h.model.history == [SessionRecord(
                 id: a,
                 resumeSessionID: a,
@@ -204,9 +205,10 @@ struct HistoryTests {
         try await withHarness(live: true) { h in
             let a = try await h.newSession("a")
             try await h.waitSessionStart(a)
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [false])
             h.model.close(a)
             #expect(h.model.history == [])
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(h.model.archive.archive.openRows == [])
         }
     }
 
@@ -488,15 +490,38 @@ struct HistoryTests {
         }
     }
 
-    @Test("the quit alert says open sessions can be restored at the next start")
+    @Test("the quit alert counts working sessions, says their turn stops and that every session comes back; none for 0")
     func quitAlertText() throws {
-        let texts = QuitAlert.texts(live: 2)
-        #expect(texts.title == L10n.plural("quit.title", 2))
-        #expect(texts.message == L10n.plural("quit.message", 2) + "\n\n" + L10n.string("quit.restoreHint"))
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let english = try #require(NSDictionary(
-            contentsOf: root.appendingPathComponent("Support/en.lproj/Localizable.strings")
-        ) as? [String: String])
-        #expect(english["quit.restoreHint"] == "Open sessions can be restored at the next start.")
+        let support = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Support", isDirectory: true)
+        let english = try #require(Bundle(url: support.appendingPathComponent("en.lproj", isDirectory: true)))
+        let german = try #require(Bundle(url: support.appendingPathComponent("de.lproj", isDirectory: true)))
+        func texts(_ working: Int, _ bundle: Bundle) -> [String]? {
+            L10n.$bundle.withValue(bundle) { QuitAlert.texts(working: working).map { [$0.title, $0.message] } }
+        }
+        #expect(texts(0, english) == nil)
+        #expect(texts(0, german) == nil)
+        #expect(texts(1, english) == [
+            "1 session is still working",
+            "Quitting stops the current turn of 1 session.\n\n"
+                + "Every session comes back at the next start; a stopped turn does not continue by itself.",
+        ])
+        #expect(texts(2, english) == [
+            "2 sessions are still working",
+            "Quitting stops the current turn of 2 sessions.\n\n"
+                + "Every session comes back at the next start; a stopped turn does not continue by itself.",
+        ])
+        #expect(texts(1, german) == [
+            "1 Sitzung arbeitet noch",
+            "Beenden bricht die laufende Antwort von 1 Sitzung ab.\n\n"
+                + "Alle Sitzungen kommen beim n\u{00E4}chsten Start zur\u{00FC}ck; eine abgebrochene Antwort wird nicht "
+                + "von selbst fortgesetzt.",
+        ])
+        #expect(texts(2, german) == [
+            "2 Sitzungen arbeiten noch",
+            "Beenden bricht die laufende Antwort von 2 Sitzungen ab.\n\n"
+                + "Alle Sitzungen kommen beim n\u{00E4}chsten Start zur\u{00FC}ck; eine abgebrochene Antwort wird nicht "
+                + "von selbst fortgesetzt.",
+        ])
     }
 }

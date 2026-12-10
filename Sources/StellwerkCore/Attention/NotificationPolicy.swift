@@ -47,7 +47,7 @@ public enum NotificationPolicy {
         switch to {
         case .waiting:
             return .waiting
-        case .done where (from == .running || from == .waiting) && change.processRunning:
+        case .done where (from == .running || from == .waiting) && change.processRunning && !change.endsSubagentWait:
             return .done
         case .error where change.endedBy == nil || change.endedBy == .process:
             return .error

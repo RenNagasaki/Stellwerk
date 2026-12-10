@@ -445,3 +445,43 @@ file. Probe 1: one prompt with an Agent call. Probe 2: an Agent call whose subag
 Consequence: the header token figure is the sum of all assistant usages (each `message.id` once) of the main
 transcript and its `subagents/agent-*.jsonl` files; the cost stays the status line value. Nested subagents were
 not probed.
+
+## Subagents (T0, 2026-12-10)
+
+Claude Code 2.1.341, macOS 27.2. A pty-driven interactive run with a `--settings` file that logged every hook
+payload (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`,
+`Notification`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStart`, `SubagentStop`, all with an empty matcher);
+`claude agents --json` sampled every 0.5 s. Prompt: launch one background `general-purpose` subagent that runs
+`sleep 30`, reply "started" without waiting. A second run sent `/clear` 12 s after the prompt. A third run killed the
+PTY parent with SIGKILL.
+
+| Question | Result | Evidence |
+|---|---|---|
+| Order around a background subagent | `PreToolUse Agent`, `SubagentStart` (`agent_id`, `agent_type` "general-purpose"), `PostToolUse Agent`, then the main `Stop` 0.7 s later while the subagent runs on. | event log, run 1 |
+| Tool hooks inside a subagent | Carry `agent_id` and `agent_type` (`PreToolUse`/`PostToolUse` `Bash`, `ToolSearch`, `Monitor`, `SubagentHandback`). Without them a background subagent's tool hook after the main `Stop` is indistinguishable from a main turn. | event log, run 1 |
+| `SubagentStop` | Fires when the subagent's own turn ends, also when it only waits on its own background shell/monitor; it gets a new `SubagentStart` with the same `agent_id` when that monitor fires (18 s stop, 42 s start again, 44 s final stop). | event log, run 1 |
+| Internal agents | `SubagentStop` with `agent_type` "" and no `SubagentStart`, about 1 s after each main `Stop`. | event log, runs 1 and 2 |
+| `background_tasks` | `Stop` and `SubagentStop` carry `background_tasks`: `[{id, type: subagent / shell / monitor, status: running, description, agent_type?, command?}]`, the tasks still running at that moment. The final `Stop` after everything ended had `[]`. Not present on other events. | event log, run 1 |
+| Task notifications | A finished background task re-enters the main session as a `UserPromptSubmit` whose `prompt` is a `<task-notification>` or `<agent-message ...>` text (no typed input), followed by a normal turn and `Stop`. | event log, run 1 |
+| `claude agents --json` meanwhile | `busy` from the prompt until every background task had ended (7.8 s to 46.7 s), also between the main `Stop` and the end of the subagent and while only the subagent's shell and monitor ran; then `idle`. | probe samples, run 1 |
+| Esc with a background subagent | Not measured. Stellwerk relies on the next `Stop`/`SubagentStop` task list, `SessionEnd` and an `idle` probe after the last hook to clear it. | - |
+| `/clear` with a background subagent | Not reproduced: the subagent finished in 4 s before the `/clear`. `/clear` gave `SessionEnd` `clear` and `SessionStart` `clear` as before. | event log, run 2 |
+| PTY parent killed (SIGKILL) | The `claude` child (session leader of the PTY) was gone within 4 s: it does not outlive a crashed parent. | `ps`, run 3 |
+
+Consequence for Stellwerk: a session is working while its status is `running`, while the last `background_tasks` of
+`Stop`/`SubagentStop` lists a running `subagent` (a `SubagentStart` adds one until the next list), or while the
+probe reports `busy`. Subagent tool hooks (`agent_id` set) must not turn a `done` session into `running`; their
+permission requests still wait. `SessionEnd`, `SessionStart` `clear`/`resume` and the process exit clear the running
+subagents; an `idle` probe result after the last hook clears them too.
+
+Recorded payloads (paths anonymized, `scratchpad_dir`, `prompt_id` and `effort` left out; the last `Stop`'s
+`last_assistant_message` was German prose and is replaced by a short English text):
+
+```json
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","prompt_id":"b07b7100-d3a9-4375-acdc-06d920ec9114","agent_id":"a6445490118c0b50a","agent_type":"general-purpose","hook_event_name":"SubagentStart"}
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","permission_mode":"auto","agent_id":"a655479dc09df01b7","agent_type":"","hook_event_name":"SubagentStop","stop_hook_active":false,"agent_transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396/subagents/agent-a655479dc09df01b7.jsonl","last_assistant_message":"is it finished yet?","background_tasks":[{"id":"a6445490118c0b50a","type":"subagent","status":"running","description":"Sleep 30 then finish","agent_type":"general-purpose"}],"session_crons":[]}
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","permission_mode":"auto","agent_id":"a6445490118c0b50a","agent_type":"general-purpose","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"sleep 30","description":"Wait 30 seconds in background","run_in_background":true},"tool_use_id":"toolu_012FnSu5TFkd11AvxvF7XCr9"}
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","permission_mode":"auto","agent_id":"a6445490118c0b50a","agent_type":"general-purpose","hook_event_name":"SubagentStop","stop_hook_active":false,"agent_transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396/subagents/agent-a6445490118c0b50a.jsonl","last_assistant_message":"Waiting for the background sleep to finish.","background_tasks":[{"id":"a6445490118c0b50a","type":"subagent","status":"running","description":"Sleep 30 then finish","agent_type":"general-purpose"},{"id":"bwc2oywbg","type":"shell","status":"running","description":"Wait 30 seconds in background","command":"sleep 30"},{"id":"b4uj7rruf","type":"monitor","status":"running","description":"wait for background sleep 30 to exit","command":"until ! pgrep -qf \"^sleep 30$\"; do sleep 1; done; echo \"sleep 30 finished\""}],"session_crons":[]}
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","permission_mode":"auto","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"started","background_tasks":[{"id":"a6445490118c0b50a","type":"subagent","status":"running","description":"Sleep 30 then finish","agent_type":"general-purpose"}],"session_crons":[]}
+{"session_id":"1ba30e8d-2fe8-471f-ad11-6594c1ce6396","transcript_path":"/Users/me/.claude/projects/-tmp-probe/1ba30e8d-2fe8-471f-ad11-6594c1ce6396.jsonl","cwd":"/tmp/probe","permission_mode":"auto","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"The subagent finished.","background_tasks":[],"session_crons":[]}
+```

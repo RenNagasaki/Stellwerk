@@ -175,10 +175,12 @@ private struct SplitPane: View {
                     }
                 }
                 SessionNoticeBars(model: model, token: token)
-                if session.terminalView != nil, let problem = session.launchProblem {
+                if session.terminalView != nil || session.isDormant, let problem = session.launchProblem {
                     NoticeBar(text: problem.text)
                 }
-                if let terminalView = session.terminalView {
+                if case let .dormant(placeholder) = TerminalArea.of(session, in: model) {
+                    DormantPlaceholderView(model: model, token: token, placeholder: placeholder)
+                } else if let terminalView = session.terminalView {
                     let summary = model.summary(of: session)
                     let background = model.terminalBackground(for: token)
                     TerminalHost(

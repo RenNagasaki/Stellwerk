@@ -11,6 +11,8 @@ public struct SessionStatusChange: Equatable, Sendable {
     public let endedBy: EndCause?
     public let turnStartedAt: Date?
     public let at: Date
+    /// The status went back to what it was before a subagent's dialog, which is no new end of a turn.
+    public let endsSubagentWait: Bool
 
     public init(
         token: String,
@@ -19,7 +21,8 @@ public struct SessionStatusChange: Equatable, Sendable {
         processRunning: Bool,
         endedBy: EndCause?,
         turnStartedAt: Date?,
-        at: Date
+        at: Date,
+        endsSubagentWait: Bool = false
     ) {
         self.token = token
         self.from = from
@@ -28,5 +31,6 @@ public struct SessionStatusChange: Equatable, Sendable {
         self.endedBy = endedBy
         self.turnStartedAt = turnStartedAt
         self.at = at
+        self.endsSubagentWait = endsSubagentWait
     }
 }

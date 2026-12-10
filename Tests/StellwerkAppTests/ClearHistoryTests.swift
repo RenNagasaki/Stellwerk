@@ -39,14 +39,14 @@ struct ClearHistoryTests {
             #expect(record.name == "Fix login")
             #expect(record.folder == ProjectPath.standardize(try h.folder("a").path))
             #expect(h.model.isLive(a))
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [false])
 
             h.clock.advance(by: 5)
             h.route(a, .userPromptSubmit)
             h.setTitle(a, "\u{2733} Write docs")
             h.route(a, .stop(lastAssistantMessage: "Docs written."))
             #expect(h.model.history.first?.name == "Fix login")
-            let current = try #require(h.model.archive.archive.currentRun.first)
+            let current = try #require(try await h.savedOpenRows().first?.record)
             #expect(current.id == a)
             #expect(current.resumeSessionID == "after-clear")
             #expect(current.startedAt == clearedAt)
@@ -158,7 +158,7 @@ struct ClearHistoryTests {
             #expect(record.lastActivity == nil)
             #expect(record.startedAt == resumedAt)
             #expect(record.endedAt == resumedAt.addingTimeInterval(60))
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [false])
         }
     }
 
@@ -190,13 +190,13 @@ struct ClearHistoryTests {
         try await withHarness(live: true) { h in
             let (a, pid) = try await h.startPrompted("a")
             h.clear(a, newID: "after-clear")
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [false])
             kill(pid, SIGKILL)
             try await h.waitEnded(a)
             h.model.resume(a)
             try await h.waitStarts("a", count: 2)
             try await h.waitSessionStart(a)
-            #expect(h.model.archive.archive.currentRun == [])
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [false])
             h.model.close(a)
             #expect(h.model.history.map(\.resumeSessionID) == [a])
         }
@@ -211,8 +211,9 @@ struct ClearHistoryTests {
             h.route(a, .sessionEnd(reason: "resume"))
             h.route(a, .sessionStart(source: "resume"), sessionID: a)
             #expect(h.model.history == [])
-            let current = try #require(h.model.archive.archive.currentRun.first)
-            #expect(current.resumeSessionID == a)
+            let current = try #require(try await h.savedOpenRows().first)
+            #expect(current.isPrompted)
+            #expect(current.record.resumeSessionID == a)
 
             h.model.close(a)
             #expect(h.model.history.map(\.resumeSessionID) == [a])
@@ -227,7 +228,8 @@ struct ClearHistoryTests {
             let a = try await h.newSession("a")
             try await h.waitStarts("a", count: 1)
             h.clock.advance(by: 30)
-            #expect(h.model.archive.archive.currentRun.map(\.id) == [a])
+            #expect(try await h.savedOpenRows().map(\.record.id) == [a])
+            #expect(try await h.savedOpenRows().map(\.isPrompted) == [true])
             h.model.close(a)
             #expect(h.model.history.count == 1)
             #expect(h.model.history.first?.id == a)

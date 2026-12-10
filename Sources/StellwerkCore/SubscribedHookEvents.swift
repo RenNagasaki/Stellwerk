@@ -14,11 +14,14 @@ public enum SubscribedHookEvents {
         "SessionEnd",
         "PreCompact",
         "PostCompact",
+        "SubagentStart",
+        "SubagentStop",
     ]
 
     /// Events whose hook configuration takes a matcher; an empty matcher matches everything.
     public static let withMatcher: Set<String> = [
         "SessionStart", "PreToolUse", "PermissionRequest", "PostToolUse", "PostToolUseFailure",
         "Notification", "StopFailure", "SessionEnd", "PreCompact", "PostCompact",
+        "SubagentStart", "SubagentStop",
     ]
 }

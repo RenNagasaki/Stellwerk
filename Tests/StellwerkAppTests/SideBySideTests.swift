@@ -188,7 +188,7 @@ struct SideBySideTests {
         }
     }
 
-    @Test("restart restores groups, layouts, arrangement, sort, grouping and both sidebars; not the temporary layout")
+    @Test("restart restores groups, layouts, arrangement, sort, grouping, both sidebars and the temporary layout")
     func restartRoundTrip() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("stw-store-" + String(UUID().uuidString.prefix(8)))
@@ -219,9 +219,12 @@ struct SideBySideTests {
 
             restarted.showSideBySide(.group(shop))
             #expect(restarted.split.choice == .temporary)
+            let temporary = try #require(restarted.split.temporaryLayout)
+            try await h.savedView()
             let again = try await h.restart()
-            #expect(again.split.choice == .saved(layoutID))
-            #expect(again.split.temporaryLayout == nil)
+            #expect(again.split.choice == .temporary)
+            #expect(again.split.temporaryLayout == temporary)
+            #expect(again.workspace.state.activeLayoutID == layoutID)
         }
     }
 

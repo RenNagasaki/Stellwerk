@@ -19,7 +19,9 @@ struct TabsView: View {
             }
             SessionNoticeBars(model: model, token: session.token)
             TabBar(model: model, bucket: model.bucket(of: session.token), selected: session.token)
-            if let terminalView = session.terminalView {
+            if case let .dormant(placeholder) = TerminalArea.of(session, in: model) {
+                DormantPlaceholderView(model: model, token: session.token, placeholder: placeholder)
+            } else if let terminalView = session.terminalView {
                 let summary = model.summary(of: session)
                 let background = model.terminalBackground(for: session.token)
                 TerminalHost(
@@ -56,7 +58,7 @@ private struct SessionHeader: View {
                     Text(summary.name)
                         .font(.system(size: 17, weight: .semibold))
                         .lineLimit(1)
-                    if session.terminalView != nil {
+                    if session.showsStatusBadge {
                         StatusBadge(presentation: StatusPresentation(summary: summary, now: now, timeZone: model.zone))
                             .layoutPriority(1)
                     }

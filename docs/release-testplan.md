@@ -82,9 +82,9 @@ The final release build with the public source URL has not been made yet.
 
 | Check | Status |
 |---|---|
-| Restore open sessions after a restart | ran/ok (sessions resumed with `--resume`) |
+| Restore open sessions after a restart | superseded by "Automatic restore (M7)" |
 | History: closed session listed with its last line, Resume continues the conversation | not run (ok 2026-12-07) |
-| Restore offer after a force quit; Select... and Discard | not run (ok 2026-12-07) |
+| Restore offer for leftovers (a session id running outside Stellwerk at start); Select... and Discard | not run |
 | `/clear` after a prompt: the history shows the earlier conversation at once, Resume opens it in a new row | not run |
 | `/clear`: the row shows the folder name at once, the next prompt's title names it | not run |
 | An idle session reads "done", after `/exit` or Stop "ended" (own dot and colour) | not run |
@@ -137,3 +137,16 @@ The final release build with the public source URL has not been made yet.
 | A sidebar row of another group dropped on a tab joins that group at the tab's place; a project session dropped on an Independent tab stays where it is | not run |
 | VoiceOver on a tab offers Move tab left / right; both stop at the edges | not run |
 | In side by side, a pane header dragged onto another pane moves the column there (left half: before, right half: after); dropped on a sidebar group it moves the session; a click on the header still selects the pane | not run |
+
+## Automatic restore (M7)
+
+| Check | Status |
+|---|---|
+| Quit with a working, an idle, a paused, an ended and a never-prompted session in two groups, side by side with an added and a closed column: the next start shows the same rows, order, groups, names, columns, page and selection without the history screen; working and idle continue (`--resume`), the never-prompted one starts fresh, paused and ended show the placeholder | not run |
+| The same after a force quit (Activity Monitor) instead of Cmd+Q | not run |
+| Resume on a restored paused row continues its conversation; Restart on a restored ended unprompted row starts a new one; Changes view still compares with the old baseline | not run |
+| A session interrupted by the usage limit, app force quit (crash) and started again: the row shows the limit with its reset; Continue now (or auto resume after the reset) continues the turn | not run |
+| Quit during the first second after start (before the rows appear): the next start still restores every row | not run |
+| Quit with only idle, waiting, paused or ended sessions: no dialog; with one running turn: the dialog names 1 and says the sessions come back | not run |
+| A session whose main turn ended while a background subagent still runs counts as working in the quit dialog until the subagent ends; its row stays "done" meanwhile | not run |
+| A restored session whose independent folder was deleted meanwhile is in the history, not in the sidebar | not run |
