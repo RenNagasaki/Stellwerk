@@ -24,6 +24,8 @@ Ticked only when the run on the final release build covered the section (status 
 
 2026-12-07, notarized test builds 0.1.0 (1) and 0.1.1 (2), macOS 27.2.1, Claude Code 2.1.339, git 2.55.0.
 The final release build with the public source URL has not been made yet.
+2026-12-10/11, ad hoc signed release build 0.1.0 (3) of 57bdcda: M5 history, M7 design view, tab drag and automatic
+restore checks (not yet the Developer ID, Gatekeeper and distribution checks).
 
 ## Distribution and system integration
 
@@ -84,11 +86,11 @@ The final release build with the public source URL has not been made yet.
 |---|---|
 | Restore open sessions after a restart | superseded by "Automatic restore (M7)" |
 | History: closed session listed with its last line, Resume continues the conversation | not run (ok 2026-12-07) |
-| Restore offer for leftovers (a session id running outside Stellwerk at start); Select... and Discard | not run |
-| `/clear` after a prompt: the history shows the earlier conversation at once, Resume opens it in a new row | not run |
-| `/clear`: the row shows the folder name at once, the next prompt's title names it | not run |
-| An idle session reads "done", after `/exit` or Stop "ended" (own dot and colour) | not run |
-| History rows in the sidebar: ended sessions below the open ones in their group/project, click shows the detail with Resume and Start New, double click resumes; Settings > Sidebar switch off hides them, period picker disabled while off, Save applies at once | not run |
+| Restore offer for leftovers (a session id running outside Stellwerk at start); Select... and Discard | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| `/clear` after a prompt: the history shows the earlier conversation at once, Resume opens it in a new row | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| `/clear`: the row shows the folder name at once, the next prompt's title names it | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| An idle session reads "done", after `/exit` or Stop "ended" (own dot and colour) | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| History rows in the sidebar: ended sessions below the open ones in their group/project, click shows the detail with Resume and Start New, double click resumes; Settings > Sidebar switch off hides them, period picker disabled while off, Save applies at once | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | Changes view: header totals, Cmd+D, since session start and since last commit | not run (ok 2026-12-07) |
 | Same-folder warning with two sessions; create own worktree | not run (ok 2026-12-07) |
 
@@ -104,17 +106,17 @@ The final release build with the public source URL has not been made yet.
 
 | Check | Status |
 |---|---|
-| Public artifact shows signed out; private artifact after e-mail code sign-in inside the view | not run |
-| Sign-in kept after quitting and starting the app again | not run |
-| Settings > Remove design view sign-in data (also without opening a design first in this run): windows close, next open is signed out, no crash | not run |
-| Link entry: a valid link writes `.claude/design.json` and shows the design; an invalid link writes nothing; an existing file is never overwritten | not run |
-| After linking, `git status` of the project does not list `.claude/design.json` | not run |
-| Links to other sites (and Google, Apple, SSO sign-in) open in the default browser | not run |
-| Tab mode on: tab bar shows Sessions plus one tab per design; a tab dragged out stays its own window; Show Design selects it wherever it is | not run |
-| Tab mode keys: Ctrl+Tab in the Sessions tab switches sessions, in a design tab Window > Show Next/Previous Tab (expected Ctrl+Tab / Ctrl+Shift+Tab); Show All Tabs (expected Cmd+Shift+\\), Move Tab to New Window, Merge All Windows (record the shortcuts AppKit shows); Cmd+Shift+[ / ] do nothing while a design is key; Cmd+Shift+D from the Sessions tab selects the design tab | not run |
-| A session turning waiting while a design tab is in front (or a design window covers the main window) notifies | not run |
-| System setting "Prefer tabs: Always" with Stellwerk's setting off: a design still opens as its own window | not run |
-| Closing the main window with a design window open asks, then quits; design windows are not restored on the next start | not run |
+| Public artifact shows signed out; private artifact after e-mail code sign-in inside the view | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Sign-in kept after quitting and starting the app again | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Settings > Remove design view sign-in data (also without opening a design first in this run): windows close, next open is signed out, no crash | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Link entry: a valid link writes `.claude/design.json` and shows the design; an invalid link writes nothing; an existing file is never overwritten | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| After linking, `git status` of the project does not list `.claude/design.json` | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Links to other sites (and Google, Apple, SSO sign-in) open in the default browser | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Tab mode on: tab bar shows Sessions plus one tab per design; a tab dragged out stays its own window; Show Design selects it wherever it is | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Tab mode keys: Ctrl+Tab in the Sessions tab switches sessions, in a design tab Window > Show Next/Previous Tab (expected Ctrl+Tab / Ctrl+Shift+Tab); Show All Tabs (expected Cmd+Shift+\\), Move Tab to New Window, Merge All Windows (record the shortcuts AppKit shows); Cmd+Shift+[ / ] do nothing while a design is key; Cmd+Shift+D from the Sessions tab selects the design tab | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A session turning waiting while a design tab is in front (or a design window covers the main window) notifies | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| System setting "Prefer tabs: Always" with Stellwerk's setting off: a design still opens as its own window | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Closing the main window with a design window open asks, then quits; design windows are not restored on the next start | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | Developer ID signed bundle under the hardened runtime: design view loads, sign-in works | not run |
 
 ## Terminal drop and first click (M7)
@@ -132,21 +134,23 @@ The final release build with the public source URL has not been made yet.
 
 | Check | Status |
 |---|---|
-| A tab dragged onto another tab of the bar takes its place (from the left: after it, from the right: before it); the sidebar shows the new order | not run |
-| A tab dropped on the empty area behind the last tab becomes the last tab | not run |
-| A sidebar row of another group dropped on a tab joins that group at the tab's place; a project session dropped on an Independent tab stays where it is | not run |
+| A tab dragged onto another tab of the bar takes its place (from the left: after it, from the right: before it); the sidebar shows the new order | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A tab dropped on the empty area behind the last tab becomes the last tab | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A sidebar row of another group dropped on a tab joins that group at the tab's place; a project session dropped on an Independent tab stays where it is | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | VoiceOver on a tab offers Move tab left / right; both stop at the edges | not run |
-| In side by side, a pane header dragged onto another pane moves the column there (left half: before, right half: after); dropped on a sidebar group it moves the session; a click on the header still selects the pane | not run |
+| In side by side, a pane header dragged onto another pane moves the column there (left half: before, right half: after); dropped on a sidebar group it moves the session; a click on the header still selects the pane | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 
 ## Automatic restore (M7)
 
 | Check | Status |
 |---|---|
-| Quit with a working, an idle, a paused, an ended and a never-prompted session in two groups, side by side with an added and a closed column: the next start shows the same rows, order, groups, names, columns, page and selection without the history screen; working and idle continue (`--resume`), the never-prompted one starts fresh, paused and ended show the placeholder | not run |
-| The same after a force quit (Activity Monitor) instead of Cmd+Q | not run |
-| Resume on a restored paused row continues its conversation; Restart on a restored ended unprompted row starts a new one; Changes view still compares with the old baseline | not run |
-| A session interrupted by the usage limit, app force quit (crash) and started again: the row shows the limit with its reset; Continue now (or auto resume after the reset) continues the turn | not run |
-| Quit during the first second after start (before the rows appear): the next start still restores every row | not run |
-| Quit with only idle, waiting, paused or ended sessions: no dialog; with one running turn: the dialog names 1 and says the sessions come back | not run |
-| A session whose main turn ended while a background subagent still runs counts as working in the quit dialog until the subagent ends; its row stays "done" meanwhile | not run |
-| A restored session whose independent folder was deleted meanwhile is in the history, not in the sidebar | not run |
+| First start over a version 1 `sessions.json` written by an older build: its last run is offered once for restore, the history is kept, the file is then written as version 2 | ok 2026-12-10 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| An older build (M5 or later) started over the version 2 file shows an empty history and leaves the file unchanged | not run (version guard in `SessionArchiveStore.load` since M5) |
+| Quit with a working, an idle, a paused, an ended and a never-prompted session in two groups, side by side with an added and a closed column: the next start shows the same rows, order, groups, names, columns, page and selection without the history screen; working and idle continue (`--resume`), the never-prompted one starts fresh, paused and ended show the placeholder | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| The same after a force quit (Activity Monitor) instead of Cmd+Q | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Resume on a restored paused row continues its conversation; Restart on a restored ended unprompted row starts a new one; Changes view still compares with the old baseline | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A session interrupted by the usage limit, app force quit (crash) and started again: the row shows the limit with its reset; Continue now (or auto resume after the reset) continues the turn | not checkable (no usage limit hit, 2026-12-11) |
+| Quit during the first second after start (before the rows appear): the next start still restores every row | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| Quit with only idle, waiting, paused or ended sessions: no dialog; with one running turn: the dialog names 1 and says the sessions come back | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A session whose main turn ended while a background subagent still runs counts as working in the quit dialog until the subagent ends; its row stays "done" meanwhile | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+| A restored session whose independent folder was deleted meanwhile is in the history, not in the sidebar | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
