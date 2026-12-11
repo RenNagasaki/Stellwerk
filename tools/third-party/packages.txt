@@ -1,0 +1,6 @@
+# Every pin in Package.resolved is classified here; tools/make-app.sh fails on an unclassified pin.
+# Format: <identity> <linked|unlinked> <reason>
+swiftterm linked SwiftTerm library, statically linked into Stellwerk (not into stellwerk-bridge)
+swift-png unlinked SwiftTerm links PNG and LZ77 only on linux, windows, wasi and android
+h unlinked dependency of swift-png only
+swift-argument-parser unlinked used only by SwiftTerm's termcast executable

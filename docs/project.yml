@@ -1,0 +1,9 @@
+# Project portal: profile of this project (schema: projekt-portal/README.md)
+name: Stellwerk
+description: Native macOS app to start, watch and group many Claude Code CLI sessions
+status: aktiv            # aktiv | pausiert | fertig | archiviert
+roadmap: docs/ROADMAP.md # milestones = sections "## <ID>: <title>", progress = checkboxes in them
+docs: docs
+milestones:
+  M0:
+    start: 2026-12-05

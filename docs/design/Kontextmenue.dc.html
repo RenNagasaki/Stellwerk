@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kontextmenüs für Session und Gruppe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1115}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.menu{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:6px;background:#1D222B;border:1px solid #3A4250;border-radius:10px}
+.it{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:6px;background:none;text-align:left;font-size:13px;color:#E6E8EC}
+.it:hover{background:#2A303B}
+.k{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:#A7AFBC}
+.sep{height:1px;margin:4px 6px;background:#3A4250}
+.cap{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#C5CBD6}
+</style>
+</helmet>
+<div style="width: 660px; height: 640px; box-sizing: border-box; padding: 24px; display: flex; gap: 24px; align-items: flex-start; background: #0F1115; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<div style="flex: 1; min-width: 0">
+<h1 class="cap">Rechtsklick auf Session</h1>
+<div class="menu" role="menu" aria-label="Session">
+<button class="it" role="menuitem">Umbenennen<span class="k">F2</span></button>
+<button class="it" role="menuitem">In Gruppe verschieben<span class="k">›</span></button>
+<button class="it" role="menuitem">Als Spalte daneben öffnen</button>
+<button class="it" role="menuitem">Änderungen ansehen<span class="k">⌘D</span></button>
+<button class="it" role="menuitem">Modus ändern<span class="k">›</span></button>
+<button class="it" role="menuitem">In eigenen Worktree verschieben</button>
+<div class="sep"></div>
+<button class="it" role="menuitem">Pausieren</button>
+<button class="it" role="menuitem">Neu starten</button>
+<button class="it" role="menuitem" style="color: #FF8A80">Stoppen</button>
+<div class="sep"></div>
+<button class="it" role="menuitem">Schließen<span class="k">bleibt im Verlauf</span></button>
+</div>
+</div>
+
+<div style="flex: 1; min-width: 0">
+<h1 class="cap">Rechtsklick auf Gruppe</h1>
+<div class="menu" role="menu" aria-label="Gruppe">
+<button class="it" role="menuitem">Umbenennen<span class="k">F2</span></button>
+<button class="it" role="menuitem">Farbe<span class="k">›</span></button>
+<button class="it" role="menuitem">Nach oben<span class="k">⌥↑</span></button>
+<button class="it" role="menuitem">Nach unten<span class="k">⌥↓</span></button>
+<button class="it" role="menuitem">Alle nebeneinander öffnen</button>
+<div class="sep"></div>
+<button class="it" role="menuitem">Alle pausieren</button>
+<button class="it" role="menuitem">Alle fortsetzen</button>
+<button class="it" role="menuitem" style="color: #FF8A80">Alle stoppen</button>
+<div class="sep"></div>
+<button class="it" role="menuitem">Gruppe auflösen<span class="k">Sessions bleiben</span></button>
+</div>
+<p style="margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: #9AA3B2">Sessions lassen sich auch per Ziehen zwischen Gruppen verschieben. Aus Ordnern erkannte Gruppen kann man umbenennen, aber nicht auflösen.</p>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":660,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

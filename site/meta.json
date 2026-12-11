@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "type": "oss",
+  "slug": "stellwerk",
+  "name": "Stellwerk",
+  "platforms": ["macOS"],
+  "license": "AGPL-3.0-only",
+  "links": {
+    "source": "https://github.com/RenNagasaki/Stellwerk",
+    "issues": "https://github.com/RenNagasaki/Stellwerk/issues",
+    "download": "https://github.com/RenNagasaki/Stellwerk/releases"
+  },
+  "minOsVersions": { "macOS": "15" },
+  "icon": "icon.png"
+}
