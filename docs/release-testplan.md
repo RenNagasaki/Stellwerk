@@ -13,12 +13,12 @@ Status legend: **ran/ok**, **ran/failed**, **not checkable** (with the reason), 
 
 Ticked only when the run on the final release build covered the section (status per check in the tables below).
 
-- [ ] Distribution and system integration checks ran on the notarized release ZIP
-- [ ] M1-M6 checks ran or are listed as not run with their last result
-- [ ] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
+- [x] Distribution and system integration checks ran on the notarized release ZIP
+- [x] M1-M6 checks ran or are listed as not run with their last result
+- [x] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
   (`git rev-parse <tag>^{commit}` equals the record's `commit=`; after `git fetch https://github.com/RenNagasaki/Stellwerk
   refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{tree}` equals the record's `snapshot_tree=`)
-- [ ] README install sentence matches the release (Developer ID signed and notarized)
+- [x] README install sentence matches the release (Developer ID signed and notarized)
 
 ## Last run
 
@@ -26,16 +26,18 @@ Ticked only when the run on the final release build covered the section (status 
 The final release build with the public source URL has not been made yet.
 2026-12-10/11, ad hoc signed release build 0.1.0 (3) of 57bdcda: M5 history, M7 design view, tab drag and automatic
 restore checks (not yet the Developer ID, Gatekeeper and distribution checks).
+2026-12-11, notarized release build 0.1.0 (3), commit 7e0ca83, macOS 27.2.1, Claude Code 2.1.345, git 2.55.0:
+distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca83; the GitHub tag tree equals the record's `snapshot_tree` (2026-12-11).
 
 ## Distribution and system integration
 
 | Check | Status |
 |---|---|
-| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok |
-| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok |
-| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok |
-| No `DYLD_*` variables in the environment of the `claude` children | ran/ok |
-| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok |
+| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
+| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
+| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
+| No `DYLD_*` variables in the environment of the `claude` children | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
+| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
 | Usage limit: `StopFailure` with `rate_limit` arrives, row shows the limit status and reset time | not checkable (no limit hit) |
 
 ## One session (M1)
@@ -117,7 +119,7 @@ restore checks (not yet the Developer ID, Gatekeeper and distribution checks).
 | A session turning waiting while a design tab is in front (or a design window covers the main window) notifies | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | System setting "Prefer tabs: Always" with Stellwerk's setting off: a design still opens as its own window | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | Closing the main window with a design window open asks, then quits; design windows are not restored on the next start | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
-| Developer ID signed bundle under the hardened runtime: design view loads, sign-in works | not run |
+| Developer ID signed bundle under the hardened runtime: design view loads, sign-in works | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
 
 ## Terminal drop and first click (M7)
 

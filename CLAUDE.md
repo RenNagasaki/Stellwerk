@@ -38,6 +38,7 @@ As of: 2026-12-09
   record of commit and tree hash; `--notarize` uploads with the keychain profile named by `STELLWERK_NOTARY_PROFILE`
   (only after the developer's explicit OK), staples and checks with `spctl`. Refuses a dirty tree and the
   `SOURCE_URL` placeholder in `tools/third-party/header.md` unless `--test-build`. Never read or print credentials.
+  In Claude Code's `!` shell `codesign --timestamp` fails with "Input/output error"; run it from the agent shell or a terminal.
 - CI (`.gitlab-ci.yml`, GitLab is origin): `gitleaks`, `privacy-gate` (tree mode) and `mirror:github` on `main` and
   tags, then `site-check` for `site/`. No build or test job (Linux runners, Swift needs macOS), so no `ci-verify` marker.
   The mirror is a snapshot (`tools/ci/github-snapshot.sh`): one parentless commit to GitHub `main` (forced, only while

@@ -55,7 +55,7 @@
 - [x] Sidebar: "Ended" apart from "Done", history as ended rows in groups and projects (setting, default on), row name follows the new conversation after `/clear`
 - [x] Terminal accepts dropped files as shell-escaped paths (like Terminal.app); setting "Accept first click" (default on) so one click on an inactive Stellwerk window activates and acts
 - [x] Restore the last workspace on every start without asking (open sessions in order, paused and ended rows, side-by-side columns, selection); quit asks only while sessions work
-- [ ] Signed and notarized build
+- [x] Signed and notarized build
 
 ## Backlog
 - [ ] Keep a prompted conversation left by an in-terminal `/resume` (`SessionEnd` `reason=resume`) in the history, like `/clear`
