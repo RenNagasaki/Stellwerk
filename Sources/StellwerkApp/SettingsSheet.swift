@@ -301,6 +301,7 @@ struct SettingsSheet: View {
             Toggle(L10n.string("settings.notifySound"), isOn: $draft.notifications.sound)
             Toggle(L10n.string("settings.notifyAutoResume"), isOn: $draft.notifications.autoResume)
             SettingsHint(text: L10n.string("settings.notificationsHint"))
+            waitingPulseControls
             if model.notificationAuthorization == .denied {
                 HStack(spacing: 8) {
                     SettingsHint(text: L10n.string("settings.notificationsDenied"), color: Theme.waiting)
@@ -310,6 +311,77 @@ struct SettingsSheet: View {
             }
         }
         .toggleStyle(.switch)
+    }
+
+    private var waitingPulseControls: some View {
+        let pulse = draft.waitingPulse
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.string("settings.waitingPulse"))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.labelText)
+                .padding(.top, 6)
+            HStack(spacing: 12) {
+                Text(L10n.string("settings.waitingPulseMode"))
+                SegmentedControl(
+                    options: WaitingPulseMode.allCases,
+                    selection: pulse.mode,
+                    label: Self.pulseModeLabel,
+                    onSelect: { draft.waitingPulse.mode = $0 },
+                    accessibilityLabel: L10n.string("settings.waitingPulseMode")
+                )
+                .frame(width: 300)
+            }
+            HStack(spacing: 12) {
+                Text(L10n.string("settings.waitingPulseInterval"))
+                SegmentedControl(
+                    options: WaitingPulseInterval.allCases,
+                    selection: pulse.interval,
+                    label: Self.pulseIntervalLabel,
+                    onSelect: { draft.waitingPulse.interval = $0 },
+                    accessibilityLabel: L10n.string("settings.waitingPulseInterval")
+                )
+                .frame(width: 300)
+            }
+            .disabled(pulse.mode != .repeating)
+            .opacity(pulse.mode == .repeating ? 1 : 0.5)
+            HStack(spacing: 12) {
+                Text(L10n.string("settings.waitingPulseAfterSelection"))
+                SegmentedControl(
+                    options: WaitingPulseAfterSelection.allCases,
+                    selection: pulse.afterSelection,
+                    label: Self.pulseAfterSelectionLabel,
+                    onSelect: { draft.waitingPulse.afterSelection = $0 },
+                    accessibilityLabel: L10n.string("settings.waitingPulseAfterSelection")
+                )
+                .frame(width: 300)
+            }
+            .disabled(pulse.mode == .off)
+            .opacity(pulse.mode == .off ? 0.5 : 1)
+            SettingsHint(text: L10n.string("settings.waitingPulseHint"))
+        }
+    }
+
+    static func pulseModeLabel(_ mode: WaitingPulseMode) -> String {
+        switch mode {
+        case .off: L10n.string("settings.waitingPulse.off")
+        case .once: L10n.string("settings.waitingPulse.once")
+        case .repeating: L10n.string("settings.waitingPulse.repeating")
+        }
+    }
+
+    static func pulseIntervalLabel(_ interval: WaitingPulseInterval) -> String {
+        switch interval {
+        case .five: L10n.string("settings.waitingPulse.fiveSeconds")
+        case .ten: L10n.string("settings.waitingPulse.tenSeconds")
+        case .thirty: L10n.string("settings.waitingPulse.thirtySeconds")
+        }
+    }
+
+    static func pulseAfterSelectionLabel(_ choice: WaitingPulseAfterSelection) -> String {
+        switch choice {
+        case .acknowledge: L10n.string("settings.waitingPulse.acknowledge")
+        case .pulseAgain: L10n.string("settings.waitingPulse.pulseAgain")
+        }
     }
 
     private var usageSection: some View {

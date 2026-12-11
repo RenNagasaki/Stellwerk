@@ -64,6 +64,7 @@ struct ContrastTests {
         + pairs("notice icon", [("waiting", H.waiting)], on: [("warningBackground", H.warningBackground)], minimum: nonText)
         + pairs("limit meter fill", [("accent", H.accent), ("waiting", H.waiting)],
                 on: [("background", H.background)], minimum: nonText)
+        + pairs("waiting pulse frame (tab bar)", [("waiting", H.waiting)], on: [("sidebar", H.sidebar)], minimum: nonText)
         + pairs("radio ring", [("secondaryText", H.secondaryText)], on: [("surface", H.surface)], minimum: nonText)
         + pairs("radio ring", [("accent", H.accent)], on: [("selectedRow", H.selectedRow)], minimum: nonText)
         + pairs("focus ring", [("accent", H.accent)], on: [("sidebar", H.sidebar), ("selectedRow", H.selectedRow)],
@@ -103,6 +104,8 @@ struct ContrastTests {
               minimum: text)
         + pairs("selected tab status dot", statusColours, on: tintedTerminals, minimum: nonText)
         + pairs("selected tab underline", [("accent", H.accent)], on: tintedTerminals, minimum: nonText)
+        + pairs("waiting pulse frame (pane)", [("waiting", H.waiting)],
+                on: tintedTerminals + [("terminal plain", H.background)], minimum: nonText)
         + claudeCodeColours.filter { ratio($0) >= $0.minimum }.flatMap { colour in
             tintedTerminals.map { name, background in
                 Pair(name: "\(colour.name) on \(name)", foreground: colour.foreground, opacity: colour.opacity,

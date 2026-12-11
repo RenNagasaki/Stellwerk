@@ -112,6 +112,7 @@ public struct AppSettings: Equatable, Sendable {
     public var sidebarHistory: SidebarHistorySettings
     /// One click on an inactive Stellwerk window both activates it and acts.
     public var acceptFirstClick: Bool
+    public var waitingPulse: WaitingPulseSettings
 
     public init(
         mainFolder: String? = nil,
@@ -124,7 +125,8 @@ public struct AppSettings: Equatable, Sendable {
         terminalTint: Double = TerminalTint.defaultStrength,
         designOpening: DesignOpening = .window,
         sidebarHistory: SidebarHistorySettings = SidebarHistorySettings(),
-        acceptFirstClick: Bool = true
+        acceptFirstClick: Bool = true,
+        waitingPulse: WaitingPulseSettings = WaitingPulseSettings()
     ) {
         self.terminalTint = TerminalTint.clamp(terminalTint)
         self.mainFolder = mainFolder
@@ -137,6 +139,7 @@ public struct AppSettings: Equatable, Sendable {
         self.designOpening = designOpening
         self.sidebarHistory = sidebarHistory
         self.acceptFirstClick = acceptFirstClick
+        self.waitingPulse = waitingPulse
     }
 
     /// The folder independent sessions are created in.
@@ -151,7 +154,7 @@ public struct AppSettings: Equatable, Sendable {
 extension AppSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case mainFolder, independentRoot, groupMode, groupNameMode, notifications, showTokens, showCost, terminalTint,
-            designOpening, sidebarHistory, acceptFirstClick
+            designOpening, sidebarHistory, acceptFirstClick, waitingPulse
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,7 +172,9 @@ extension AppSettings: Codable {
             designOpening: c.decodeLenient(DesignOpening.self, forKey: .designOpening, default: .window),
             sidebarHistory: (try? c.decodeIfPresent(SidebarHistorySettings.self, forKey: .sidebarHistory))
                 ?? SidebarHistorySettings(),
-            acceptFirstClick: (try? c.decodeIfPresent(Bool.self, forKey: .acceptFirstClick)) ?? true
+            acceptFirstClick: (try? c.decodeIfPresent(Bool.self, forKey: .acceptFirstClick)) ?? true,
+            waitingPulse: (try? c.decodeIfPresent(WaitingPulseSettings.self, forKey: .waitingPulse))
+                ?? WaitingPulseSettings()
         )
     }
 
@@ -186,6 +191,7 @@ extension AppSettings: Codable {
         try c.encode(designOpening, forKey: .designOpening)
         try c.encode(sidebarHistory, forKey: .sidebarHistory)
         try c.encode(acceptFirstClick, forKey: .acceptFirstClick)
+        try c.encode(waitingPulse, forKey: .waitingPulse)
     }
 
     private static func nonEmpty(_ value: String?) -> String? {

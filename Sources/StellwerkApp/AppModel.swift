@@ -10,9 +10,17 @@ final class AppModel {
     private(set) var loginEnvironment: [String: String]?
     private(set) var sessions: [SessionController] = []
     private(set) var isPickingFolder = false
-    private var sessionSelection: String?
+    private var sessionSelection: String? {
+        didSet { selectionMayHaveChanged() }
+    }
     /// The sidebar history row whose detail the main area shows; while it is set no session counts as selected.
-    private(set) var selectedHistoryID: String?
+    private(set) var selectedHistoryID: String? {
+        didSet { selectionMayHaveChanged() }
+    }
+    /// The `selectedToken` the pulse center last heard of.
+    @ObservationIgnored private var notifiedSelection: String?
+    /// The `selectedToken` setter writes both fields; the state between the writes is no selection.
+    @ObservationIgnored private var writingSelection = false
     /// Refreshed every minute, so the sidebar's history period moves on while nothing else changes.
     private(set) var minuteTick: Date
     private(set) var membership: Membership = [:]
@@ -107,6 +115,8 @@ final class AppModel {
     @ObservationIgnored private(set) var colorPanel: GroupColorPanel!
     /// Set once at the end of `init`; its closures need `self`.
     @ObservationIgnored private(set) var usage: UsageService!
+    /// Set once at the end of `init`; its closures need `self`.
+    @ObservationIgnored private(set) var pulse: WaitingPulseCenter!
     @ObservationIgnored private var probe: ActivityProbeService?
     @ObservationIgnored private var server: BridgeServer?
     @ObservationIgnored private var bridgeFailure: String?
@@ -142,6 +152,7 @@ final class AppModel {
         usageSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         minuteTickSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         restoreSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
+        pulseSleep: @escaping ActivityProbeService.Sleep = ActivityProbeService.taskSleep,
         transcriptFiles: TranscriptFiles = LocalTranscriptFiles(),
         notifier: Notifying = Notifiers.forCurrentProcess(),
         dockBadge: DockBadging = DockBadge(),
@@ -202,6 +213,13 @@ final class AppModel {
             sleep: usageSleep,
             targets: { [weak self] in self?.usageTargets ?? [] }
         )
+        pulse = WaitingPulseCenter(WaitingPulseCenter.Dependencies(
+            clock: clock,
+            sleep: pulseSleep,
+            settings: { [weak self] in self?.workspace.state.settings.waitingPulse ?? WaitingPulseSettings() },
+            waiting: { [weak self] in self?.waitingStarts ?? [:] },
+            selected: { [weak self] in self?.selectedToken }
+        ))
     }
 
     // MARK: Lifecycle
@@ -271,6 +289,7 @@ final class AppModel {
         usage.stop()
         minuteTickTask?.cancel()
         attention.shutdown()
+        pulse.shutdown()
         for session in sessions {
             session.shutdown()
         }
@@ -318,9 +337,31 @@ final class AppModel {
     private(set) var selectedToken: String? {
         get { selectedHistoryID == nil ? sessionSelection : nil }
         set {
+            writingSelection = true
             selectedHistoryID = nil
             sessionSelection = newValue
+            writingSelection = false
+            selectionMayHaveChanged()
         }
+    }
+
+    /// The start of the current wait of every waiting session.
+    var waitingStarts: [String: Date] {
+        var starts: [String: Date] = [:]
+        for session in sessions {
+            guard case .waiting = session.status, let tracker = session.tracker else { continue }
+            starts[session.token] = tracker.waitingSince ?? tracker.statusSince
+        }
+        return starts
+    }
+
+    private func selectionMayHaveChanged() {
+        guard !writingSelection else { return }
+        let current = selectedToken
+        guard current != notifiedSelection else { return }
+        let previous = notifiedSelection
+        notifiedSelection = current
+        pulse?.selectionChanged(from: previous, to: current)
     }
 
     var selectedSession: SessionController? {
@@ -389,6 +430,7 @@ final class AppModel {
         launchIndex = launchIndex.filter { $0.value != token }
         split.removeSession(token, membership: &membership, userNames: &userNames, shown: shown)
         attention.closed(token)
+        pulse.closed(token)
         changes.forget(token)
         usage.forget(token)
         dropConflicts(of: token)
@@ -614,9 +656,13 @@ final class AppModel {
             launchIndex[previous] = nil
             launchIndex[launchToken] = sessionToken
             usage.rescan(sessionToken)
+            pulse.relaunched(sessionToken)
         }
-        if case let .statusChanged(change) = event, change.endedBy != nil {
-            usage.rescan(change.token)
+        if case let .statusChanged(change) = event {
+            if change.endedBy != nil {
+                usage.rescan(change.token)
+            }
+            pulse.refresh()
         }
         attention.handle(event)
         switch event {
@@ -1826,6 +1872,7 @@ final class AppModel {
             }
         }
         attention.settingsChanged(from: previousNotifications)
+        pulse.refresh()
         designPresenter.openingChanged(to: settings.designOpening)
         if isHistorySelectionStale {
             selectedHistoryID = nil

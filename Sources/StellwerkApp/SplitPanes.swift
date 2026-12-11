@@ -212,6 +212,7 @@ private struct SplitPane: View {
                     Rectangle().strokeBorder(Theme.accent, lineWidth: 2).allowsHitTesting(false)
                 }
             }
+            .waitingPulseFrame(model.pulse, token: token, selected: selected)
             .sessionDropTarget(isTargeted: $dropTargeted) { dropped, location in
                 guard dropped != token else { return false }
                 model.insertColumn(dropped, after: location.x < width / 2 ? previous : token)

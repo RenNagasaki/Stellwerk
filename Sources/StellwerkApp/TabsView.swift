@@ -217,6 +217,7 @@ private struct TabItem: View {
             .overlay(alignment: .bottom) {
                 Rectangle().fill(isSelected ? Theme.accent : Color.clear).frame(height: 2)
             }
+            .waitingPulseFrame(model.pulse, token: session.token, selected: isSelected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

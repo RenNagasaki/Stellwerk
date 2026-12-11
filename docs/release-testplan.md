@@ -156,3 +156,15 @@ distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca
 | Quit with only idle, waiting, paused or ended sessions: no dialog; with one running turn: the dialog names 1 and says the sessions come back | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | A session whose main turn ended while a background subagent still runs counts as working in the quit dialog until the subagent ends; its row stays "done" meanwhile | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
 | A restored session whose independent folder was deleted meanwhile is in the history, not in the sidebar | ok 2026-12-11 (developer, ad hoc release build 0.1.0 (3) of 57bdcda) |
+
+## Waiting pulse (M8)
+
+| Check | Status |
+|---|---|
+| Tabs: a waiting session in another tab of the visible tab bar pulses its tab frame 3 times at once and every 10 s; the frame is gone between bursts | not run |
+| Side by side: a waiting session in an unselected column pulses its pane frame; the selected column keeps its accent frame and never pulses | not run |
+| Answering the permission in the terminal (or Esc) ends the pulsing at once; selecting the session ends it too | not run |
+| "After selecting: Seen": select the waiting session, select another one: no more pulsing until its next wait; "Pulse again": a new burst right at the deselection, also after selecting a history row in the sidebar | not run |
+| Mode "Once": one burst only; intervals 5 s and 30 s pulse at that spacing; "Off": no frame at all; a settings save mid-wait applies at once | not run |
+| Reduce Motion on (System Settings > Accessibility > Display): no pulsing, a steady waiting frame on the tab or pane until answered or selected, also in mode "Once" | not run |
+| Settings sheet in German and English: the three controls, interval disabled unless "Repeat", after-selection disabled when "Off"; VoiceOver reads their labels | not run |

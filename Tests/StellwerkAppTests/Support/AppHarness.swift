@@ -147,6 +147,7 @@ final class AppHarness {
     let minuteSleeper = ManualSleeper()
     /// Drives the 2 s re-check of a restored row whose id runs in the previous run's still exiting process.
     let restoreSleeper = ManualSleeper()
+    let pulseSleeper = ManualSleeper()
     let environmentGate: EnvironmentGate
     /// The archive store the next `makeModel()` uses.
     var archiveStore: SessionArchiveStore
@@ -212,7 +213,8 @@ final class AppHarness {
             environmentGate: environmentGate,
             usageSleeper: usageSleeper,
             minuteSleeper: minuteSleeper,
-            restoreSleeper: restoreSleeper
+            restoreSleeper: restoreSleeper,
+            pulseSleeper: pulseSleeper
         )
     }
 
@@ -228,7 +230,8 @@ final class AppHarness {
             environmentGate: environmentGate,
             usageSleeper: usageSleeper,
             minuteSleeper: minuteSleeper,
-            restoreSleeper: restoreSleeper
+            restoreSleeper: restoreSleeper,
+            pulseSleeper: pulseSleeper
         )
     }
 
@@ -257,7 +260,8 @@ final class AppHarness {
         environmentGate: EnvironmentGate,
         usageSleeper: ManualSleeper,
         minuteSleeper: ManualSleeper,
-        restoreSleeper: ManualSleeper
+        restoreSleeper: ManualSleeper,
+        pulseSleeper: ManualSleeper
     ) -> AppModel {
         AppModel(
             files: files,
@@ -288,6 +292,7 @@ final class AppHarness {
             usageSleep: usageSleeper.sleep,
             minuteTickSleep: minuteSleeper.sleep,
             restoreSleep: restoreSleeper.sleep,
+            pulseSleep: pulseSleeper.sleep,
             notifier: attention.notifier,
             dockBadge: attention.badge,
             appActivity: attention.activity,

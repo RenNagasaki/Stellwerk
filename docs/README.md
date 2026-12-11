@@ -63,7 +63,7 @@ flowchart LR
 Parsers (`HookEvent`, `StatusLineSnapshot`), the shared input types (`Inputs.swift`), the subscribed hook events,
 the status model (`Status/`), the bridge between helper and app (`Bridge/`), launching and probing `claude`
 (`Launch/`), the attention rules (`Attention/`: waiting list order, limit reset and auto resume planner,
-notification policy), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
+notification policy, the waiting pulse schedule `WaitingPulse` and its setting), the workspace: groups (manual or from folders), buckets (group, Ungrouped, Independent), sidebar
 sections, layouts, selection rules, settings, known projects and the store (`Workspace/`), and the read-only file
 system side of projects: folder scan, folder listing with git branch, independent session folders (`Projects/`),
 the session archive and history rules (`History/`: session records, `sessions.json` store with its lock, day
@@ -79,7 +79,8 @@ socket server, the login environment, the sessions in start order, selection, gr
 persists groups, layouts, UI state, settings and known projects; `ActivityProbeService` runs the one shared
 activity probe; `SessionController` owns one session and its current launch (launch token, terminal view, tracker); pause, resume,
 restart and relaunch end and start processes. `AttentionCenter` turns status changes into notifications, the Dock
-badge and auto resume after a limit; `Notifications.swift` holds the notifier (`UNUserNotificationCenter` only in an
+badge and auto resume after a limit; `WaitingPulseCenter` pulses the tab and pane frame of a waiting, unselected
+session (one loop on an injected sleep, static frame under Reduce Motion); `Notifications.swift` holds the notifier (`UNUserNotificationCenter` only in an
 `.app` bundle), Dock badge and app activity behind protocols. `SessionArchiveModel` keeps `sessions.json` up to date;
 the history screen (`HistoryScreen`) shows the history and the restore offer. `ChangesService` takes and compares
 snapshots for the changes sheet and the header totals; the worktree sheet moves a session into its own worktree. `DesignWindows` keeps one design window per link folder
@@ -202,6 +203,7 @@ repository; website content lives in `site/`.
 | Last activity of a session | `Sources/StellwerkCore/Status/SessionActivity.swift` |
 | Waiting list order, limit reset and auto resume planner, notification policy, status change type | `Sources/StellwerkCore/Attention/` |
 | Notifications, Dock badge, auto resume, notifier and badge protocols | `Sources/StellwerkApp/AttentionCenter.swift`, `Sources/StellwerkApp/Notifications.swift` |
+| Waiting pulse of tab and pane frame (schedule, setting, driver, frame modifier) | `Sources/StellwerkCore/Attention/WaitingPulse.swift`, `Sources/StellwerkApp/WaitingPulseCenter.swift` |
 | Groups, sidebar sections, layouts, selection, workspace store, account limits | `Sources/StellwerkCore/Workspace/` |
 | Settings, known projects, folder group reconcile, project group rule, buckets, usage display | `Sources/StellwerkCore/Workspace/AppSettings.swift`, `Sources/StellwerkCore/Workspace/KnownProject.swift`, `Sources/StellwerkCore/Workspace/FolderGroups.swift`, `Sources/StellwerkCore/Workspace/ProjectGroups.swift`, `Sources/StellwerkCore/Workspace/SessionBucket.swift`, `Sources/StellwerkCore/Workspace/UsageDisplay.swift` |
 | Folder scan, folder listing, independent folders, path standardizing | `Sources/StellwerkCore/Projects/` |

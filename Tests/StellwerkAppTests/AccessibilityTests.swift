@@ -11,7 +11,10 @@ struct AccessibilityTests {
 
     /// "file:line: text" of every animation call; `withAnimation` also without a parenthesis (trailing closure).
     static func animationCalls(in text: String, file: String) -> [String] {
-        let calls = ["withAnimation", ".animation(", ".transition("]
+        let calls = [
+            "withAnimation", ".animation(", ".transition(", "phaseAnimator", "keyframeAnimator", "repeatForever",
+            "withTransaction", ".transaction(", ".transaction {", "TimelineView(.animation",
+        ]
         return text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().compactMap { index, line in
             calls.contains { line.contains($0) } ? "\(file):\(index + 1): \(line.trimmingCharacters(in: .whitespaces))" : nil
         }
@@ -23,8 +26,14 @@ struct AccessibilityTests {
         withAnimation { x = 1 }
         Text("b").transition(.opacity)
         Text("c").motionAnimation(.default, value: x)
+        Text("d").phaseAnimator([0, 1]) { $0.opacity($1) }
+        Text("e").keyframeAnimator(initialValue: 0) { $0.opacity($1) } keyframes: { _ in }
+        let pulse = Animation.easeIn.repeatForever()
+        withTransaction(Transaction()) { x = 2 }
+        Text("f").transaction { $0.animation = nil }
+        TimelineView(.animation) { _ in Text("g") }
         """
-        #expect(Self.animationCalls(in: source, file: "View.swift").count == 3)
+        #expect(Self.animationCalls(in: source, file: "View.swift").count == 9)
     }
 
     @Test func noAnimationOutsideMotion() throws {

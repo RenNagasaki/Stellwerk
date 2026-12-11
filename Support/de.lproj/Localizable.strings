@@ -498,3 +498,17 @@
 "settings.period.sevenDays" = "7 Tage";
 "settings.period.thirtyDays" = "30 Tage";
 "settings.period.all" = "Alle";
+
+"settings.waitingPulse" = "Wartende Sitzungen";
+"settings.waitingPulseMode" = "Rahmen pulsieren";
+"settings.waitingPulseInterval" = "Alle";
+"settings.waitingPulseAfterSelection" = "Nach Auswahl";
+"settings.waitingPulseHint" = "Der Tab oder Bereich einer Sitzung, die auf dich wartet, pulsiert, bis du antwortest oder sie auswählst. Mit „Bewegung reduzieren“ zeigt er stattdessen einen festen Rahmen.";
+"settings.waitingPulse.off" = "Aus";
+"settings.waitingPulse.once" = "Einmal";
+"settings.waitingPulse.repeating" = "Wiederholen";
+"settings.waitingPulse.fiveSeconds" = "5 s";
+"settings.waitingPulse.tenSeconds" = "10 s";
+"settings.waitingPulse.thirtySeconds" = "30 s";
+"settings.waitingPulse.acknowledge" = "Gesehen";
+"settings.waitingPulse.pulseAgain" = "Erneut pulsieren";

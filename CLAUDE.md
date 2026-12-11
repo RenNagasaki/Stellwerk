@@ -171,6 +171,9 @@ release-check: testplan=docs/release-testplan.md
 - Quit and main window close ask only while a session is working (`tracker.isWorking`: status running, a running
   subagent from `background_tasks`/`SubagentStart`, or a `busy` probe; `QuitAlert.texts(working:)` nil = no dialog).
   Hooks with `agent_id` come from a subagent and never set running (m0-spike.md > Subagents).
+- Waiting pulse: `WaitingPulse` (Core, pure schedule) and `WaitingPulseCenter` (app, one loop on an injected sleep)
+  pulse the tab and pane frame of a waiting session; "selected" is `selectedToken`, notified from `didSet` of
+  `sessionSelection` and `selectedHistoryID`; setting `waitingPulse` in `workspace.json`; never over the selected one.
 - Design view: closing the main window quits (`DesignQuit`); design windows are never restored and never keep the
   app alive. Never cache a `WKWebsiteDataStore`; removal needs released web views on the main thread, and WebKit must
   have run once in the process (else `remove(forIdentifier:)` crashes). Link folder = main checkout; a bare repo with

@@ -73,7 +73,8 @@ private func sampleStateV2() -> WorkspaceState {
         showTokens: false,
         showCost: true,
         sidebarHistory: SidebarHistorySettings(show: false, period: .thirtyDays),
-        acceptFirstClick: false
+        acceptFirstClick: false,
+        waitingPulse: WaitingPulseSettings(mode: .once, interval: .thirty, afterSelection: .pulseAgain)
     )
     state.knownProjects = [
         KnownProject(path: "/work/clients/shop/api", group: .group(WorkspaceFixtures.groupID(2)),
@@ -158,6 +159,7 @@ private let recordedV2 = """
         settings["designOpening"] = "window"
         settings["sidebarHistory"] = ["show": true, "period": "sevenDays"]
         settings["acceptFirstClick"] = true
+        settings["waitingPulse"] = ["mode": "repeating", "interval": 10, "afterSelection": "acknowledge"]
         var expected = recorded
         expected["settings"] = settings
         #expect(written == expected as NSDictionary)
@@ -235,6 +237,23 @@ private let recordedV2 = """
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
         #expect(settings.acceptFirstClick == expected)
         #expect(AppSettings().acceptFirstClick)
+    }
+
+    @Test(arguments: [
+        ("{}", WaitingPulseSettings(mode: .repeating, interval: .ten, afterSelection: .acknowledge)),
+        (#"{"waitingPulse":{}}"#, WaitingPulseSettings(mode: .repeating, interval: .ten, afterSelection: .acknowledge)),
+        (#"{"waitingPulse":{"mode":"blink","interval":7,"afterSelection":1}}"#,
+         WaitingPulseSettings(mode: .repeating, interval: .ten, afterSelection: .acknowledge)),
+        (#"{"waitingPulse":{"mode":"off","interval":"30"}}"#,
+         WaitingPulseSettings(mode: .off, interval: .ten, afterSelection: .acknowledge)),
+        (#"{"waitingPulse":{"mode":"once","interval":5,"afterSelection":"pulseAgain"}}"#,
+         WaitingPulseSettings(mode: .once, interval: .five, afterSelection: .pulseAgain)),
+        (#"{"waitingPulse":"loud","showCost":true}"#,
+         WaitingPulseSettings(mode: .repeating, interval: .ten, afterSelection: .acknowledge)),
+    ])
+    func waitingPulseDecodesLeniently(json: String, expected: WaitingPulseSettings) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.waitingPulse == expected)
     }
 
     @Test func acceptFirstClickOffRoundTrips() throws {

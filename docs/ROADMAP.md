@@ -57,6 +57,9 @@
 - [x] Restore the last workspace on every start without asking (open sessions in order, paused and ended rows, side-by-side columns, selection); quit asks only while sessions work
 - [x] Signed and notarized build
 
+## M8: Next release (0.2.0)
+- [x] Waiting attention: setting to pulse the tab and side-by-side pane frame of a waiting session (off / once / every 5, 10 or 30 s, 3 pulses per burst, until answered or selected; after a selection acknowledged or pulsing again); Reduce Motion shows a static highlighted frame instead; colours through Theme and ContrastTests
+
 ## Backlog
 - [ ] Keep a prompted conversation left by an in-terminal `/resume` (`SessionEnd` `reason=resume`) in the history, like `/clear`
 - [ ] Re-check usage limit signal (`StopFailure` `rate_limit`) when a limit is hit (moved from M6, 2026-12-08)
@@ -65,4 +68,3 @@
 - [ ] Full Disk Access hint: macOS asks again for every protected location a session first touches (Documents, Desktop, Downloads, iCloud, volumes, other apps' data), because `claude` runs as Stellwerk's child; detect missing Full Disk Access in Core (probe injectable, yes/no only), show a dismissable hint with a button to the System Settings pane, re-check on app activation; README setup section and release testplan item (after design-view; settings UI is shared with running plans)
 - [ ] Design tabs: larger tab title font than the native window tab bar allows (would need an own tab bar instead of NSWindow tabbing, incl. drag out, merge and Show All Tabs)
 - [ ] Stop button: a session stopped with Stop should show "Ended"; observed 2026-12-11 that it does not (CLAUDE.md says Stop maps to ended), find the cause first
-- [ ] Waiting attention: setting to pulse the frame of a waiting session (off / pulse 2-3 times every N seconds until answered or selected); Reduce Motion shows a static highlighted frame instead; colours through Theme and ContrastTests

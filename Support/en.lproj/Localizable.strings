@@ -498,3 +498,17 @@
 "settings.period.sevenDays" = "7 days";
 "settings.period.thirtyDays" = "30 days";
 "settings.period.all" = "All";
+
+"settings.waitingPulse" = "Waiting sessions";
+"settings.waitingPulseMode" = "Pulse frame";
+"settings.waitingPulseInterval" = "Every";
+"settings.waitingPulseAfterSelection" = "After selecting";
+"settings.waitingPulseHint" = "The tab or pane of a session that waits for you pulses until you answer or select it. With Reduce Motion it shows a steady frame instead.";
+"settings.waitingPulse.off" = "Off";
+"settings.waitingPulse.once" = "Once";
+"settings.waitingPulse.repeating" = "Repeat";
+"settings.waitingPulse.fiveSeconds" = "5 s";
+"settings.waitingPulse.tenSeconds" = "10 s";
+"settings.waitingPulse.thirtySeconds" = "30 s";
+"settings.waitingPulse.acknowledge" = "Seen";
+"settings.waitingPulse.pulseAgain" = "Pulse again";
