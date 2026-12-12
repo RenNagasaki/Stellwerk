@@ -168,3 +168,9 @@ distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca
 | Mode "Once": one burst only; intervals 5 s and 30 s pulse at that spacing; "Off": no frame at all; a settings save mid-wait applies at once | not run |
 | Reduce Motion on (System Settings > Accessibility > Display): no pulsing, a steady waiting frame on the tab or pane until answered or selected, also in mode "Once" | not run |
 | Settings sheet in German and English: the three controls, interval disabled unless "Repeat", after-selection disabled when "Off"; VoiceOver reads their labels | not run |
+
+## Sidebar status sort (M8)
+
+| Check | Status |
+|---|---|
+| Sidebar sorted by Status: a session going running -> waiting -> done -> ended (Stop, `/exit`) moves to the matching section each time, and its row shows the same status and token figure as its pane header | not run (failed in 0.1.0 2026-12-12: stale "Done" and old token figure) |
