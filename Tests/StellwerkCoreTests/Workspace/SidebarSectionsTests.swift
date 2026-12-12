@@ -268,3 +268,29 @@ private func keys(_ sections: [SidebarSection]) -> [SectionKey] {
         #expect(labels == ["/u/a/api": "a/api", "/u/b/api": "b/api", "/u/web": "web"])
     }
 }
+
+@Suite struct SidebarListItemTests {
+    @Test func statusSortFlattensHeadersRowsThenHistory() {
+        let ids = SidebarListItem.items(make(.status)).map(\.id)
+        #expect(ids == [
+            .header(.status(.waiting)), .session("t2"), .session("t5"),
+            .header(.status(.error)), .session("t4"),
+            .header(.status(.running)), .session("t1"),
+            .header(.status(.done)), .session("t3"),
+            .header(.status(.ended)), .history("h1"), .history("h2"), .history("h3"), .history("h4"), .history("h5"),
+        ])
+    }
+
+    @Test func historyRecordWithASessionTokenAsIDKeepsItsOwnIdentity() {
+        let open = [WorkspaceFixtures.summary("same", name: "Open", project: "/u/web", status: .ended)]
+        let ended = record("same", ended: 0, folder: "/u/web")
+        let sections = SidebarSections.make(summaries: open, groups: [], membership: [:], sort: .status, history: [ended])
+        let ids = SidebarListItem.items(sections).map(\.id)
+        #expect(ids == [.header(.status(.ended)), .session("same"), .history("same")])
+        #expect(Set(ids).count == ids.count)
+    }
+
+    @Test func noSectionsNoItems() {
+        #expect(SidebarListItem.items([]).isEmpty)
+    }
+}

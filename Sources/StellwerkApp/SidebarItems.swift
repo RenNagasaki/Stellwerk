@@ -249,12 +249,8 @@ struct SessionRow: View {
         .sessionDraggable(summary.token, name: summary.name)
         .help(tooltip)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AccessibilityText.sessionRow(
-            summary,
-            projectLabel: projectLabel,
-            tokens: model.visibleUsage(of: summary).tokens,
-            hasConflict: model.showsConflictMark(summary.token)
-        ))
+        .accessibilityLabel(spokenLabel)
+        .preference(key: SessionRowLabels.self, value: [summary.token: spokenLabel])
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { activate() }
     }
@@ -263,6 +259,15 @@ struct SessionRow: View {
         model.sidebarHoldsFocus = true
         focus.wrappedValue = .session(summary.token)
         model.select(summary.token)
+    }
+
+    private var spokenLabel: String {
+        AccessibilityText.sessionRow(
+            summary,
+            projectLabel: projectLabel,
+            tokens: model.visibleUsage(of: summary).tokens,
+            hasConflict: model.showsConflictMark(summary.token)
+        )
     }
 
     private var tooltip: String {
@@ -379,5 +384,14 @@ struct HistoryRowContextMenu: View {
         }
         Divider()
         Button(L10n.string("history.remove")) { model.removeFromHistory(record.id) }
+    }
+}
+
+/// What each open row in the sidebar currently shows (its spoken label), by session token.
+struct SessionRowLabels: PreferenceKey {
+    static let defaultValue: [String: String] = [:]
+
+    static func reduce(value: inout [String: String], nextValue: () -> [String: String]) {
+        value.merge(nextValue()) { _, next in next }
     }
 }

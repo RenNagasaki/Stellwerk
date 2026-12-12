@@ -158,7 +158,9 @@ release-check: testplan=docs/release-testplan.md
   attribute, filter, fetch and split index overrides; decide by exit status, never by git's (localized) messages.
 - Sidebar history rows: `SidebarHistory` + `SidebarSections` (Core), setting `sidebarHistory`; `selectedToken` is
   computed and its one setter clears `selectedHistoryID` (a history row selection hides the session selection);
-  `historyActions(of:)` runs only on demand (file system check), never per rendered row.
+  `historyActions(of:)` runs only on demand (file system check), never per rendered row. The list is one flat
+  `ForEach` over `SidebarListItem` (Core): nested `ForEach`s in the `LazyVStack` kept a row that changed section
+  (Status sort) on stale content. Rows report what they show through `SessionRowLabels` (`SidebarRefreshTests`).
 - Workspace state (groups, layouts, UI, settings, known projects; version 2) lives only in
   `~/Library/Application Support/Stellwerk/workspace.json`; membership, user names and tool summaries stay in
   memory. Counted strings go in `Localizable.stringsdict`.

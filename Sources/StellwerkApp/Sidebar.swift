@@ -39,9 +39,13 @@ struct SessionSidebar: View {
                         } else if searching && sections.allSatisfy({ $0.rowCount == 0 }) {
                             SidebarHint(text: L10n.string("sidebar.noMatch"))
                         }
-                        ForEach(sections) { section in
-                            SectionHeader(model: model, section: section, focus: $focus)
-                            ForEach(section.sessions) { summary in
+                        // One flat ForEach: a lazy stack keeps a row that moves into another nested ForEach
+                        // (a status change in Status sort) on its old content.
+                        ForEach(SidebarListItem.items(sections)) { item in
+                            switch item {
+                            case let .header(section):
+                                SectionHeader(model: model, section: section, focus: $focus)
+                            case let .session(summary):
                                 SessionRow(
                                     model: model,
                                     summary: summary,
@@ -49,8 +53,7 @@ struct SessionSidebar: View {
                                     selected: summary.token == model.selectedToken,
                                     focus: $focus
                                 )
-                            }
-                            ForEach(section.history) { record in
+                            case let .history(record):
                                 HistorySessionRow(
                                     model: model,
                                     record: record,
@@ -58,7 +61,6 @@ struct SessionSidebar: View {
                                     selected: record.id == model.selectedHistoryID,
                                     focus: $focus
                                 )
-                                .id(Self.historyRowID(record.id))
                             }
                         }
                     }
@@ -184,8 +186,8 @@ struct SessionSidebar: View {
             return
         }
         switch target {
-        case let .session(token): proxy.scrollTo(token)
-        case let .history(id): proxy.scrollTo(Self.historyRowID(id))
+        case let .session(token): proxy.scrollTo(SidebarListItem.ID.session(token))
+        case let .history(id): proxy.scrollTo(SidebarListItem.ID.history(id))
         case .group: break
         }
         model.sidebarHoldsFocus = true
@@ -200,10 +202,6 @@ struct SessionSidebar: View {
         if let selectedHistoryID, records.contains(selectedHistoryID) { return .history(selectedHistoryID) }
         if let first = tokens.first { return .session(first) }
         return records.first.map(SidebarFocus.history)
-    }
-
-    private static func historyRowID(_ id: String) -> String {
-        "history:" + id
     }
 
     private func takeSearchFocusRequest() {

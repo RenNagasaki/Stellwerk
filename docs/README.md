@@ -221,7 +221,7 @@ repository; website content lives in `site/`.
 | Git resolution, locating, snapshots, diffs and parsers, worktree planning | `Sources/StellwerkCore/Changes/`, `Sources/StellwerkCore/Launch/CommandRunner.swift` (`ErrorReportingCommandRunning`) |
 | Write tools, same-folder conflicts | `Sources/StellwerkCore/Status/WriteTools.swift`, `Sources/StellwerkCore/Workspace/WriteConflicts.swift` |
 | Archive model, history screen, restore, dormant rows | `Sources/StellwerkApp/SessionArchiveModel.swift`, `Sources/StellwerkApp/HistoryScreen.swift`, `Sources/StellwerkApp/HistoryPresentation.swift`, `Sources/StellwerkApp/DormantPlaceholder.swift`, `Sources/StellwerkCore/History/RestorePlan.swift`, `Sources/StellwerkCore/History/OpenSession.swift` |
-| History rows in the sidebar, detail card | `Sources/StellwerkCore/History/SidebarHistory.swift`, `Sources/StellwerkCore/Workspace/SidebarSections.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/HistoryDetail.swift` |
+| History rows in the sidebar, detail card | `Sources/StellwerkCore/History/SidebarHistory.swift`, `Sources/StellwerkCore/Workspace/SidebarSections.swift`, `Sources/StellwerkCore/Workspace/SidebarListItem.swift`, `Sources/StellwerkApp/SidebarItems.swift`, `Sources/StellwerkApp/HistoryDetail.swift` |
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
