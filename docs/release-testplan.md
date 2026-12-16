@@ -28,16 +28,18 @@ The final release build with the public source URL has not been made yet.
 restore checks (not yet the Developer ID, Gatekeeper and distribution checks).
 2026-12-11, notarized release build 0.1.0 (3), commit 7e0ca83, macOS 27.2.1, Claude Code 2.1.345, git 2.55.0:
 distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca83; the GitHub tag tree equals the record's `snapshot_tree` (2026-12-11).
+2026-12-16, notarized release build 0.2.0 (4), commit 73054fa, macOS 27.2.1, Claude Code 2.1.350, git 2.55.0:
+distribution checks (update over 0.1.0 (3)), waiting pulse (M8) and sidebar status sort (M8).
 
 ## Distribution and system integration
 
 | Check | Status |
 |---|---|
-| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
-| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
-| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
-| No `DYLD_*` variables in the environment of the `claude` children | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
-| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok 2026-12-11 (notarized 0.1.0 (3)) |
+| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| No `DYLD_*` variables in the environment of the `claude` children | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
 | Usage limit: `StopFailure` with `rate_limit` arrives, row shows the limit status and reset time | not checkable (no limit hit) |
 
 ## One session (M1)
@@ -161,16 +163,16 @@ distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca
 
 | Check | Status |
 |---|---|
-| Tabs: a waiting session in another tab of the visible tab bar pulses its tab frame 3 times at once and every 10 s; the frame is gone between bursts | not run |
-| Side by side: a waiting session in an unselected column pulses its pane frame; the selected column keeps its accent frame and never pulses | not run |
-| Answering the permission in the terminal (or Esc) ends the pulsing at once; selecting the session ends it too | not run |
-| "After selecting: Seen": select the waiting session, select another one: no more pulsing until its next wait; "Pulse again": a new burst right at the deselection, also after selecting a history row in the sidebar | not run |
-| Mode "Once": one burst only; intervals 5 s and 30 s pulse at that spacing; "Off": no frame at all; a settings save mid-wait applies at once | not run |
-| Reduce Motion on (System Settings > Accessibility > Display): no pulsing, a steady waiting frame on the tab or pane until answered or selected, also in mode "Once" | not run |
-| Settings sheet in German and English: the three controls, interval disabled unless "Repeat", after-selection disabled when "Off"; VoiceOver reads their labels | not run |
+| Tabs: a waiting session in another tab of the visible tab bar pulses its tab frame 3 times at once and every 10 s; the frame is gone between bursts | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Side by side: a waiting session in an unselected column pulses its pane frame; the selected column keeps its accent frame and never pulses | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Answering the permission in the terminal (or Esc) ends the pulsing at once; selecting the session ends it too | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| "After selecting: Seen": select the waiting session, select another one: no more pulsing until its next wait; "Pulse again": a new burst right at the deselection, also after selecting a history row in the sidebar | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Mode "Once": one burst only; intervals 5 s and 30 s pulse at that spacing; "Off": no frame at all; a settings save mid-wait applies at once | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Reduce Motion on (System Settings > Accessibility > Display): no pulsing, a steady waiting frame on the tab or pane until answered or selected, also in mode "Once" | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Settings sheet in German and English: the three controls, interval disabled unless "Repeat", after-selection disabled when "Off"; VoiceOver reads their labels | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
 
 ## Sidebar status sort (M8)
 
 | Check | Status |
 |---|---|
-| Sidebar sorted by Status: a session going running -> waiting -> done -> ended (Stop, `/exit`) moves to the matching section each time, and its row shows the same status and token figure as its pane header | not run (failed in 0.1.0 2026-12-12: stale "Done" and old token figure) |
+| Sidebar sorted by Status: a session going running -> waiting -> done -> ended (Stop, `/exit`) moves to the matching section each time, and its row shows the same status and token figure as its pane header | ran/ok 2026-12-16 (notarized 0.2.0 (4)); failed in 0.1.0 2026-12-12 |
