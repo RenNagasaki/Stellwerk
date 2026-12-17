@@ -182,3 +182,6 @@ release-check: testplan=docs/release-testplan.md
   worktrees links per worktree. Tab mode: an added tab is not selected by itself (`tabGroup.selectedWindow`); a
   hidden main window counts as inactive for notifications; Cmd+Shift+[ / ] stay Next/Previous Session.
 - Probes of Claude Code need a temp folder outside a Claude session scratchpad (CLAUDE.md is not loaded there).
+- Horizontal ScrollViews: a horizontal bar in a VStack needs `.fixedSize(horizontal: false, vertical: true)`, or it
+  takes half the height; content of a two-axis ScrollView gets at least the area's size, top leading, or AppKit
+  centers it (`MainAreaLayoutTests`, `ChangesLayoutTests`).

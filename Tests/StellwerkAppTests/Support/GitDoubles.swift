@@ -61,6 +61,10 @@ final class FakeGitRunner: ErrorReportingCommandRunning {
         state.withLock { $0.numstat = text }
     }
 
+    func setUnified(_ text: String) {
+        state.withLock { $0.unified = text }
+    }
+
     func setDiffFailure(_ message: String?) {
         state.withLock { $0.diffFailure = message }
     }

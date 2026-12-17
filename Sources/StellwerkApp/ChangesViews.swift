@@ -330,6 +330,8 @@ private struct FileRow: View {
 private struct DiffView: View {
     let sheet: ChangesSheetState?
     let file: FileChange?
+    @State private var contentFrame = CGRect.null
+    @State private var areaFrame = CGRect.zero
 
     var body: some View {
         if let problem = sheet?.fileProblem {
@@ -339,46 +341,68 @@ private struct DiffView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else if let diff = sheet?.fileDiff {
             ScrollView([.vertical, .horizontal]) {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
                     if diff.hunks.isEmpty {
                         Text(file?.isBinary == true ? L10n.string("changes.binaryNoDiff") : L10n.string("changes.noChanges"))
                             .foregroundStyle(Theme.secondaryText)
-                    }
-                    ForEach(Array(diff.hunks.enumerated()), id: \.offset) { _, hunk in
-                        Text(hunk.header).foregroundStyle(Theme.accent).padding(.vertical, 2)
-                        ForEach(Array(hunk.lines.enumerated()), id: \.offset) { _, line in
-                            DiffLineView(line: line)
-                        }
+                    } else {
+                        Text(Self.text(of: diff))
+                            .fixedSize()
                     }
                     if diff.truncated {
                         Text(L10n.string("changes.truncated"))
                             .foregroundStyle(Theme.waiting)
-                            .padding(.top, 6)
                     }
                 }
                 .font(.system(size: 12, design: .monospaced))
                 .textSelection(.enabled)
                 .padding(8)
+                // A document view narrower than the scroll area is centered by AppKit.
+                .frame(minWidth: areaFrame.width, minHeight: areaFrame.height, alignment: .topLeading)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { contentFrame = $0 }
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
+            .preference(key: DiffContentFrame.self, value: contentFrame.offsetBy(dx: -areaFrame.minX, dy: -areaFrame.minY))
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.background))
         } else {
             PlaceholderView(text: L10n.string("changes.updating"))
         }
     }
+
+    /// One text for the whole diff, so its width is the widest line and selection spans lines.
+    private static func text(of diff: FileDiff) -> AttributedString {
+        var lines: [AttributedString] = []
+        for hunk in diff.hunks {
+            lines.append(colored(hunk.header, Theme.accent))
+            for line in hunk.lines {
+                let (marker, color): (String, Color) = switch line.kind {
+                case .added: ("+", Theme.done)
+                case .deleted: ("-", Theme.error)
+                case .context: (" ", Theme.text)
+                case .noNewline: ("\\", Theme.secondaryText)
+                }
+                lines.append(colored(marker + line.text, color))
+            }
+        }
+        return lines.enumerated().reduce(into: AttributedString()) { result, entry in
+            if entry.offset > 0 { result.append(AttributedString("\n")) }
+            result.append(entry.element)
+        }
+    }
+
+    private static func colored(_ text: String, _ color: Color) -> AttributedString {
+        var part = AttributedString(text)
+        part.foregroundColor = color
+        return part
+    }
 }
 
-private struct DiffLineView: View {
-    let line: DiffLine
+/// Frame of the diff content inside its scroll area; app tests read it.
+struct DiffContentFrame: PreferenceKey {
+    static let defaultValue = CGRect.null
 
-    var body: some View {
-        let (marker, color): (String, Color) = switch line.kind {
-        case .added: ("+", Theme.done)
-        case .deleted: ("-", Theme.error)
-        case .context: (" ", Theme.text)
-        case .noNewline: ("\\", Theme.secondaryText)
-        }
-        Text(marker + line.text)
-            .foregroundStyle(color)
-            .fixedSize(horizontal: true, vertical: false)
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if !next.isNull { value = next }
     }
 }
