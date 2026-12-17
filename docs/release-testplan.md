@@ -17,7 +17,8 @@ Ticked only when the run on the final release build covered the section (status 
 - [x] M1-M6 checks ran or are listed as not run with their last result
 - [x] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
   (`git rev-parse <tag>^{commit}` equals the record's `commit=`; after `git fetch https://github.com/RenNagasaki/Stellwerk
-  refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{tree}` equals the record's `snapshot_tree=`)
+  refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{commit}` equals the record's `commit=` too; releases up to 0.2.1 have
+  snapshot tags whose tree equals the record's `snapshot_tree=`)
 - [x] README install sentence matches the release (Developer ID signed and notarized)
 
 ## Last run

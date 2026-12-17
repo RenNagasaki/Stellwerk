@@ -1,6 +1,5 @@
-# GitLab is the origin; GitHub (RenNagasaki/Stellwerk) is a snapshot mirror without history: one parentless commit
-# with the tree of main or of the tag, without CLAUDE.md files and plan documents (tools/ci/github-snapshot.sh).
-# Never `push --mirror`.
+# GitLab is the origin; GitHub (RenNagasaki/Stellwerk, .github/about.json) is a full-history mirror of main and its
+# tags, pushed by the shared template of private/claude after a clean privacy gate (rules/github-mirror.md there).
 #
 # No build or test job: Stellwerk needs macOS (Swift 6, AppKit, SwiftUI) and the runners are Linux. The check runs
 # locally with `node .claude/verify.js`. Signing and notarization stay local (tools/release.sh); CI holds no keys.
@@ -9,69 +8,27 @@ include:
   - project: private/claude
     file: tools/ci/privacy-gate.gitlab-ci.yml
   - project: private/claude
+    file: tools/ci/github-mirror.gitlab-ci.yml
+  - project: private/claude
     file: tools/ci/site-check.gitlab-ci.yml
   - project: private/claude
     file: tools/ci/github-about.gitlab-ci.yml
 
 stages: [test, privacy, mirror]
 
-# Secrets in the tracked tree that gets mirrored (git archive = tracked files).
+# Secrets in the history of the pipeline commit, which is what the mirror publishes (tags must be on main).
 gitleaks:
   stage: test
   image: alpine:3.22
   needs: []
   variables:
+    GIT_DEPTH: "0"
     GITLEAKS_VERSION: "8.21.2"
   before_script:
     - apk add --no-cache curl tar git >/dev/null
     - curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
   script:
-    - mkdir /tmp/tree && git archive HEAD | tar -x -C /tmp/tree
-    - gitleaks dir /tmp/tree --config .gitleaks.toml --redact --verbose --exit-code 1
+    - gitleaks git . --log-opts="HEAD" --config .gitleaks.toml --redact --verbose --exit-code 1
 
-# From private/claude (include above). Checks the snapshot itself: before_script builds it (and replaces the
-# template's, so it installs git again), the template script then scans `--tree HEAD`. Runs exactly when mirroring.
-privacy-gate:
-  needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
-  variables:
-    PRIVACY_SCAN_MODE: tree
-  before_script:
-    - apk add --no-cache git >/dev/null
-    - sh tools/ci/github-snapshot.sh
-
-# main with force (every snapshot is a new parentless commit), but only while this pipeline's commit is still the head
-# of GitLab main: resource_group does not keep pipeline order, and an old or retried pipeline must not roll GitHub
-# back. Tags without force: a tag already on GitHub is never overwritten (the job turns red; re-tag = new tag name).
-# The target is fixed here (a project variable could redirect it); GITHUB_USER/GITHUB_PAT (masked group variables)
-# go only through the credential helper, never into the URL or the log.
-mirror:github:
-  stage: mirror
-  image: alpine:3.22
+mirror-to-github:
   needs: [gitleaks, privacy-gate]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
-  interruptible: false
-  resource_group: github-mirror
-  variables:
-    GIT_DEPTH: "1"
-  before_script:
-    - apk add --no-cache git >/dev/null
-  script:
-    - sh tools/ci/github-snapshot.sh
-    - git config --global credential.helper '!f() { echo "username=${GITHUB_USER}"; echo "password=${GITHUB_PAT}"; }; f'
-    - git remote add github https://github.com/RenNagasaki/Stellwerk.git
-    - |
-      if [ -n "$CI_COMMIT_BRANCH" ]; then
-        head="$(git ls-remote "$CI_REPOSITORY_URL" "refs/heads/$CI_DEFAULT_BRANCH" | cut -f1)"
-        [ -n "$head" ] || { echo "cannot read the head of GitLab $CI_DEFAULT_BRANCH"; exit 1; }
-        if [ "$head" = "$CI_COMMIT_SHA" ]; then
-          git push github snapshot:refs/heads/main --force
-        else
-          echo "GitLab $CI_DEFAULT_BRANCH moved on to $head; its own pipeline mirrors it, nothing pushed."
-        fi
-      fi
-    - if [ -n "$CI_COMMIT_TAG" ]; then git tag -f "$CI_COMMIT_TAG" snapshot && git push github "refs/tags/$CI_COMMIT_TAG"; fi

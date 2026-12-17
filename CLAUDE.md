@@ -23,7 +23,7 @@ As of: 2026-12-09
 
 ## Commands
 
-- `node .claude/verify.js`: build, `swift test`, snapshot script test (`Tests/scripts/`), bundle into
+- `node .claude/verify.js`: build, `swift test`, bundle into
   `.build/verify-app`, `codesign --verify`, helper smoke.
   Jobs = 80 % of the cores, or `VERIFY_JOBS` (parallel agents split the cap).
 - `tools/make-app.sh`: builds `dist/Stellwerk.app` (release, ad hoc signed); `STELLWERK_CONFIG`, `STELLWERK_APP_DIR`;
@@ -39,11 +39,11 @@ As of: 2026-12-09
   (only after the developer's explicit OK), staples and checks with `spctl`. Refuses a dirty tree and the
   `SOURCE_URL` placeholder in `tools/third-party/header.md` unless `--test-build`. Never read or print credentials.
   In Claude Code's `!` shell `codesign --timestamp` fails with "Input/output error"; run it from the agent shell or a terminal.
-- CI (`.gitlab-ci.yml`, GitLab is origin): `gitleaks`, `privacy-gate` (tree mode) and `mirror:github` on `main` and
-  tags, then `site-check` for `site/`. No build or test job (Linux runners, Swift needs macOS), so no `ci-verify` marker.
-  The mirror is a snapshot (`tools/ci/github-snapshot.sh`): one parentless commit to GitHub `main` (forced, only while
-  the pipeline commit is GitLab main's head) or the tag (never forced), without `CLAUDE.md`, `docs/plans/`,
-  `docs/workpackages/`; under `.claude/` only `verify.js` may be tracked. `release.sh` records `snapshot_tree=`.
+- CI (`.gitlab-ci.yml`, GitLab is origin): `gitleaks` (history of the pipeline commit), `privacy-gate` (history of
+  `main` and tags) and `mirror-to-github` on `main` and tags, then `site-check` for `site/`; gate and mirror are the
+  shared templates of private/claude (rules/github-mirror.md there), the repo key only sets `needs`. No build or test
+  job (Linux runners, Swift needs macOS), so no `ci-verify` marker. GitHub gets the full history of `main`
+  (fast-forward) and new tags; tags up to v0.2.1 are older parentless snapshot commits and stay.
 
 release-check: testplan=docs/release-testplan.md
 

@@ -96,8 +96,8 @@ status line.
 binary), the `en`/`de` string files and `InfoPlist.strings`, `LICENSE.md` and `THIRD_PARTY_NOTICES.md` (built from
 `tools/third-party/`). Ad hoc signed by default; with `STELLWERK_SIGN_IDENTITY` signed with a Developer ID and the
 hardened runtime. **Release** (`tools/release.sh`): signed ZIP in `dist/`, optionally notarized, stapled and checked
-with `spctl`, plus a record of commit, tree hash and the GitHub snapshot tree (`snapshot_tree`). **Mirror**
-(`.gitlab-ci.yml`, `tools/ci/github-snapshot.sh`): GitLab CI pushes a snapshot of `main` and tags to the public GitHub
+with `spctl`, plus a record of commit and tree hash. **Mirror** (`.gitlab-ci.yml`, shared templates of
+the config repo): after the privacy gate GitLab CI pushes the full history of `main` and its tags to the public GitHub
 repository; website content lives in `site/`.
 
 ## Data flows
@@ -225,7 +225,7 @@ repository; website content lives in `site/`.
 | Changes service and sheet, worktree sheet | `Sources/StellwerkApp/ChangesService.swift`, `Sources/StellwerkApp/ChangesViews.swift`, `Sources/StellwerkApp/WorktreeSheet.swift` |
 | UI strings and plurals | `Support/en.lproj/`, `Support/de.lproj/` (strings and stringsdict) |
 | Bundle script, release script, third-party notices, Info.plist | `tools/make-app.sh`, `tools/release.sh`, `tools/third-party/`, `Support/Info.plist`, `Support/*.lproj/InfoPlist.strings` |
-| CI, GitHub snapshot mirror and its test | `.gitlab-ci.yml`, `.gitleaks.toml`, `tools/ci/github-snapshot.sh`, `Tests/scripts/github-snapshot-test.sh` |
+| CI and GitHub mirror | `.gitlab-ci.yml`, `.gitleaks.toml`, `.github/about.json` |
 | Website content (rule: site folder of the website project) | `site/` |
 | Design link folder, link file reader and writer, navigation policy, tab setting | `Sources/StellwerkCore/Design/` |
 | Design windows and tabs, web view and data store removal, page, entry points, quit rule | `Sources/StellwerkApp/DesignWindows.swift`, `Sources/StellwerkApp/DesignWebView.swift`, `Sources/StellwerkApp/DesignPage.swift`, `Sources/StellwerkApp/DesignModel.swift`, `Sources/StellwerkApp/DesignViews.swift`, `Sources/StellwerkApp/DesignQuit.swift` |
