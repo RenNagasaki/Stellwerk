@@ -13,12 +13,12 @@ Status legend: **ran/ok**, **ran/failed**, **not checkable** (with the reason), 
 
 Ticked only when the run on the final release build covered the section (status per check in the tables below).
 
-- [ ] Distribution and system integration checks ran on the notarized release ZIP
-- [ ] M1-M6 checks ran or are listed as not run with their last result
+- [x] Distribution and system integration checks ran on the notarized release ZIP
+- [x] M1-M6 checks ran or are listed as not run with their last result
 - [ ] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
   (`git rev-parse <tag>^{commit}` equals the record's `commit=`; after `git fetch https://github.com/RenNagasaki/Stellwerk
   refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{tree}` equals the record's `snapshot_tree=`)
-- [ ] README install sentence matches the release (Developer ID signed and notarized)
+- [x] README install sentence matches the release (Developer ID signed and notarized)
 
 ## Last run
 
@@ -30,16 +30,18 @@ restore checks (not yet the Developer ID, Gatekeeper and distribution checks).
 distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca83; the GitHub tag tree equals the record's `snapshot_tree` (2026-12-11).
 2026-12-16, notarized release build 0.2.0 (4), commit 73054fa, macOS 27.2.1, Claude Code 2.1.350, git 2.55.0:
 distribution checks (update over 0.1.0 (3)), waiting pulse (M8) and sidebar status sort (M8).
+2026-12-17, notarized release build 0.2.1 (5), commit 9fcf9d9, macOS 27.2.1, Claude Code 2.1.351, git 2.55.0:
+distribution checks (update over 0.2.0 (4)) and the layout fix checks (tab bar height, changes view diff).
 
 ## Distribution and system integration
 
 | Check | Status |
 |---|---|
-| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
-| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
-| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
-| No `DYLD_*` variables in the environment of the `claude` children | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
-| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok 2026-12-16 (notarized 0.2.0 (4)) |
+| Quarantined ZIP unpacked by Finder: app, main executable and `stellwerk-bridge` carry the quarantine attribute | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| First start from the download folder (translocated): Gatekeeper dialog, notification prompt, hooks and status line work | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| Start from Applications: no Gatekeeper dialog, hooks and status line work | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| No `DYLD_*` variables in the environment of the `claude` children | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| Update over an installed build (higher `CFBundleVersion`, changed binary): notification permission kept, no new prompt | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
 | Usage limit: `StopFailure` with `rate_limit` arrives, row shows the limit status and reset time | not checkable (no limit hit) |
 
 ## One session (M1)
@@ -181,7 +183,7 @@ distribution checks (update over 0.1.0 (3)), waiting pulse (M8) and sidebar stat
 
 | Check | Status |
 |---|---|
-| Tabs with three or more sessions: make the window much shorter and taller, enter and leave full screen, switch to side by side and back: the tab bar keeps its one-line height and the terminal fills the rest (in 0.2.0 the bar took half the height) | not run |
-| Changes view (Cmd+D) on a file with lines wider than the diff area: the diff starts at the top left, horizontal scrolling reaches the end of the longest line; a short diff sits at the top left, not centered (in 0.2.0 it was narrow and centered) | not run |
-| Changes view diff: hunk headers, added, deleted and context lines keep their colours; a selection over several lines copies them with line breaks; binary file and "no changes" texts still show | not run |
-| Changes view on a diff cut at the 3000 line limit: opens and scrolls without a noticeable stall, the truncation note shows below the diff | not run |
+| Tabs with three or more sessions: make the window much shorter and taller, enter and leave full screen, switch to side by side and back: the tab bar keeps its one-line height and the terminal fills the rest (in 0.2.0 the bar took half the height) | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| Changes view (Cmd+D) on a file with lines wider than the diff area: the diff starts at the top left, horizontal scrolling reaches the end of the longest line; a short diff sits at the top left, not centered (in 0.2.0 it was narrow and centered) | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| Changes view diff: hunk headers, added, deleted and context lines keep their colours; a selection over several lines copies them with line breaks; binary file and "no changes" texts still show | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
+| Changes view on a diff cut at the 3000 line limit: opens and scrolls without a noticeable stall, the truncation note shows below the diff | ran/ok 2026-12-17 (notarized 0.2.1 (5)) |
