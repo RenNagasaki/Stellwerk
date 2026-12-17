@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Benachrichtigungen und Limit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1115}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #3A4250;background:#262C37;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center}
+.cap{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#C5CBD6}
+.toast{padding:14px 16px;background:#1D222B;border:1px solid #3A4250;border-radius:12px}
+.tt{font-size:14px;font-weight:600}
+.tb{margin-top:4px;font-size:13px;line-height:1.5;color:#C5CBD6}
+.sw{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;font-size:13px;color:#E6E8EC}
+.tr{flex:none;margin-left:auto;width:36px;height:20px;border-radius:10px;box-sizing:border-box;padding:2px;display:flex}
+.kn{width:16px;height:16px;border-radius:50%}
+</style>
+</helmet>
+<div style="width: 460px; height: 760px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 14px; background: #0F1115; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<h1 class="cap">Hinweis, wenn die App im Hintergrund ist</h1>
+<div class="toast">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #F5A623"></span><span class="tt">Checkout auf Payment-API wartet auf dich</span></div>
+<div class="tb mono" style="font-size: 12px">Bash: dotnet ef database update</div>
+<div style="display: flex; gap: 8px; margin-top: 12px"><button class="btn" style="background: #F5A623; border-color: #F5A623; color: #0F1115; font-weight: 600">Erlauben</button><button class="btn">Ablehnen</button><button class="btn">Öffnen</button></div>
+</div>
+<div class="toast">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border: 2px solid #6FCF97; border-radius: 50%; box-sizing: border-box"></span><span class="tt">API-Client generieren ist fertig</span></div>
+<div class="tb">14 Dateien erzeugt, Build grün. 48 min.</div>
+</div>
+
+<h2 class="cap" style="margin-top: 10px">Wenn das Kontingent aufgebraucht ist</h2>
+<div class="toast" style="border-color: #F5A623">
+<div class="tt">Limit erreicht · 6 Sessions angehalten</div>
+<div class="tb">Die Sessions bekommen den Status „Limit“ und laufen um 21:00 automatisch weiter, sobald sich das 5-Stunden-Fenster zurücksetzt.</div>
+<div style="display: flex; gap: 8px; margin-top: 12px"><button class="btn">Nicht automatisch fortsetzen</button><button class="btn">Öffnen</button></div>
+</div>
+
+<h2 class="cap" style="margin-top: 10px">Symbol im Dock</h2>
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="position: relative; width: 44px; height: 44px; border-radius: 10px; background: #1D222B; border: 1px solid #3A4250; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7DB3FF" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9l3 3-3 3M13 15h4"></path></svg><span class="mono" style="position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #F5A623; color: #0F1115; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center">3</span></div>
+<div style="font-size: 13px; line-height: 1.5; color: #C5CBD6">Die Zahl zeigt, wie viele Sessions auf dich warten.</div>
+</div>
+
+<p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #9AA3B2">Welche Hinweise erscheinen, stellst du in den <a href="Einstellungen.dc.html">Einstellungen</a> ein.</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":460,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Plus-Menü: neue Session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1D222B}
+a{color:#E6E8EC}a:hover{color:#E6E8EC}
+button{font:inherit;color:inherit;cursor:pointer}
+.it{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:44px;padding:6px 12px;border:0;border-radius:8px;background:none;text-align:left;text-decoration:none;font-size:13px;color:#E6E8EC}
+.it:hover{background:#2A303B}
+.t{display:block;font-weight:500}
+.s{display:block;margin-top:1px;font-size:12px;color:#A7AFBC}
+.tag{margin-left:auto;font-size:11px;font-family:'JetBrains Mono',monospace;color:#A7AFBC;white-space:nowrap}
+.rn{font-family:'JetBrains Mono',monospace;font-size:13px}
+.kb{margin-left:auto;padding:2px 6px;border:1px solid #3A4250;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#A7AFBC}
+</style>
+</helmet>
+<div style="width: 380px; height: 640px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 2px; background: #1D222B; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 6px; padding: 0 12px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A7AFBC" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input type="search" aria-label="Projekt suchen" placeholder="Projekt suchen …" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #E6E8EC; font: inherit; font-size: 13px">
+</label>
+
+<a class="it" href="NeueSession.dc.html">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DB3FF" stroke-width="2"><path d="M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5"></path></svg>
+<span><span class="t">Neues Projekt …</span><span class="s">Ordner wählen und Gruppe zuordnen</span></span>
+<span class="kb">⌘O</span>
+</a>
+<button class="it">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7DB3FF" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"></path></svg>
+<span><span class="t">Unabhängige Session</span><span class="s">Ohne Projekt, z. B. „Mein Mac macht Probleme“</span></span>
+<span class="kb">⌘N</span>
+</button>
+
+<div style="display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 8px 12px 0; border-top: 1px solid #2A303B; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #A7AFBC">Projekte<span style="margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0">zuletzt benutzt zuerst</span></div>
+
+<button class="it" style="background: #2A303B"><span class="rn">webshop-api</span><span class="tag">Shop-Relaunch · 3 offen</span></button>
+<button class="it"><span class="rn">webshop-frontend</span><span class="tag">Shop-Relaunch · 2 offen</span></button>
+<button class="it"><span class="rn">payment-service</span><span class="tag">Shop-Relaunch · 1 offen</span></button>
+<button class="it"><span class="rn">portal-web</span><span class="tag">Kundenportal · 1 offen</span></button>
+<button class="it"><span class="rn">portal-api</span><span class="tag">Kundenportal · 1 offen</span></button>
+<button class="it"><span class="rn">devtools</span><span class="tag">Internes Tooling · 2 offen</span></button>
+<button class="it"><span class="rn">build-scripts</span><span class="tag">Internes Tooling · 1 offen</span></button>
+<button class="it"><span class="rn">sandbox</span><span class="tag">ohne Gruppe · 1 offen</span></button>
+<button class="it"><span class="rn">shop-docs</span><span class="tag">Shop-Relaunch</span></button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":380,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

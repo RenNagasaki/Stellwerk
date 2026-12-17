@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Verlauf beendeter Sessions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1115}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #2A303B;background:#1D222B;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{background:#262C37}
+.day{margin:20px 0 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#C5CBD6}
+.r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:8px 8px 8px 16px;background:#161A21;border:1px solid #2A303B;border-radius:10px;margin-bottom:6px}
+.n{flex:1 1 320px;min-width:0}
+.nm{display:block;font-size:14px;font-weight:500}
+.ll{display:block;margin-top:2px;font-size:12px;font-family:'JetBrains Mono',monospace;color:#9AA3B2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c{flex:0 0 170px;font-size:12px;font-family:'JetBrains Mono',monospace;color:#C5CBD6}
+.c small{display:block;font-size:11px;color:#9AA3B2}
+.st{flex:0 0 90px;font-size:12px;font-weight:600}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 24px 28px 32px; background: #0F1115; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+<div style="max-width: 1240px; margin: 0 auto">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; text-decoration: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"></path></svg>Offene Sessions</a>
+<h1 style="flex: 1 1 200px; margin: 0; font-size: 22px; font-weight: 600">Verlauf</h1>
+<label style="flex: 0 1 300px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: #161A21; border: 1px solid #2A303B; border-radius: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input type="search" aria-label="Verlauf durchsuchen" placeholder="Name, Projekt oder Prompt …" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #E6E8EC; font: inherit; font-size: 13px">
+</label>
+<button class="btn">Projekt: alle<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button class="btn">Gruppe: alle<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"></path></svg></button>
+</header>
+
+<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding: 12px 12px 12px 16px; background: #14202F; border: 1px solid #2F4A6B; border-radius: 10px">
+<div style="flex: 1 1 320px"><div style="font-size: 14px; font-weight: 500">Beim letzten Beenden waren 13 Sessions offen.</div><div style="margin-top: 2px; font-size: 13px; color: #C5CBD6">Du kannst sie mit ihrem Gesprächsstand wieder öffnen. Laufende Befehle werden nicht fortgesetzt.</div></div>
+<button class="btn" style="background: #7DB3FF; border-color: #7DB3FF; color: #0F1115; font-weight: 600">Alle wiederherstellen</button>
+<button class="btn">Auswählen …</button>
+<button class="btn" style="border: 0; background: none; color: #C5CBD6">Verwerfen</button>
+</div>
+
+<h2 class="day">Heute</h2>
+<div class="r"><div class="n"><span class="nm">API-Client generieren</span><span class="ll">✓ 14 Dateien erzeugt, Build grün</span></div><div class="c">webshop-frontend<small>Shop-Relaunch</small></div><div class="c">16:12<small>Dauer 48 min</small></div><div class="st" style="color: #6FCF97">fertig</div><button class="btn">Fortsetzen</button></div>
+<div class="r"><div class="n"><span class="nm">Abhängigkeiten aktualisieren</span><span class="ll">✓ 9 Pakete aktualisiert, Tests grün</span></div><div class="c">webshop-api<small>ohne Gruppe</small></div><div class="c">14:40<small>Dauer 21 min</small></div><div class="st" style="color: #6FCF97">fertig</div><button class="btn">Fortsetzen</button></div>
+<div class="r"><div class="n"><span class="nm">Flaky Test im Warenkorb finden</span><span class="ll">Gestoppt während: Bash(npm test -- --runInBand)</span></div><div class="c">webshop-frontend<small>Shop-Relaunch</small></div><div class="c">11:05<small>Dauer 1 h 12 min</small></div><div class="st" style="color: #C5CBD6">gestoppt</div><button class="btn">Fortsetzen</button></div>
+
+<h2 class="day">Gestern</h2>
+<div class="r"><div class="n"><span class="nm">Drucker-Treiber neu einrichten</span><span class="ll">✓ Warteschlange geleert, Testseite gedruckt</span></div><div class="c">ohne Projekt<small>Unabhängig</small></div><div class="c">19:31<small>Dauer 14 min</small></div><div class="st" style="color: #6FCF97">fertig</div><button class="btn">Fortsetzen</button></div>
+<div class="r"><div class="n"><span class="nm">Rollenprüfung im Portal</span><span class="ll">API-Fehler: Verbindung abgebrochen</span></div><div class="c">portal-api<small>Kundenportal</small></div><div class="c">17:02<small>Dauer 36 min</small></div><div class="st" style="color: #FF8A80">Fehler</div><button class="btn">Fortsetzen</button></div>
+<div class="r"><div class="n"><span class="nm">Pipeline-Cache einführen</span><span class="ll">Limit erreicht: angehalten bei Update(azure-pipelines.yml)</span></div><div class="c">build-scripts<small>Internes Tooling</small></div><div class="c">15:48<small>Dauer 2 h 05 min</small></div><div class="st" style="color: #F5A623">Limit</div><button class="btn">Fortsetzen</button></div>
+
+<h2 class="day">Diese Woche</h2>
+<div class="r"><div class="n"><span class="nm">Logging vereinheitlichen</span><span class="ll">✓ Serilog in 6 Projekten eingerichtet</span></div><div class="c">webshop-api<small>Shop-Relaunch</small></div><div class="c">Do, 10:20<small>Dauer 55 min</small></div><div class="st" style="color: #6FCF97">fertig</div><button class="btn">Fortsetzen</button></div>
+<div class="r"><div class="n"><span class="nm">README für devtools</span><span class="ll">✓ Abschnitte Installation und Nutzung geschrieben</span></div><div class="c">devtools<small>Internes Tooling</small></div><div class="c">Mi, 16:44<small>Dauer 18 min</small></div><div class="st" style="color: #6FCF97">fertig</div><button class="btn">Fortsetzen</button></div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
