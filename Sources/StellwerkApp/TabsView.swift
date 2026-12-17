@@ -179,6 +179,8 @@ private struct TabBar: View {
             }
             .frame(minWidth: barWidth, alignment: .leading)
         }
+        // A horizontal ScrollView also grows vertically and would split the height with the terminal.
+        .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .scrollIndicators(.never)
         .frame(maxWidth: .infinity, alignment: .leading)
