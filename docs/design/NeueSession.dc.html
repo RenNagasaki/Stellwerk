@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Neues Projekt hinzufügen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#161A21}
+a{color:#7DB3FF}a:hover{color:#A9CCFF}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #2A303B;background:#1D222B;font-size:13px;font-weight:500;color:#E6E8EC;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#262C37}
+.lbl{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#C5CBD6}
+.fr{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:left;font-size:13px;color:#E6E8EC}
+.fr:hover{background:#1D222B}
+.tag{margin-left:auto;font-size:11px;font-family:'JetBrains Mono',monospace;color:#9AA3B2;white-space:nowrap}
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:1px solid #2A303B;border-radius:8px;background:#1D222B;text-align:left;font-size:13px;color:#E6E8EC}
+.rd{flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid #9AA3B2}
+.crumb{min-height:44px;padding:0 8px;border:0;border-radius:6px;background:none;font-family:'JetBrains Mono',monospace;font-size:13px;color:#9AA3B2}
+.crumb:hover{background:#1D222B;color:#E6E8EC}
+</style>
+</helmet>
+<div style="width: 960px; height: 800px; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 20px; background: #161A21; color: #E6E8EC; font-family: 'IBM Plex Sans', system-ui, sans-serif">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: 1">
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Neues Projekt</h1>
+<div style="margin-top: 2px; font-size: 13px; color: #9AA3B2">Ordner einmal wählen und Gruppe zuordnen. Danach steht das Projekt direkt im Plus-Menü.</div>
+</div>
+<button aria-label="Schließen" style="min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: none; color: #9AA3B2"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="flex: 1; display: flex; gap: 24px; min-height: 0">
+
+<section aria-label="Projektordner" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 class="lbl">1 · Projektordner</h2>
+<div style="display: flex; align-items: center; flex-wrap: wrap; padding: 0 4px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px">
+<button class="crumb" title="Hauptordner" style="color: #7DB3FF"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -2px; margin-right: 6px"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"></path></svg>~/code</button>
+<span class="mono dim" aria-hidden="true" style="color: #5E6675">›</span>
+<button class="crumb">arbeit</button>
+<span class="mono" aria-hidden="true" style="color: #5E6675">›</span>
+<button class="crumb" style="color: #E6E8EC">shop-relaunch</button>
+<button class="btn" style="margin-left: auto; min-height: 36px; border: 0; background: none; color: #9AA3B2">Anderer Ordner …</button>
+</div>
+<div style="flex: 1; padding: 6px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px; display: flex; flex-direction: column; gap: 2px">
+<button class="fr" style="color: #9AA3B2"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"></path></svg>.. zurück zu arbeit</button>
+<button class="fr" aria-pressed="true" style="background: #232A36; box-shadow: inset 0 0 0 1px #7DB3FF"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7DB3FF" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"></path></svg><span style="font-weight: 500">webshop-api</span><span class="tag" style="color: #C5CBD6">git · feature/payment-v2 · 3 Sessions offen</span></button>
+<button class="fr"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"></path></svg>webshop-frontend<span class="tag">git · main · 2 Sessions offen</span></button>
+<button class="fr"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"></path></svg>payment-service<span class="tag">git · main · 1 Session offen</span></button>
+<button class="fr"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"></path></svg>shop-docs<span class="tag">git · main</span></button>
+<button class="fr"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"></path></svg>_archiv<span class="tag">Ordner · 4 Repos ›</span></button>
+</div>
+<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 12px; color: #9AA3B2">Zuletzt:</span>
+<button class="btn mono" style="min-height: 44px; font-size: 12px">portal-web</button>
+<button class="btn mono" style="min-height: 44px; font-size: 12px">devtools</button>
+<button class="btn mono" style="min-height: 44px; font-size: 12px">build-scripts</button>
+</div>
+</section>
+
+<section aria-label="Gruppe und Optionen" style="flex: none; width: 320px; display: flex; flex-direction: column; gap: 10px">
+<h2 class="lbl">2 · Gruppe</h2>
+<button class="opt" aria-pressed="true" style="border-color: #7DB3FF; background: #232A36"><span class="rd" style="border: 5px solid #7DB3FF"></span><span style="flex: 1; font-weight: 500">Shop-Relaunch</span><span class="tag" style="color: #7DB3FF">aus Ordner erkannt</span></button>
+<button class="opt"><span class="rd"></span><span style="flex: 1">Internes Tooling</span><span class="tag">3</span></button>
+<button class="opt"><span class="rd"></span><span style="flex: 1">Kundenportal</span><span class="tag">2</span></button>
+<button class="opt"><span class="rd"></span><span style="flex: 1">Ohne Gruppe</span></button>
+<button class="opt" style="border-style: dashed; background: none; color: #9AA3B2"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>Neue Gruppe anlegen</button>
+
+<h2 class="lbl" style="margin-top: 14px">3 · Optional</h2>
+<label for="sname" style="font-size: 12px; color: #9AA3B2">Name der Session</label>
+<input id="sname" type="text" placeholder="z. B. Checkout umstellen" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; background: #0F1115; border: 1px solid #2A303B; border-radius: 8px; color: #E6E8EC; font: inherit; font-size: 13px; outline: 0">
+<div style="font-size: 12px; color: #9AA3B2">Öffnen als</div>
+<div role="group" aria-label="Öffnen als" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 3px; background: #0F1115; border-radius: 8px">
+<button aria-pressed="true" style="min-height: 38px; border: 0; border-radius: 6px; background: #2A303B; font-size: 13px; font-weight: 600; color: #E6E8EC">Tab</button>
+<button style="min-height: 38px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: #9AA3B2">Spalte daneben</button>
+</div>
+</section>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid #2A303B">
+<div class="mono" style="flex: 1; min-width: 0; font-size: 12px; color: #9AA3B2">~/code/arbeit/shop-relaunch/webshop-api → Shop-Relaunch</div>
+<button class="btn">Abbrechen</button>
+<button class="btn" style="background: #7DB3FF; border-color: #7DB3FF; color: #0F1115; font-weight: 600">Session starten</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

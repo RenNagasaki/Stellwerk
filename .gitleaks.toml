@@ -1,0 +1,4 @@
+# gitleaks for the CI job `gitleaks` (before `mirror:github`); it scans the tracked tree, not the GitLab history.
+
+[extend]
+useDefault = true
