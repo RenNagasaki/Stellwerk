@@ -11,5 +11,47 @@
     "download": "https://github.com/RenNagasaki/Stellwerk/releases"
   },
   "minOsVersions": { "macOS": "15" },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "screenshots": [
+    {
+      "file": "screenshot-1.png",
+      "alt": {
+        "de": "Hauptfenster: Sitzungen nach Gruppen in der Seitenleiste, eine Sitzung wartet im Terminal auf eine Freigabe.",
+        "en": "Main window: sessions grouped in the sidebar, one session waits in its terminal for a permission."
+      },
+      "kind": "desktop"
+    },
+    {
+      "file": "screenshot-2.jpg",
+      "alt": {
+        "de": "Zwei Claude-Code-Sitzungen nebeneinander in Spalten, darüber die Steuerung für Spalten, Zeilen und Layout.",
+        "en": "Two Claude Code sessions side by side in columns, with the controls for columns, rows and layout above."
+      },
+      "kind": "desktop"
+    },
+    {
+      "file": "screenshot-3.png",
+      "alt": {
+        "de": "Übersicht aller Sitzungen als Karten pro Gruppe, die wartende Sitzung ist hervorgehoben.",
+        "en": "Overview of all sessions as cards per group, with the waiting session highlighted."
+      },
+      "kind": "desktop"
+    },
+    {
+      "file": "screenshot-4.png",
+      "alt": {
+        "de": "Änderungen einer Sitzung: geänderte Dateien seit dem Start der Sitzung und der Diff der gewählten Datei.",
+        "en": "Changes of a session: files changed since the session started and the diff of the selected file."
+      },
+      "kind": "desktop"
+    },
+    {
+      "file": "screenshot-5.png",
+      "alt": {
+        "de": "Verlauf geschlossener Sitzungen mit Projekt, Dauer und einem Knopf, um die Unterhaltung fortzusetzen.",
+        "en": "History of closed sessions with project, duration and a button to resume the conversation."
+      },
+      "kind": "desktop"
+    }
+  ]
 }
