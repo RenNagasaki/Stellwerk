@@ -15,7 +15,7 @@ Ticked only when the run on the final release build covered the section (status 
 
 - [x] Distribution and system integration checks ran on the notarized release ZIP
 - [x] M1-M6 checks ran or are listed as not run with their last result
-- [ ] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
+- [x] The source URL in README and `THIRD_PARTY_NOTICES.md` resolves to the public repository with the release source
   (`git rev-parse <tag>^{commit}` equals the record's `commit=`; after `git fetch https://github.com/RenNagasaki/Stellwerk
   refs/tags/<tag>`, `git rev-parse FETCH_HEAD^{tree}` equals the record's `snapshot_tree=`)
 - [x] README install sentence matches the release (Developer ID signed and notarized)
@@ -31,7 +31,7 @@ distribution checks and the Developer ID design view check. Tag `v0.1.0` = 7e0ca
 2026-12-16, notarized release build 0.2.0 (4), commit 73054fa, macOS 27.2.1, Claude Code 2.1.350, git 2.55.0:
 distribution checks (update over 0.1.0 (3)), waiting pulse (M8) and sidebar status sort (M8).
 2026-12-17, notarized release build 0.2.1 (5), commit 9fcf9d9, macOS 27.2.1, Claude Code 2.1.351, git 2.55.0:
-distribution checks (update over 0.2.0 (4)) and the layout fix checks (tab bar height, changes view diff).
+distribution checks (update over 0.2.0 (4)) and the layout fix checks (tab bar height, changes view diff). Tag `v0.2.1` = 9fcf9d9; the GitHub tag tree equals the record's `snapshot_tree` (2026-12-17).
 
 ## Distribution and system integration
 
