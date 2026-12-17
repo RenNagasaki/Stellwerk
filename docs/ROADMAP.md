@@ -69,3 +69,5 @@
 - [ ] Design tabs: larger tab title font than the native window tab bar allows (would need an own tab bar instead of NSWindow tabbing, incl. drag out, merge and Show All Tabs)
 - [x] Sidebar row keeps a stale status and token figure while the session's pane shows the current one (observed 2026-12-12 in 0.1.0: an ended session shows "Done" and an old token count in the sidebar; Stop itself ends as Ended); trigger: Status sort, a row that changes section
 - [ ] Sidebar row: show the session's cost (total_cost_usd, respecting the usage display setting) next to the token figure
+- [ ] Close and quit dialog says a session is still running although it is done (observed 2026-12-17 while shooting the site screenshots)
+- [ ] History entry of a project showed only a check mark without the summary line (observed 2026-12-17 while shooting the site screenshots)
